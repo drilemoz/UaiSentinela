@@ -50,6 +50,9 @@ cp "$ROOT/tool/android/TransmitterExclusiveMode.kt" "$KOTLIN_DIR/TransmitterExcl
 cp "$ROOT/tool/android/RadioPlaybackService.kt" "$KOTLIN_DIR/RadioPlaybackService.kt"
 cp "$ROOT/tool/android/MonitorRecoveryReceiver.kt" "$KOTLIN_DIR/MonitorRecoveryReceiver.kt"
 cp "$ROOT/tool/android/MonitorBootRecoveryReceiver.kt" "$KOTLIN_DIR/MonitorBootRecoveryReceiver.kt"
+# Núcleo de bateria local Meu celular, preservado ao recriar Android.
+mkdir -p "$KOTLIN_DIR/meucelular"
+cp "$ROOT/tool/android/meucelular/"*.kt "$KOTLIN_DIR/meucelular/"
 # Portabilidade do transmissor MCRP Android independente do Flutter.
 NATIVE_DIR="android/app/src/main/kotlin/alsistemas/uaisentinela/transmitter"
 mkdir -p "$NATIVE_DIR"

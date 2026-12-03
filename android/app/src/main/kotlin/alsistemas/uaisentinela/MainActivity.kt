@@ -20,7 +20,6 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.media.RingtoneManager
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Debug
@@ -46,6 +45,7 @@ import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
+import alsistemas.uaisentinela.meucelular.BatteryReader
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.EventChannel
 import java.io.File
@@ -60,7 +60,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -762,6 +761,10 @@ class MainActivity : FlutterActivity() {
                 }
             }
             "systemHealth" -> result.success(readSystemHealth())
+            "myPhoneBattery" -> {
+                try { result.success(BatteryReader.snapshot(this)) }
+                catch (error: Exception) { result.error("battery_read", "Leitura da bateria indisponível", null) }
+            }
             "setBikeScreenBrightness" -> {
                 val value = call.argument<Number>("value")?.toFloat()
                 setBikeScreenBrightness(value)
@@ -1732,27 +1735,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun readSystemHealth(): Map<String, Any?> {
-        val batteryManager = getSystemService(BATTERY_SERVICE) as BatteryManager
-        val battery = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it >= 0 }
-        val intent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val rawTemperature = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
-        val batteryStatus = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
-            ?: BatteryManager.BATTERY_STATUS_UNKNOWN
-        val batteryCharging = batteryStatus == BatteryManager.BATTERY_STATUS_CHARGING ||
-            batteryStatus == BatteryManager.BATTERY_STATUS_FULL
-        val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-        val powerSource = when {
-            plugged and BatteryManager.BATTERY_PLUGGED_USB != 0 -> "USB"
-            plugged and BatteryManager.BATTERY_PLUGGED_AC != 0 -> "Carregador"
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1 &&
-                plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> "Sem fio"
-            batteryCharging -> "Carregando"
-            else -> "Bateria"
-        }
-        val currentMicroAmps = batteryManager
-            .getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-            .takeIf { it != Int.MIN_VALUE && it != 0 }
-        val batteryCurrentMa = currentMicroAmps?.let { abs(it.toDouble()) / 1000.0 }
+        val energy = BatteryReader.snapshot(this)
+        val battery = energy["levelPercent"]
+        val batteryCharging = energy["charging"]
+        val powerSource = energy["powerSource"] ?: if (batteryCharging == true) "Carregando" else "Bateria"
+        val batteryCurrentMa = energy["currentMa"]
 
         val processMemory = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
         val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
@@ -1804,7 +1791,7 @@ class MainActivity : FlutterActivity() {
             "batteryCharging" to batteryCharging,
             "batteryPowerSource" to powerSource,
             "batteryCurrentMa" to batteryCurrentMa,
-            "batteryTemperatureC" to if (rawTemperature == Int.MIN_VALUE) null else rawTemperature / 10.0,
+            "batteryTemperatureC" to energy["temperatureC"],
             "screenBrightnessPercent" to brightnessPercent,
             "automaticBrightness" to automaticBrightness,
             "screenInteractive" to screenInteractive,

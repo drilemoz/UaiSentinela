@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.389', build: 389);
+      AppBuildVersion(version: '1.0.390', build: 390);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.389', build: 389),
+      version: AppBuildVersion(version: '1.0.390', build: 390),
       changes: <String>[
-        'APKs release separados por arquitetura, sem download agrupado.',
-        'Publicação dos quatro APKs individuais no GitHub Releases, com assinatura permanente obrigatória.',
-        'Verificação das bibliotecas nativas e do limite de tamanho antes de publicar.',
+        'Novo módulo Meu celular com leitura local avançada de bateria.',
+        'Corrente líquida com sinal preservado e potência no terminal da bateria.',
+        'Leitura sob demanda, sem novos serviços ou permissões; integração remota em etapas futuras.',
       ],
     ),
   ]);

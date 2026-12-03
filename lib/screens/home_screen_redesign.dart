@@ -161,6 +161,13 @@ extension _HomeRedesign on _HomeScreenState {
                             SizedBox(height: gap),
                             _buildTripPlanningCard(),
                             SizedBox(height: gap),
+                            _ActionCard(
+                              icon: Icons.battery_charging_full_rounded,
+                              title: 'Meu celular',
+                              subtitle: 'Bateria, corrente líquida e energia deste aparelho',
+                              onTap: () => _openScreen(const MeuCelularScreen()),
+                            ),
+                            SizedBox(height: gap),
                             UaiSentinelaSectionHeading(
                               title: 'Monitoramento atual',
                               subtitle: 'Operações e ajustes deste monitor.',

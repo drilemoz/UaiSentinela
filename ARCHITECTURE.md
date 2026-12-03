@@ -1,3 +1,9 @@
+# Arquitetura — Uai Sentinela 1.0.390+390
+
+- Novo módulo Meu celular com leitura local avançada de bateria.
+- Corrente líquida com sinal preservado e potência no terminal da bateria.
+- Leitura sob demanda, sem novos serviços ou permissões; integração remota em etapas futuras.
+
 # Arquitetura — Uai Sentinela 1.0.389+389
 
 - APKs release separados por arquitetura, sem download agrupado.

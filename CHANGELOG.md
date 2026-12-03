@@ -1,3 +1,9 @@
+## 1.0.390+390 — Meu celular
+
+- Novo módulo Meu celular com leitura local avançada de bateria.
+- Corrente líquida com sinal preservado e potência no terminal da bateria.
+- Leitura sob demanda, sem novos serviços ou permissões; integração remota em etapas futuras.
+
 ## 1.0.389+389 — APKs individuais e Releases
 
 - APKs release separados por arquitetura, sem download agrupado.

@@ -89,8 +89,18 @@ class AllChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.389',
+          version: '1.0.390',
           current: true,
+          changes: [
+            'Novo módulo Meu celular com leitura local avançada de bateria.',
+            'Corrente líquida com sinal preservado e potência no terminal da bateria.',
+            'Leitura sob demanda, sem novos serviços ou permissões; integração remota em etapas futuras.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.389',
+          current: false,
           changes: [
             'APKs release separados por arquitetura, sem download agrupado.',
             'Publicação dos quatro APKs individuais no GitHub Releases, com assinatura permanente obrigatória.',
@@ -3405,8 +3415,18 @@ class _ChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.389',
+          version: '1.0.390',
           current: true,
+          changes: [
+            'Novo módulo Meu celular com leitura local avançada de bateria.',
+            'Corrente líquida com sinal preservado e potência no terminal da bateria.',
+            'Leitura sob demanda, sem novos serviços ou permissões; integração remota em etapas futuras.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.389',
+          current: false,
           changes: [
             'APKs release separados por arquitetura, sem download agrupado.',
             'Publicação dos quatro APKs individuais no GitHub Releases, com assinatura permanente obrigatória.',

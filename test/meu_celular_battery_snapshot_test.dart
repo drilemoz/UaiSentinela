@@ -1,0 +1,30 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:uaisentinela/modules/meu_celular/battery_snapshot.dart';
+
+void main() {
+  test('preserva corrente e potência negativas mesmo com carregador', () {
+    final sample = BatterySnapshot.fromMap(<Object?, Object?>{
+      'levelPercent': 55, 'currentMa': -210, 'batteryNetPowerW': -0.84,
+      'voltageMv': 4000, 'state': 'Carregando', 'currentSource': 'NOW',
+    });
+    expect(sample.percent, 55);
+    expect(sample.currentMa, -210);
+    expect(sample.powerW, -0.84);
+    expect(sample.voltageV, 4);
+    expect(sample.direction, 'Saída líquida');
+  });
+  test('não inventa medições ausentes ou inválidas', () {
+    final sample = BatterySnapshot.fromMap(<Object?, Object?>{
+      'levelPercent': 120, 'currentMa': double.nan,
+    });
+    expect(sample.percent, isNull);
+    expect(sample.currentMa, isNull);
+    expect(sample.voltageV, isNull);
+    expect(sample.direction, 'Corrente indisponível');
+  });
+  test('zero não significa sensor ausente', () {
+    final sample = BatterySnapshot.fromMap(<Object?, Object?>{'currentMa': 0});
+    expect(sample.currentMa, 0);
+    expect(sample.direction, 'Corrente zero informada');
+  });
+}
