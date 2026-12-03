@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release399 = _ReleaseCard(
+          version: '1.0.399',
+          current: true,
+          changes: [
+            'Corrigidos os sete apontamentos do Flutter Analyze do APK 8 no módulo Meu celular, mantendo o analisador rigoroso.',
+            'Painéis de telemetria do mapa e componentes de monitoramento separados por responsabilidade, preservando o comportamento.',
+            'Histórico e documentação atualizados; nenhuma nova funcionalidade ou integração online.',
+          ],
+        );
+
 const _release398 = _ReleaseCard(
           version: '1.0.398',
-          current: true,
+          current: false,
           changes: [
             'Histórico de versões reorganizado em componentes menores, preservando a ordem e os textos existentes.',
             'Widgets auxiliares da tela de mapas separados por responsabilidade, sem mudança de comportamento.',

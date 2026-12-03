@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_ci_contract import CiContractError, ROOT, validate
 from check_import_targets import missing_imports
+from refactor_source_view import read_source
 
 
 class CiContractTests(unittest.TestCase):
@@ -76,7 +77,7 @@ class ImportTargetTests(unittest.TestCase):
 class TelemetryHudContracts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.screen = (ROOT / 'lib/screens/map_monitoring_screen.dart').read_text(encoding='utf-8')
+        cls.screen = read_source(ROOT / 'lib/screens/map_monitoring_screen.dart')
         cls.policy = (ROOT / 'lib/services/map_telemetry_policy.dart').read_text(encoding='utf-8')
 
     def test_hud_uses_only_fresh_gps_for_accuracy_and_altitude(self):

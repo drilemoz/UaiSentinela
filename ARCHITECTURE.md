@@ -1,3 +1,11 @@
+# Arquitetura — Uai Sentinela 1.0.399+399
+
+- Corrigidos os sete apontamentos do Flutter Analyze do APK 8 no módulo Meu celular, mantendo o analisador rigoroso.
+- Painéis de telemetria do mapa e componentes de monitoramento separados por responsabilidade, preservando o comportamento.
+- Histórico e documentação atualizados; nenhuma nova funcionalidade ou integração online.
+
+O mapa usa uma extensão privada na mesma biblioteca para os painéis de telemetria; o monitor mantém widgets privados em partes Dart. Estado, ciclo de vida, assinaturas e dependências continuam na biblioteca original.
+
 # Arquitetura — Uai Sentinela 1.0.398+398
 
 - Histórico de versões reorganizado em componentes menores, preservando a ordem e os textos existentes.

@@ -5,8 +5,11 @@ SOURCE_CHECK_DIR="$(mktemp -d)"
 trap 'rm -rf "$SOURCE_CHECK_DIR"' EXIT
 MAP_SOURCE="$SOURCE_CHECK_DIR/map_monitoring_screen.dart"
 INFO_SOURCE="$SOURCE_CHECK_DIR/app_info_screen_components.dart"
+MONITOR_SOURCE="$SOURCE_CHECK_DIR/monitor_screen_components.dart"
 cat lib/screens/map_monitoring_screen.dart lib/screens/map_monitoring_screen_*_widgets.dart > "$MAP_SOURCE"
 cat lib/screens/app_info_screen_components.dart lib/screens/app_info_history_*.dart > "$INFO_SOURCE"
+cat lib/screens/monitor_screen_components.dart lib/screens/monitor_screen_components_*.dart > "$MONITOR_SOURCE"
+python3 -m unittest -q tool/test_refactor_399.py || { echo "Refatoração e APK 8 divergentes." >&2; exit 1; }
 python3 -m unittest -q tool/test_refactor_398.py || { echo "Refatoração 398 divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_meu_celular_390.py tool/test_meu_celular_391.py tool/test_meu_celular_392.py tool/test_meu_celular_393.py tool/test_meu_celular_394.py tool/test_meu_celular_395.py tool/test_meu_celular_396.py tool/test_meu_celular_397.py || { echo "Módulo Meu celular divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_signing_modes_388.py tool/test_apk_distribution_389.py || { echo "Distribuição ou assinatura release divergente." >&2; exit 1; }
@@ -586,7 +589,8 @@ python3 - <<'PY_GPS_SATELLITES' || fail 'UI GPS 1.0.164 nao deve inventar contag
 from pathlib import Path
 import re
 
-source = Path('lib/screens/map_monitoring_screen.dart').read_text(encoding='utf-8')
+from tool.refactor_source_view import read_source
+source = read_source(Path('lib/screens/map_monitoring_screen.dart'))
 start = source.find('Future<void> _showGpsDetails()')
 end = source.find('Future<void> _showCompassDetails()', start)
 if start < 0 or end < 0:
@@ -2425,7 +2429,7 @@ grep -q "statusCode = HttpStatus.noContent" lib/services/remote_camera_server_se
   || fail 'Servidor remoto nao evita retransmitir quadro repetido.'
 grep -q "response.statusCode == HttpStatus.noContent" lib/sources/remote_phone_camera_source.dart \
   || fail 'Receptor remoto nao trata ausencia de quadro novo.'
-grep -q 'class _DeviceStatusStrip' lib/screens/monitor_screen_components.dart \
+grep -q 'class _DeviceStatusStrip' "$MONITOR_SOURCE" \
   || fail 'Faixa permanente dos aparelhos ausente.'
 grep -q 'AudioResourceCatalog.all' tool/android/MainActivity.kt \
   || fail 'Audio padrao nao usa o catalogo Android compilado.'
@@ -2473,9 +2477,9 @@ grep -q "version: '1.0.74'" "$INFO_SOURCE" || fail 'Tela de Mudancas nao documen
 [[ -f RELEASE-1.0.74.md ]] || fail 'Notas da entrega 1.0.74 ausentes.'
 grep -q 'extendBodyBehindAppBar: landscape || _fullscreen' lib/screens/monitor_screen.dart \
   || fail 'Monitor nao remove AppBar fixa em paisagem.'
-grep -q 'class _CompactMonitorTopHud' lib/screens/monitor_screen_components.dart \
+grep -q 'class _CompactMonitorTopHud' "$MONITOR_SOURCE" \
   || fail 'HUD superior compacto da paisagem ausente.'
-grep -q 'Sair do monitoramento' lib/screens/monitor_screen_components.dart lib/screens/monitor_screen_fullscreen.dart \
+grep -q 'Sair do monitoramento' "$MONITOR_SOURCE" lib/screens/monitor_screen_fullscreen.dart \
   || fail 'Saida explicita do monitoramento ausente.'
 grep -q 'final forceFill' lib/screens/monitor_screen.dart \
   && grep -q 'MediaQuery.orientationOf(context) == Orientation.landscape' lib/screens/monitor_screen.dart \
@@ -2717,7 +2721,7 @@ grep -q '_buildPortraitDetectionSummary' lib/screens/monitor_screen_portrait.dar
 if grep -q '_detectionsExpanded' lib/screens/monitor_screen*.dart; then
   fail 'Painel expansivel de deteccoes reapareceu no Monitor.'
 fi
-grep -q 'showBattery: remoteSource' lib/screens/monitor_screen_components.dart \
+grep -q 'showBattery: remoteSource' "$MONITOR_SOURCE" \
   || fail 'Bateria da fonte local pode voltar a ser duplicada.'
 if ! grep -A3 'if (!mounted) return;' lib/screens/events_screen_actions.dart | \
     grep -q 'resolveExportLocation'; then
@@ -2835,7 +2839,7 @@ grep -q 'altitudeMeters' lib/screens/monitor_screen_portrait.dart \
 if grep -q 'bikeSnapshotText' lib/screens/monitor_screen_portrait.dart; then
   fail 'Rotulo Bike legado reapareceu no overlay inferior do mapa.'
 fi
-grep -q 'minWidth: 116' lib/screens/monitor_screen_components.dart \
+grep -q 'minWidth: 116' "$MONITOR_SOURCE" \
   || fail 'Cards ESP32/Bike nao usam a largura compacta atual.'
 [[ -f lib/sources/front_camera_preview_source.dart ]] \
   || fail 'Fonte temporaria da camera frontal nao encontrada.'
@@ -2872,11 +2876,11 @@ grep -q 'constraints.maxHeight \* 0.255' lib/screens/monitor_screen_portrait.dar
   || fail 'Mapa vertical nao usa a altura ampliada da 1.0.95.'
 grep -q 'height: 64' lib/screens/monitor_screen_portrait.dart \
   || fail 'Telemetria vertical nao usa a faixa compactada da 1.0.95.'
-grep -q 'minWidth: 116' lib/screens/monitor_screen_components.dart \
+grep -q 'minWidth: 116' "$MONITOR_SOURCE" \
   || fail 'Cards de telemetria nao usam a largura reduzida da 1.0.95.'
-grep -q 'maxWidth: 158' lib/screens/monitor_screen_components.dart \
+grep -q 'maxWidth: 158' "$MONITOR_SOURCE" \
   || fail 'Cards de telemetria perderam o limite compacto de largura.'
-grep -q 'foregroundColor: accent ? scheme.primary : scheme.onSurface' lib/screens/monitor_screen_components.dart \
+grep -q 'foregroundColor: accent ? scheme.primary : scheme.onSurface' "$MONITOR_SOURCE" \
   || fail 'Atalhos inferiores nao usam contraste de estado ativo.'
 grep -q 'available >= 330' lib/screens/monitor_screen.dart \
   || fail 'Painel compacto nao tenta manter os seis atalhos lado a lado.'

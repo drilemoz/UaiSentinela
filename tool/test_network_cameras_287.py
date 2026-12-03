@@ -1,10 +1,14 @@
 import pathlib
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 def read(path):
-    return (ROOT / path).read_text(encoding='utf-8')
+    return read_source(ROOT / path)
 
 class NetworkAndMonitor287(unittest.TestCase):
     def test_lan_discovery_scoped_and_no_token(self):

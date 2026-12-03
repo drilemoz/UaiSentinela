@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Verificações dos três bloqueios de analyzer do workflow Android APK 209."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,7 +30,7 @@ def validate(controller: str, components: str, multicamera: str, ci: str) -> lis
 def check(root: Path = ROOT) -> list[str]:
     return validate(
         (root / 'lib/controllers/monitor_controller.dart').read_text(encoding='utf-8'),
-        (root / 'lib/screens/monitor_screen_components.dart').read_text(encoding='utf-8'),
+        read_source(root / 'lib/screens/monitor_screen_components.dart'),
         (root / 'lib/screens/monitor_screen_multicamera.dart').read_text(encoding='utf-8'),
         (root / '.github/workflows/android-apk.yml').read_text(encoding='utf-8'),
     )

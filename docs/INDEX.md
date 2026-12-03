@@ -19,6 +19,7 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 ## Notas de release
 
+- [RELEASE-1.0.399](../RELEASE-1.0.399.md)
 - [RELEASE-1.0.398](../RELEASE-1.0.398.md)
 - [RELEASE-1.0.397](../RELEASE-1.0.397.md)
 - [RELEASE-1.0.396](../RELEASE-1.0.396.md)
@@ -464,3 +465,8 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 - [MAPS-TECH-REPORT-1.0.210](../MAPS-TECH-REPORT-1.0.210.md)
 - [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md)
 - [UI-TECH-REPORT-1.0.211](../UI-TECH-REPORT-1.0.211.md)
+
+## Refatoração 399
+
+- [Relatório](../REFACTOR-REPORT-1.0.399.md)
+- [Validação](../VALIDATION-1.0.399.md)

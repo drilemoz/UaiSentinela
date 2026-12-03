@@ -52,6 +52,8 @@ import 'map_monitoring_screen.dart';
 import 'phone_pairing_scanner_screen.dart';
 import 'settings_screen.dart';
 part 'monitor_screen_components.dart';
+part 'monitor_screen_components_actions.dart';
+part 'monitor_screen_components_dashboard.dart';
 part 'monitor_screen_detection_panel.dart';
 part 'monitor_screen_fullscreen.dart';
 part 'monitor_screen_multicamera.dart';

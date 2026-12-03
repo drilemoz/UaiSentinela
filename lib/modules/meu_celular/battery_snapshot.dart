@@ -38,7 +38,9 @@ class BatterySnapshot {
     final accuracy = raw['accuracyM']; final timestamp = raw['updatedMs'];
     if (lat is! num || lon is! num || accuracy is! num || timestamp is! num ||
         !lat.isFinite || !lon.isFinite || !accuracy.isFinite || !timestamp.isFinite ||
-        lat.abs() > 90 || lon.abs() > 180 || accuracy < 0 || accuracy > 10000) return null;
+        lat.abs() > 90 || lon.abs() > 180 || accuracy < 0 || accuracy > 10000) {
+      return null;
+    }
     return Map<Object?, Object?>.unmodifiable(raw);
   }
 

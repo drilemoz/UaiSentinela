@@ -1,5 +1,9 @@
 import unittest
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
 from tool.check_monitor_layout_262 import check_source, ROOT
 
 class MonitorLayout262Test(unittest.TestCase):
@@ -15,4 +19,4 @@ class MonitorLayout262Test(unittest.TestCase):
         src=self._content();src['lib/screens/monitor_screen_components.dart']=src['lib/screens/monitor_screen_components.dart'].replace("temp == null ? '—'", "temp == null ? '0°C'")
         self.assertIn('Unavailable temperatures are not explicit',check_source(src))
     def _content(self):
-        return {p:(ROOT/p).read_text(encoding='utf-8') for p in ['lib/screens/monitor_screen_portrait.dart','lib/screens/monitor_screen_multicamera.dart','lib/screens/monitor_screen_components.dart','lib/widgets/detection_overlay.dart']}
+        return {p:read_source(ROOT/p) for p in ['lib/screens/monitor_screen_portrait.dart','lib/screens/monitor_screen_multicamera.dart','lib/screens/monitor_screen_components.dart','lib/widgets/detection_overlay.dart']}

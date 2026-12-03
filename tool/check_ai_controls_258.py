@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Contratos preventivos para seleção e teste rápido de IA no receptor."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def check():
     def read(path):
-        return (ROOT / path).read_text(encoding='utf-8')
+        return read_source(ROOT / path)
     models = read('lib/models/video_source_config.dart')
     store = read('lib/services/app_settings_service.dart')
     service = read('lib/services/object_detection_service.dart')

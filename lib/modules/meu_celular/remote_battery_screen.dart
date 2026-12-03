@@ -272,17 +272,31 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
       setState(() {
         _sample = sample; _received = received; _error = null; _failures = 0; _retryAt = null;
         final level = sample.percent; final temp = sample.temperatureC;
-        if (level != null) { if (level <= _limits.low) _low = true; else if (level >= _limits.low + 5) _low = false; }
-        if (temp != null) { if (temp >= _limits.hot) _hot = true; else if (temp <= _limits.hot - 3) _hot = false; }
+        if (level != null) {
+          if (level <= _limits.low) {
+            _low = true;
+          } else if (level >= _limits.low + 5) {
+            _low = false;
+          }
+        }
+        if (temp != null) {
+          if (temp >= _limits.hot) {
+            _hot = true;
+          } else if (temp <= _limits.hot - 3) {
+            _hot = false;
+          }
+        }
       });
       unawaited(_saveSample(sample, received, epoch));
     } catch (_) {
-      if (mounted && epoch == _epoch) setState(() {
-        _failures = (_failures + 1).clamp(1, 4).toInt();
-        final seconds = 5 * (1 << (_failures - 1));
-        _retryAt = DateTime.now().add(Duration(seconds: seconds));
-        _error = 'Sem comunicação. Nova tentativa em até $seconds segundos, enquanto a tela estiver aberta.';
-      });
+      if (mounted && epoch == _epoch) {
+        setState(() {
+          _failures = (_failures + 1).clamp(1, 4).toInt();
+          final seconds = 5 * (1 << (_failures - 1));
+          _retryAt = DateTime.now().add(Duration(seconds: seconds));
+          _error = 'Sem comunicação. Nova tentativa em até $seconds segundos, enquanto a tela estiver aberta.';
+        });
+      }
     } finally {
       if (epoch == _epoch) _reading = false;
     }

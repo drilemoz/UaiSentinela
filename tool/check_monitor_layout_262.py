@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """A compact, source-only contract for Ao vivo layout release 262."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
 ROOT = Path(__file__).resolve().parents[1]
 
 def check_source(files=None):
     def read(file):
-        return (ROOT / file).read_text(encoding='utf-8') if files is None else files[file]
+        return read_source(ROOT / file) if files is None else files[file]
     portrait = read('lib/screens/monitor_screen_portrait.dart')
     monitor = read('lib/screens/monitor_screen_multicamera.dart')
     components = read('lib/screens/monitor_screen_components.dart')

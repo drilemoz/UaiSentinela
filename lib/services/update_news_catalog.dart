@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.398', build: 398);
+      AppBuildVersion(version: '1.0.399', build: 399);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.398', build: 398),
+      version: AppBuildVersion(version: '1.0.399', build: 399),
       changes: <String>[
-        'Histórico de versões reorganizado em componentes menores, preservando a ordem e os textos existentes.',
-        'Widgets auxiliares da tela de mapas separados por responsabilidade, sem mudança de comportamento.',
-        'Documentação de manutenção indexada e contratos de versão sincronizados; integração online continua adiada.',
+        'Corrigidos os sete apontamentos do Flutter Analyze do APK 8 no módulo Meu celular, mantendo o analisador rigoroso.',
+        'Painéis de telemetria do mapa e componentes de monitoramento separados por responsabilidade, preservando o comportamento.',
+        'Histórico e documentação atualizados; nenhuma nova funcionalidade ou integração online.',
       ],
     ),
   ]);

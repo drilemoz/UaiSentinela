@@ -1,5 +1,9 @@
 import unittest
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
 from tool.check_build209_analyzer_255 import ROOT, validate, check
 
 
@@ -7,7 +11,7 @@ class Build209AnalyzerRegression(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.controller = (ROOT / 'lib/controllers/monitor_controller.dart').read_text(encoding='utf-8')
-        cls.components = (ROOT / 'lib/screens/monitor_screen_components.dart').read_text(encoding='utf-8')
+        cls.components = read_source(ROOT / 'lib/screens/monitor_screen_components.dart')
         cls.multicamera = (ROOT / 'lib/screens/monitor_screen_multicamera.dart').read_text(encoding='utf-8')
         cls.ci = (ROOT / '.github/workflows/android-apk.yml').read_text(encoding='utf-8')
 

@@ -23,7 +23,7 @@ class RemoteEnergyHistory {
   Future<List<Map<String, dynamic>>> load() async { await _queue; return _read(await _file()); }
   Future<void> _mutate(Future<void> Function(File) action) {
     final operation = _queue.then((_) async => action(await _file()));
-    _queue = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _queue = operation.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return operation;
   }
   Future<void> add(String alias, BatterySnapshot sample, DateTime received) => _mutate((file) async {

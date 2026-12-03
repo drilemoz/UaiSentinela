@@ -8,6 +8,7 @@ def read_source(path, encoding='utf-8'):
     patterns = {
         'map_monitoring_screen.dart': 'map_monitoring_screen_*_widgets.dart',
         'app_info_screen_components.dart': 'app_info_history_*.dart',
+        'monitor_screen_components.dart': 'monitor_screen_components_*.dart',
     }
     pattern = patterns.get(path.name)
     if pattern:
