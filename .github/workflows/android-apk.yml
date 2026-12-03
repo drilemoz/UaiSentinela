@@ -124,24 +124,12 @@ jobs:
           for value in "$ANDROID_KEYSTORE_BASE64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
             if [[ -n "$value" ]]; then configured=$((configured + 1)); fi
           done
-          if [[ "$configured" == 0 ]]; then
-            echo "::warning::Sem Secrets de assinatura: APK de teste com chave temporaria. Nao sera publicado na Release nem permitira atualizar outra assinatura."
-            ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
-            ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
-            ANDROID_KEY_ALIAS=uaisentinela-teste
-            echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
-            keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$KEYSTORE_PATH" \
-              -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" \
-              -alias "$ANDROID_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 365 \
-              -dname 'CN=Uai Sentinela Teste, O=AL Sistemas, C=BR'
-            mode=test
-          elif [[ "$configured" == 4 ]]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-            mode=release
-          else
-            echo "::error::Assinatura incompleta. Configure os quatro Secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD, ou remova todos para gerar apenas APK de teste."
+          if [[ "$configured" != 4 ]]; then
+            echo "::error::Configure os quatro Secrets de assinatura permanente: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD. Nenhum APK temporario sera gerado."
             exit 1
           fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          mode=release
           test -s "$KEYSTORE_PATH"
           keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           # Validar a senha da chave privada antes de iniciar o Gradle.
@@ -221,8 +209,8 @@ jobs:
               filters = {item.get('filterType'): item.get('value') for item in element.get('filters', [])}
               abi = filters.get('ABI')
               kind = abi or 'universal'
-              if kind not in expected:
-                  continue
+              if kind not in expected or kind in found:
+                  raise SystemExit(f'ABI inesperada ou duplicada: {kind}')
               if element.get('versionName') != version_name or element.get('versionCode') != version_code:
                   raise SystemExit(f'APK {kind} diverge da versao solicitada: {element.get("versionName")}+{element.get("versionCode")}')
               source = apk_dir / element['outputFile']
@@ -242,6 +230,15 @@ jobs:
           expected_sha = hashlib.sha256(Path('assets/models/yolo26s.tflite').read_bytes()).hexdigest()
           for apk in sorted(release_dir.glob('*.apk')):
               with ZipFile(apk) as zip_file:
+                  # armeabi-v7a e arm64-v8a contêm hífens; use o nome completo.
+                  kind = next(k for k in expected if apk.name.endswith(f'-{k}.apk'))
+                  native = {item.filename.split('/')[1] for item in zip_file.infolist()
+                            if item.filename.startswith('lib/') and item.filename.endswith('.so')}
+                  required_abis = expected - {'universal'} if kind == 'universal' else {kind}
+                  if native != required_abis:
+                      raise SystemExit(f'ABI real de {apk.name}: {native}; esperada: {required_abis}')
+                  if apk.stat().st_size > 600 * 1024 * 1024:
+                      raise SystemExit(f'APK acima do limite do atualizador: {apk.name}')
                   matches = [item for item in zip_file.infolist()
                              if item.filename.endswith('/assets/models/yolo26s.tflite')]
                   if len(matches) != 1 or matches[0].file_size < 3_000_000:
@@ -308,29 +305,45 @@ jobs:
           TAG="v${APP_VERSION}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" build/release/*.apk --clobber
+            if [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == true ]]; then
+              gh release edit "$TAG" --draft=false
+            fi
           else
             gh release create "$TAG" build/release/*.apk \
               --title "Uai Sentinela v${APP_VERSION}" \
-              --generate-notes
+              --generate-notes --draft
+            gh release edit "$TAG" --draft=false
           fi
 
-      - name: Separar APKs de teste
-        if: steps.signing.outputs.mode == 'test'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p build/test-apks
-          for apk in build/release/*.apk; do
-            name="$(basename "$apk" .apk)"
-            mv "$apk" "build/test-apks/${name}-TESTE.apk"
-          done
-
-      - name: Disponibilizar APKs de teste
-        if: steps.signing.outputs.mode == 'test'
+      - name: Disponibilizar APK armeabi-v7a
         uses: actions/upload-artifact@v4
         with:
-          name: UaiSentinela-v${{ steps.meta.outputs.full_version }}-APKs-TESTE
-          path: build/test-apks/*.apk
+          name: UaiSentinela-v${{ steps.meta.outputs.full_version }}-armeabi-v7a
+          path: build/release/UaiSentinela-v${{ steps.meta.outputs.full_version }}-armeabi-v7a.apk
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Disponibilizar APK arm64-v8a
+        uses: actions/upload-artifact@v4
+        with:
+          name: UaiSentinela-v${{ steps.meta.outputs.full_version }}-arm64-v8a
+          path: build/release/UaiSentinela-v${{ steps.meta.outputs.full_version }}-arm64-v8a.apk
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Disponibilizar APK x86_64
+        uses: actions/upload-artifact@v4
+        with:
+          name: UaiSentinela-v${{ steps.meta.outputs.full_version }}-x86_64
+          path: build/release/UaiSentinela-v${{ steps.meta.outputs.full_version }}-x86_64.apk
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Disponibilizar APK universal
+        uses: actions/upload-artifact@v4
+        with:
+          name: UaiSentinela-v${{ steps.meta.outputs.full_version }}-universal
+          path: build/release/UaiSentinela-v${{ steps.meta.outputs.full_version }}-universal.apk
           compression-level: 0
           if-no-files-found: error
 

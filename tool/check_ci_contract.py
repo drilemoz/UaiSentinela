@@ -65,11 +65,17 @@ def validate(workflow: str, wrapper: str) -> None:
     required('Preparar assinatura release', 'keytool -list')
     required('Preparar assinatura release', 'keytool -certreq')
     required('Publicar APKs na Release', "if: steps.signing.outputs.mode == 'release'")
-    required('Separar APKs de teste', "if: steps.signing.outputs.mode == 'test'")
-    required('Disponibilizar APKs de teste', "if: steps.signing.outputs.mode == 'test'")
-    required('Disponibilizar APKs de teste', 'path: build/test-apks/*.apk')
-    if stage('Disponibilizar APKs de teste')[0] <= stage('Verificar assinatura dos APKs')[0]:
-        raise CiContractError('APK de teste disponibilizado antes da verificacao de assinatura')
+    for abi in ('armeabi-v7a', 'arm64-v8a', 'x86_64', 'universal'):
+        name = f'Disponibilizar APK {abi}'
+        required(name, f'name: UaiSentinela-v${{{{ steps.meta.outputs.full_version }}}}-{abi}')
+        required(name, f'path: build/release/UaiSentinela-v${{{{ steps.meta.outputs.full_version }}}}-{abi}.apk')
+        required(name, 'compression-level: 0')
+        if stage(name)[0] <= stage('Verificar assinatura dos APKs')[0]:
+            raise CiContractError('APK disponibilizado antes da verificacao de assinatura')
+    if 'path: build/release/*.apk' in workflow or 'build/test-apks' in workflow:
+        raise CiContractError('APKs agrupados ou temporarios nao permitidos')
+    required('Preparar assinatura release', '"$configured" != 4')
+    required('Nomear APKs e analisar tamanho', 'native != required_abis')
     if 'secrets.ANDROID_' in stage('Build APKs release em uma unica compilacao')[1]:
         raise CiContractError('Build nao deve sobrescrever as credenciais selecionadas pela etapa de assinatura')
     required('Nomear APKs e analisar tamanho', "element.get('versionName') != version_name")

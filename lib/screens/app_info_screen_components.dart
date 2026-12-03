@@ -89,8 +89,18 @@ class AllChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.388',
+          version: '1.0.389',
           current: true,
+          changes: [
+            'APKs release separados por arquitetura, sem download agrupado.',
+            'Publicação dos quatro APKs individuais no GitHub Releases, com assinatura permanente obrigatória.',
+            'Verificação das bibliotecas nativas e do limite de tamanho antes de publicar.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.388',
+          current: false,
           changes: [
             'Corrigida a interrupção do build 2 quando o novo repositório não possui Secrets de assinatura.',
             'Sem credenciais, o CI gera APKs de teste com chave temporária, disponíveis apenas nos artefatos do Actions.',
@@ -3395,8 +3405,18 @@ class _ChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.388',
+          version: '1.0.389',
           current: true,
+          changes: [
+            'APKs release separados por arquitetura, sem download agrupado.',
+            'Publicação dos quatro APKs individuais no GitHub Releases, com assinatura permanente obrigatória.',
+            'Verificação das bibliotecas nativas e do limite de tamanho antes de publicar.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.388',
+          current: false,
           changes: [
             'Corrigida a interrupção do build 2 quando o novo repositório não possui Secrets de assinatura.',
             'Sem credenciais, o CI gera APKs de teste com chave temporária, disponíveis apenas nos artefatos do Actions.',

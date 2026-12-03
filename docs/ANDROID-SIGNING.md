@@ -1,13 +1,6 @@
 # Assinatura Android — Uai Sentinela
 
-O workflow aceita dois modos:
-
-- **Release oficial:** os quatro Secrets devem existir e corresponder à mesma keystore. O CI valida a chave e publica APKs no GitHub Releases, mantendo o atualizador existente.
-- **Teste:** se nenhum dos quatro Secrets estiver presente, o CI gera uma chave temporária nova no runner, assina os quatro APKs e os disponibiliza nos artefatos do Actions com o sufixo `-TESTE`. Não publica Releases. Cada execução terá uma assinatura diferente; poderá exigir desinstalação e perda de dados. Não usar para distribuição oficial.
-
-Se apenas parte dos Secrets estiver configurada ou se a chave for inválida, o CI falha explicitamente em vez de trocar silenciosamente de assinatura.
-
-## Configuração permanente
+Desde 1.0.389, o workflow produz apenas builds release com assinatura permanente. Se qualquer Secret estiver ausente ou inválido, a compilação é interrompida explicitamente. Não gera chaves temporárias nem publica APKs que não possam ser atualizados com a chave permanente.
 
 No repositório UaiSentinela, abra Settings > Secrets and variables > Actions > New repository secret. Cadastre:
 
@@ -16,6 +9,6 @@ No repositório UaiSentinela, abra Settings > Secrets and variables > Actions > 
 - `ANDROID_KEY_ALIAS`: alias da chave.
 - `ANDROID_KEY_PASSWORD`: senha da chave privada.
 
-Se você já tem uma chave permanente, reutilize-a para futuras atualizações da instalação assinada com ela. Se não tem, gere uma localmente com `keytool`, guarde backup protegido e não envie a chave privada ou senhas ao repositório. Para obter o Base64 em Linux: `base64 -w 0 arquivo.jks`. No macOS: `base64 -i arquivo.jks | tr -d '\n'`. Nunca imprima credenciais em logs.
+Reutilize a mesma chave para todas as versões. Se ainda não existir, gere uma localmente com `keytool`, mantenha backup protegido e nunca envie a chave privada ou senhas ao repositório. Para Base64 no Linux: `base64 -w 0 arquivo.jks`. No macOS: `base64 -i arquivo.jks | tr -d '\n'`. Nunca imprima credenciais em logs.
 
-O identificador `alsistemas.uaisentinela` é o mesmo nos dois modos. O Android não aceita atualizar um aplicativo com assinatura diferente; o atualizador continua validando pacote, versão, hash e assinatura.
+O CI publica quatro arquivos `.apk` independentes no GitHub Releases: armeabi-v7a, arm64-v8a, x86_64 e universal. No Actions, cada artefato contém somente o APK correspondente (o Actions v4 usa um envelope ZIP). O atualizador interno mantém a seleção do universal, os controles de SHA-256, pacote `alsistemas.uaisentinela`, versão e assinatura. Uma instalação assinada pela chave temporária de 1.0.388 não pode ser atualizada com outra chave; será necessário instalar a primeira versão oficial separadamente, com possível perda de dados na desinstalação anterior.

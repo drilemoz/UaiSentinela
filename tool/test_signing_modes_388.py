@@ -29,10 +29,10 @@ class SigningModesTests(unittest.TestCase):
             payload = keyfile.read_bytes() if keyfile.exists() else b''
             return result.returncode, mode, payload
 
-    def test_missing_all_generates_test_key(self):
+    def test_missing_all_refuses_temporary_key(self):
         code, mode, payload = self.run_mode({})
-        self.assertEqual((code, mode), (0, 'mode=test'))
-        self.assertTrue(payload)
+        self.assertNotEqual(code, 0)
+        self.assertEqual((mode, payload), ('', b''))
 
     def test_partial_secrets_refused(self):
         code, mode, payload = self.run_mode({KEYS[1]: 'fixture-password'})
