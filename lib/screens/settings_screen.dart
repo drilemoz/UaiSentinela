@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/app_metadata.dart';
 import '../services/export_preferences_service.dart';
@@ -66,6 +67,22 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _openLauncher(BuildContext context) async {
+    try {
+      await const MethodChannel('uaisentinela/launcher').invokeMethod<bool>('openPreview');
+    } on PlatformException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir o launcher.')),
+      );
+    } on MissingPluginException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Launcher disponível somente no Android.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final left = <Widget>[
@@ -74,6 +91,12 @@ class SettingsScreen extends StatelessWidget {
         title: 'Preferências',
         subtitle: 'Áudio, aparência e opções gerais do aplicativo.',
         children: [
+          _SettingsTile(
+            icon: Icons.home_outlined,
+            title: 'Tela inicial do Android',
+            subtitle: 'Experimente o launcher nativo e escolha se deseja torná-lo padrão.',
+            onTap: () => _openLauncher(context),
+          ),
           _SettingsTile(
             icon: Icons.key_rounded,
             title: 'Serviços e APIs',

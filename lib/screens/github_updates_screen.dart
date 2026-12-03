@@ -33,8 +33,8 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Baixar ${release.version}+${release.build}?'),
-        content: const Text(
-          'O APK universal será baixado do GitHub e conferido por SHA-256. '
+        content: Text(
+          'O APK ${release.architectureLabel} (${_size(release.size)}) será baixado do GitHub e conferido por SHA-256. '
           'A instalação só ocorrerá com sua autorização no Android. '
           'Não desinstale a versão atual, pois isso pode apagar seus dados.',
         ),
@@ -113,7 +113,7 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> {
                               style: Theme.of(context).textTheme.titleMedium),
                           const SizedBox(height: 6),
                           if (release.size > 0)
-                            Text('APK universal · ${_size(release.size)}'),
+                            Text('APK ${release.architectureLabel} · ${_size(release.size)}'),
                           if (release.notes.trim().isNotEmpty) ...[
                             const SizedBox(height: 12),
                             Text('Novidades', style: Theme.of(context).textTheme.titleSmall),
@@ -126,7 +126,7 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (release.downloadUrl == null)
-                    const Text('Uma versão nova foi publicada, mas nenhum APK universal '
+                    const Text('Uma versão nova foi publicada, mas nenhum APK '
                         'compatível com a verificação interna foi encontrado. '
                         'Abra Releases no GitHub para consultar os arquivos oficiais.')
                   else if (release.sha256Digest == null)
@@ -166,7 +166,8 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> {
                   Text(_updates.downloadError!,
                       style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ],
-                if (_updates.readyToInstall) ...[
+                if (_updates.readyToInstall &&
+                    _updates.status == UaiSentinelaUpdateStatus.available) ...[
                   const SizedBox(height: 14),
                   const Text('APK baixado e SHA-256 conferido.'),
                   FilledButton.icon(

@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.403', build: 403);
+      AppBuildVersion(version: '1.0.406', build: 406);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.403', build: 403),
+      version: AppBuildVersion(version: '1.0.406', build: 406),
       changes: <String>[
-        'Separados os componentes de clima, etapas e preparação offline do planejamento e os widgets de localização do mapa.',
-        'Resultados assíncronos antigos não sobrescrevem edições recentes da viagem.',
-        'Contratos de regressão e documentação atualizados, sem novas funcionalidades.',
+        'Tela inicial nativa com favoritos persistentes e gaveta separada de aplicativos, sem o nome do aplicativo no topo.',
+        'Toque prolongado para fixar, remover ou abrir informações do aplicativo; botão Voltar retorna ao início.',
+        'Configurações de launcher, bateria e módulos Flutter preservados; sem novas permissões ou dependências.',
       ],
     ),
   ]);

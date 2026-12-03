@@ -32,7 +32,7 @@ python3 -m unittest -q tool/test_trip_planner_safety_375.py || { echo 'Cicloviag
 python3 -m unittest -q tool/test_trip_distance_goal_374.py || { echo 'Metas de distância e assistente 374 divergentes.' >&2; exit 1; }
 python3 -m unittest -q tool/test_trip_planning_compact_370.py || { echo "Planejamento 370: navegacao, mapa sob demanda e conferencias divergentes." >&2; exit 1; }
 python3 -m unittest -q tool/test_nearby_panel_height_368.py || { echo "Painel Proximos pontos 368 divergente." >&2; exit 1; }
-python3 -m unittest -q tool/test_github_updates_367.py || { echo "Atualizador GitHub 367: política ou integração divergente." >&2; exit 1; }
+python3 -m unittest -q tool/test_github_updates_367.py tool/test_github_updates_369.py tool/test_github_updates_404.py || { echo "Atualizador GitHub 367: política ou integração divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_build311_geolocator_import_366.py || { echo "APK 311: import redundante de geolocator_android retornou." >&2; exit 1; }
 python3 -m unittest -q tool/test_map_gps_poi_365.py || { echo 'GPS/POIs 365: regressão de status ou consultas locais.' >&2; exit 1; }
 python3 -m unittest -q tool/test_build309_flutter_analyze_364.py || { echo "APK 309: operador null-aware redundante retornou nas notas offline." >&2; exit 1; }

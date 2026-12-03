@@ -32,7 +32,7 @@ void main() {
     };
   }
 
-  test('seleciona somente APK universal mais novo publicado', () {
+  test('sem ABI informada seleciona APK universal mais novo publicado', () {
     final data = jsonEncode([
       release(tag: 'v1.0.367+367', filename: 'UaiSentinela-v1.0.367+367-universal.apk'),
       release(),
@@ -110,6 +110,84 @@ void main() {
     final found = UaiSentinelaGitHubReleasePolicy.newest(jsonEncode([candidate]),
         installedVersion: '1.0.367', installedBuild: 367);
     expect(found?.hasDownloadableApk, isTrue);
+  });
+
+  const arm64 = 'UaiSentinela-v1.0.368+368-arm64-v8a.apk';
+  const arm32 = 'UaiSentinela-v1.0.368+368-armeabi-v7a.apk';
+  const x64 = 'UaiSentinela-v1.0.368+368-x86_64.apk';
+
+  UaiSentinelaGitHubRelease? select(List<Map<String, Object?>> candidates,
+      List<String> abis) {
+    final combined = release();
+    combined['assets'] = candidates.expand((candidate) =>
+        candidate['assets'] as List).toList();
+    return UaiSentinelaGitHubReleasePolicy.newest(jsonEncode([combined]),
+        installedVersion: '1.0.367', installedBuild: 367, supportedAbis: abis);
+  }
+
+  test('ARM64 tem prioridade mesmo com universal publicado primeiro', () {
+    final found = select([release(), release(filename: arm32),
+      release(filename: arm64, size: 170000000)], ['arm64-v8a', 'armeabi-v7a']);
+    expect(found?.assetName, arm64);
+    expect(found?.architectureLabel, 'ARM64 (64 bits)');
+    expect(found?.size, 170000000);
+  });
+
+  test('ARM32 nunca seleciona ARM64 incompatível', () {
+    final found = select([release(filename: arm64), release(filename: arm32)],
+        ['armeabi-v7a']);
+    expect(found?.assetName, arm32);
+  });
+
+  test('x86_64 usa a arquitetura indicada pelo Android', () {
+    final found = select([release(filename: arm64), release(), release(filename: x64)],
+        ['x86_64']);
+    expect(found?.assetName, x64);
+  });
+
+  test('segunda ABI compatível precede universal quando primeira está ausente', () {
+    final found = select([release(), release(filename: arm32)],
+        ['arm64-v8a', 'armeabi-v7a']);
+    expect(found?.assetName, arm32);
+  });
+
+  test('digest inválido na ABI preferida permite universal verificável', () {
+    final found = select([release(filename: arm64, digest: 'sha256:bad'), release()],
+        ['arm64-v8a']);
+    expect(found?.architecture, 'universal');
+    expect(found?.hasDownloadableApk, isTrue);
+  });
+
+  test('ABI desconhecida ou lista vazia usa somente universal', () {
+    for (final abis in [<String>[], ['riscv64'], ['../arm64-v8a']]) {
+      final found = select([release(filename: arm64), release()], abis);
+      expect(found?.architecture, 'universal');
+    }
+  });
+
+  test('URL inválida na ABI preferida não impede reserva válida', () {
+    final found = select([release(filename: arm64,
+        assetUrl: 'https://example.com/$arm64'), release()], ['arm64-v8a']);
+    expect(found?.architecture, 'universal');
+    expect(found?.hasDownloadableApk, isTrue);
+  });
+
+  test('nenhum ativo compatível com SHA-256 mantém aviso e bloqueia download', () {
+    final found = select([release(filename: arm64, digest: null),
+      release(filename: x64)], ['arm64-v8a']);
+    expect(found?.build, 368);
+    expect(found?.assetName, arm64);
+    expect(found?.hasDownloadableApk, isFalse);
+  });
+
+  test('release mais nova sem APK compatível não oferece release antiga', () {
+    final found = UaiSentinelaGitHubReleasePolicy.newest(jsonEncode([
+      release(filename: arm64),
+      release(tag: 'v1.0.369+369', filename: 'UaiSentinela-v1.0.369+369-x86_64.apk'),
+    ]), installedVersion: '1.0.367', installedBuild: 367,
+        supportedAbis: ['arm64-v8a']);
+    expect(found?.build, 369);
+    expect(found?.hasDownloadableApk, isFalse);
   });
 
 }

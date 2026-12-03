@@ -80,9 +80,39 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release406 = _ReleaseCard(
+          version: '1.0.406',
+          current: true,
+          changes: [
+            'Tela inicial nativa com favoritos persistentes e gaveta separada de aplicativos, sem o nome do aplicativo no topo.',
+            'Toque prolongado para fixar, remover ou abrir informações do aplicativo; botão Voltar retorna ao início.',
+            'Configurações de launcher, bateria e módulos Flutter preservados; sem novas permissões ou dependências.',
+          ],
+        );
+
+const _release405 = _ReleaseCard(
+          version: '1.0.405',
+          current: false,
+          changes: [
+            'Primeira tela inicial nativa em Kotlin, opcional, com seleção do launcher padrão pelo Android.',
+            'Design claro e escuro herdado, lista de aplicativos com busca e leitura de bateria reaproveitada.',
+            'Módulos Flutter, atualizador por arquitetura, assinatura e SDK 36 preservados durante a migração.',
+          ],
+        );
+
+const _release404 = _ReleaseCard(
+          version: '1.0.404',
+          current: false,
+          changes: [
+            'Atualizador seleciona automaticamente o APK compatível com a arquitetura do Android, com universal como reserva.',
+            'Central de atualizações informa a arquitetura e o tamanho do download antes da confirmação.',
+            'Seleção mantém SHA-256 obrigatório e verificações de pacote, versão e assinatura; bloqueia ações com release desatualizada.',
+          ],
+        );
+
 const _release403 = _ReleaseCard(
           version: '1.0.403',
-          current: true,
+          current: false,
           changes: [
             'Separados os componentes de clima, etapas e preparação offline do planejamento e os widgets de localização do mapa.',
             'Resultados assíncronos antigos não sobrescrevem edições recentes da viagem.',

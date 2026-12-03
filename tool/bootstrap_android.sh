@@ -57,6 +57,9 @@ cp "$ROOT/tool/android/MonitorBootRecoveryReceiver.kt" "$KOTLIN_DIR/MonitorBootR
 # Núcleo de bateria local Meu celular, preservado ao recriar Android.
 mkdir -p "$KOTLIN_DIR/meucelular"
 cp "$ROOT/tool/android/meucelular/"*.kt "$KOTLIN_DIR/meucelular/"
+# Launcher Kotlin, mantido também na recuperação do projeto Android.
+mkdir -p "$KOTLIN_DIR/launcher"
+cp "$ROOT/tool/android/launcher_home/"*.kt "$KOTLIN_DIR/launcher/"
 # Portabilidade do transmissor MCRP Android independente do Flutter.
 NATIVE_DIR="android/app/src/main/kotlin/alsistemas/uaisentinela/transmitter"
 mkdir -p "$NATIVE_DIR"

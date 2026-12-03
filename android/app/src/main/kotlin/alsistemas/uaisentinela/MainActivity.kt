@@ -281,6 +281,20 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uaisentinela/launcher")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "openPreview") {
+                    result.notImplemented()
+                } else {
+                    try {
+                        startActivity(Intent(this, alsistemas.uaisentinela.launcher.LauncherActivity::class.java))
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error("launcher_unavailable", error.message, null)
+                    }
+                }
+            }
+
         // Instalador seguro das atualizações publicadas no GitHub Releases.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uaisentinela/updates")
             .setMethodCallHandler { call, result ->

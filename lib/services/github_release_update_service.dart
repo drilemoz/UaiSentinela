@@ -35,6 +35,20 @@ class UaiSentinelaGitHubRelease {
   final String notes;
   final String? sha256Digest;
 
+  String get architecture {
+    for (final abi in UaiSentinelaGitHubReleasePolicy.supportedReleaseAbis) {
+      if (assetName.endsWith('-$abi.apk')) return abi;
+    }
+    return 'universal';
+  }
+
+  String get architectureLabel => switch (architecture) {
+    'arm64-v8a' => 'ARM64 (64 bits)',
+    'armeabi-v7a' => 'ARM (32 bits)',
+    'x86_64' => 'x86_64 (64 bits)',
+    _ => 'universal',
+  };
+
   /// A versão pode existir mesmo quando o arquivo para atualização interna
   /// está ausente, excede o limite permitido ou não possui digest confiável.
   bool get hasDownloadableApk =>
@@ -45,17 +59,19 @@ class UaiSentinelaGitHubReleasePolicy {
   const UaiSentinelaGitHubReleasePolicy._();
 
   static const repository = 'drilemoz/UaiSentinela';
+  static const supportedReleaseAbis = ['arm64-v8a', 'armeabi-v7a', 'x86_64'];
   static const maxApkBytes = 600 * 1024 * 1024;
   static const maxResponseBytes = 4 * 1024 * 1024;
   static final _tag = RegExp(r'^v?(\d+)\.(\d+)\.(\d+)\+(\d+)$');
   static final _digest = RegExp(r'^sha256:([a-fA-F0-9]{64})$');
 
-  /// Ignora rascunhos, ativos sem upload finalizado, outras arquiteturas e
+  /// Ignora rascunhos, ativos sem upload finalizado, ABIs incompatíveis e
   /// versões antigas. Não confia em URLs retornadas por terceiros.
   static UaiSentinelaGitHubRelease? newest(
     String body, {
     String installedVersion = AppMetadata.version,
     int installedBuild = AppMetadata.build,
+    List<String> supportedAbis = const [],
   }) {
     final installed = installedVersion.split('.').map(int.tryParse).toList();
     if (installed.length != 3 || installed.any((value) => value == null)) {
@@ -63,6 +79,10 @@ class UaiSentinelaGitHubReleasePolicy {
     }
     final decoded = jsonDecode(body);
     if (decoded is! List) return null;
+    final preferredAbis = <String>{
+      ...supportedAbis.where(supportedReleaseAbis.contains),
+      'universal',
+    };
     UaiSentinelaGitHubRelease? chosen;
     for (final entry in decoded.take(40)) {
       if (entry is! Map || entry['draft'] == true) continue;
@@ -92,10 +112,7 @@ class UaiSentinelaGitHubReleasePolicy {
       // A descoberta da versão é independente da elegibilidade do APK.
       // Caso o GitHub publique uma Release com arquivo grande/ausente,
       // mostrar a nova versão, nunca afirmar que o app está atualizado.
-      final assetName = 'UaiSentinela-v$version+$build-universal.apk';
-      final expectedUrl = Uri.parse(
-        'https://github.com/$repository/releases/download/$tag/$assetName',
-      );
+      var assetName = 'UaiSentinela-v$version+$build-universal.apk';
       final releaseUrl = Uri.parse(
         'https://github.com/$repository/releases/tag/$tag',
       );
@@ -104,34 +121,45 @@ class UaiSentinelaGitHubReleasePolicy {
       String? digest;
       final assets = entry['assets'];
       if (assets is List) {
-        for (final asset in assets) {
-          if (asset is! Map || asset['name'] != assetName) continue;
-          if (asset['state'] != 'uploaded') continue;
-          final rawUrl = asset['browser_download_url'];
-          final sourceUrl = rawUrl is String ? Uri.tryParse(rawUrl) : null;
-          if (sourceUrl == null ||
-              sourceUrl.scheme != 'https' ||
-              sourceUrl.host != 'github.com' ||
-              sourceUrl.userInfo.isNotEmpty ||
-              sourceUrl.hasPort ||
-              sourceUrl.hasQuery ||
-              sourceUrl.hasFragment ||
-              !listEquals(sourceUrl.pathSegments, expectedUrl.pathSegments)) {
-            continue;
+        // Prioridade informada pelo Android; universal somente como reserva.
+        // Um ativo sem digest não impede a escolha de outro verificável.
+        for (final abi in preferredAbis) {
+          final name = 'UaiSentinela-v$version+$build-$abi.apk';
+          final expectedUrl = Uri.parse(
+            'https://github.com/$repository/releases/download/$tag/$name',
+          );
+          for (final asset in assets) {
+            if (asset is! Map || asset['name'] != name) continue;
+            if (asset['state'] != 'uploaded') continue;
+            final rawUrl = asset['browser_download_url'];
+            final sourceUrl = rawUrl is String ? Uri.tryParse(rawUrl) : null;
+            if (sourceUrl == null ||
+                sourceUrl.scheme != 'https' ||
+                sourceUrl.host != 'github.com' ||
+                sourceUrl.userInfo.isNotEmpty ||
+                sourceUrl.hasPort ||
+                sourceUrl.hasQuery ||
+                sourceUrl.hasFragment ||
+                !listEquals(sourceUrl.pathSegments, expectedUrl.pathSegments)) {
+              continue;
+            }
+            final assetSize = asset['size'];
+            if (assetSize is! int || assetSize <= 0 || assetSize > maxApkBytes) {
+              continue;
+            }
+            final rawDigest = asset['digest'];
+            final candidateDigest = rawDigest is String
+                ? _digest.firstMatch(rawDigest)?.group(1)?.toLowerCase()
+                : null;
+            if (downloadUrl == null || candidateDigest != null) {
+              assetName = name;
+              downloadUrl = sourceUrl;
+              size = assetSize;
+              digest = candidateDigest;
+            }
+            if (digest != null) break;
           }
-          final assetSize = asset['size'];
-          if (assetSize is! int ||
-              assetSize <= 0 ||
-              assetSize > maxApkBytes) {
-            continue;
-          }
-          final rawDigest = asset['digest'];
-          downloadUrl = sourceUrl;
-          size = assetSize;
-          digest = rawDigest is String
-              ? _digest.firstMatch(rawDigest)?.group(1)?.toLowerCase()
-              : null;
-          break;
+          if (digest != null) break;
         }
       }
       final notes = entry['body'] is String
@@ -227,6 +255,7 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
       }
       final release = UaiSentinelaGitHubReleasePolicy.newest(
         utf8.decode(bytes.takeBytes()),
+        supportedAbis: await _readSupportedAbis(),
       );
       latest = release;
       readyToInstall = false;
@@ -237,6 +266,16 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
     } finally {
       client.close(force: true);
       notifyListeners();
+    }
+  }
+
+  static Future<List<String>> _readSupportedAbis() async {
+    try {
+      return await _native.invokeListMethod<String>('supportedAbis') ?? const [];
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
     }
   }
 
@@ -253,9 +292,13 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
   }
 
   Future<void> download(UaiSentinelaGitHubRelease release) async {
-    if (downloading || latest?.tag != release.tag) return;
+    if (downloading || readyToInstall ||
+        status != UaiSentinelaUpdateStatus.available ||
+        !identical(latest, release)) {
+      return;
+    }
     if (!release.hasDownloadableApk) {
-      downloadError = 'Esta Release não tem APK universal verificável para download interno. Abra a página oficial do GitHub.';
+      downloadError = 'Esta Release não tem APK compatível verificável para download interno. Abra a página oficial do GitHub.';
       notifyListeners();
       return;
     }
@@ -345,7 +388,8 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
   Future<String> install() async {
     final release = latest;
     final hash = release?.sha256Digest;
-    if (!readyToInstall || release == null || hash == null) {
+    if (status != UaiSentinelaUpdateStatus.available ||
+        downloading || !readyToInstall || release == null || hash == null) {
       return 'Nenhum APK verificado está disponível.';
     }
     try {

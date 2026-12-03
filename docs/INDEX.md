@@ -6,6 +6,8 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 ## Guias técnicos
 
+- [Migração para launcher nativo](LAUNCHER-MIGRATION.md)
+
 - [ANDROID-SIGNING](ANDROID-SIGNING.md)
 - [MCRP_V1](MCRP_V1.md)
 - [MEU-CELULAR-OFFLINE-HANDOFF](MEU-CELULAR-OFFLINE-HANDOFF.md)
@@ -19,6 +21,9 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 ## Notas de release
 
+- [RELEASE-1.0.405](../RELEASE-1.0.405.md)
+
+- [RELEASE-1.0.404](../RELEASE-1.0.404.md)
 - [RELEASE-1.0.403](../RELEASE-1.0.403.md)
 - [RELEASE-1.0.402](../RELEASE-1.0.402.md)
 - [RELEASE-1.0.401](../RELEASE-1.0.401.md)
@@ -493,3 +498,15 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 - [Relatório](../REFACTOR-REPORT-1.0.403.md)
 - [Validação](../VALIDATION-1.0.403.md)
+
+## 1.0.404 — Atualização por arquitetura
+
+- [Validação](../VALIDATION-1.0.404.md)
+
+## 1.0.405 — Launcher nativo
+
+- [Validação](../VALIDATION-1.0.405.md)
+
+## 1.0.406 — Organização da tela inicial
+- [Release](../RELEASE-1.0.406.md)
+- [Validação](../VALIDATION-1.0.406.md)

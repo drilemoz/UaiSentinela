@@ -29,6 +29,7 @@ internal object UaiSentinelaUpdateInstaller {
                     result.error("browser", "Não foi possível abrir o GitHub.", null)
                 }
             }
+            "supportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
             "install" -> install(activity, call, result)
             else -> result.notImplemented()
         }

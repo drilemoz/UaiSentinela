@@ -1,3 +1,25 @@
+# Arquitetura — Uai Sentinela 1.0.406+406
+
+- Tela inicial nativa com favoritos persistentes e gaveta separada de aplicativos, sem o nome do aplicativo no topo.
+- Toque prolongado para fixar, remover ou abrir informações do aplicativo; botão Voltar retorna ao início.
+- Configurações de launcher, bateria e módulos Flutter preservados; sem novas permissões ou dependências.
+
+# Arquitetura — Uai Sentinela 1.0.405+405
+
+- Primeira tela inicial nativa em Kotlin, opcional, com seleção do launcher padrão pelo Android.
+- Design claro e escuro herdado, lista de aplicativos com busca e leitura de bateria reaproveitada.
+- Módulos Flutter, atualizador por arquitetura, assinatura e SDK 36 preservados durante a migração.
+
+A Activity HOME em Kotlin é separada da MainActivity Flutter. A migração é incremental, no mesmo pacote. Consulte docs/LAUNCHER-MIGRATION.md.
+
+# Arquitetura — Uai Sentinela 1.0.404+404
+
+- Atualizador seleciona automaticamente o APK compatível com a arquitetura do Android, com universal como reserva.
+- Central de atualizações informa a arquitetura e o tamanho do download antes da confirmação.
+- Seleção mantém SHA-256 obrigatório e verificações de pacote, versão e assinatura; bloqueia ações com release desatualizada.
+
+O canal existente `uaisentinela/updates` expõe `supportedAbis`, com a ordem de `Build.SUPPORTED_ABIS`. A política Dart filtra a lista pelas ABIs publicadas, adiciona universal como reserva e procura o primeiro ativo verificável, mantendo a descoberta de release independente da disponibilidade do APK. Sem canal/ABI conhecida, usa universal. Transferência persistente fica para 405.
+
 # Arquitetura — Uai Sentinela 1.0.403+403
 
 - Separados os componentes de clima, etapas e preparação offline do planejamento e os widgets de localização do mapa.

@@ -1,6 +1,30 @@
-**Versão atual:** `1.0.403+403`
+**Versão atual:** `1.0.406+406`
 
 # Uai Sentinela
+
+## 1.0.406 — Organização da tela inicial
+
+- Tela inicial nativa com favoritos persistentes e gaveta separada de aplicativos, sem o nome do aplicativo no topo.
+- Toque prolongado para fixar, remover ou abrir informações do aplicativo; botão Voltar retorna ao início.
+- Configurações de launcher, bateria e módulos Flutter preservados; sem novas permissões ou dependências.
+
+[Notas](RELEASE-1.0.406.md) · [Validação](VALIDATION-1.0.406.md)
+
+## 1.0.405 — Início da migração nativa
+
+- Primeira tela inicial nativa em Kotlin, opcional, com seleção do launcher padrão pelo Android.
+- Design claro e escuro herdado, lista de aplicativos com busca e leitura de bateria reaproveitada.
+- Módulos Flutter, atualizador por arquitetura, assinatura e SDK 36 preservados durante a migração.
+
+[Abrir guia](docs/LAUNCHER-MIGRATION.md) · [Validação](VALIDATION-1.0.405.md)
+
+## 1.0.404 — Atualização por arquitetura
+
+- Atualizador seleciona automaticamente o APK compatível com a arquitetura do Android, com universal como reserva.
+- Central de atualizações informa a arquitetura e o tamanho do download antes da confirmação.
+- Seleção mantém SHA-256 obrigatório e verificações de pacote, versão e assinatura; bloqueia ações com release desatualizada.
+
+[Notas](RELEASE-1.0.404.md) · [Validação](VALIDATION-1.0.404.md)
 
 ## 1.0.403 — Refatoração e consistência do planejamento
 
@@ -115,7 +139,7 @@
 - Publicação dos quatro APKs individuais no GitHub Releases, com assinatura permanente obrigatória.
 - Verificação das bibliotecas nativas e do limite de tamanho antes de publicar.
 
-Os APKs `armeabi-v7a`, `arm64-v8a`, `x86_64` e `universal` são independentes. O atualizador existente continua usando o universal e validando versão, pacote, hash e assinatura.
+Os APKs `armeabi-v7a`, `arm64-v8a`, `x86_64` e `universal` são independentes. Desde 1.0.404, o atualizador prefere a ABI compatível informada pelo Android; o universal é reserva. Versão, pacote, hash e assinatura continuam verificados.
 
 ## 1.0.388 — Correção de assinatura do build Android 2
 
