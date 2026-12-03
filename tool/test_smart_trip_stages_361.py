@@ -38,11 +38,14 @@ class SmartTripStages361(unittest.TestCase):
         src=content('lib/screens/trip_planning_screen.dart')
         for term in ('Divisão inteligente dos dias',
                      'smartStages: trip.smartStages',
-                     '_draft?.smartStages != trip.smartStages',
                      'smartStages: _smartStages',
                      'Expando<BikeTripPlan>',
                      'weatherDays: const <TripWeatherDayForecast>[]'):
             self.assertIn(term,src)
+        # Every edit, including smartStages, creates a different immutable draft.
+        weather = src.split('Future<void> _checkTripWeather()', 1)[1].split('String _formatTripDate(', 1)[0]
+        self.assertIn('!identical(_draft, trip)', weather)
+        self.assertLess(weather.index('!identical(_draft, trip)'), weather.index('_draft = trip.copyWith'))
         self.assertIn('_plan(trip).estimate.dayCount',src)
         self.assertIn('stageStops.take(80)',src)
         self.assertIn('Marcadores',src.replace('marcadores','Marcadores'))

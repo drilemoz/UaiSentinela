@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.401', build: 401);
+      AppBuildVersion(version: '1.0.403', build: 403);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.401', build: 401),
+      version: AppBuildVersion(version: '1.0.403', build: 403),
       changes: <String>[
-        'Percentual da bateria exibido por padrão no ícone da notificação do monitoramento local.',
-        'Previsão de tempo até 100% ou 0% na notificação e na tela Meu celular, calculada com dados reais de bateria.',
-        'Novo ícone adaptativo com escudo e margem interna de segurança, preservado no bootstrap Android.',
+        'Separados os componentes de clima, etapas e preparação offline do planejamento e os widgets de localização do mapa.',
+        'Resultados assíncronos antigos não sobrescrevem edições recentes da viagem.',
+        'Contratos de regressão e documentação atualizados, sem novas funcionalidades.',
       ],
     ),
   ]);

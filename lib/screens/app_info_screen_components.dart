@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release403 = _ReleaseCard(
+          version: '1.0.403',
+          current: true,
+          changes: [
+            'Separados os componentes de clima, etapas e preparação offline do planejamento e os widgets de localização do mapa.',
+            'Resultados assíncronos antigos não sobrescrevem edições recentes da viagem.',
+            'Contratos de regressão e documentação atualizados, sem novas funcionalidades.',
+          ],
+        );
+
+const _release402 = _ReleaseCard(
+          version: '1.0.402',
+          current: false,
+          changes: [
+            'Separados os componentes de pontos de interesse, aparência raster e fontes de câmera do mapa.',
+            'Cálculos de planejamento offline separados da interface do gerenciador.',
+            'Corrigida média de corrente obsoleta em janelas inválidas e protegida a leitura de horários inválidos da bateria.',
+          ],
+        );
+
 const _release401 = _ReleaseCard(
           version: '1.0.401',
-          current: true,
+          current: false,
           changes: [
             'Percentual da bateria exibido por padrão no ícone da notificação do monitoramento local.',
             'Previsão de tempo até 100% ou 0% na notificação e na tela Meu celular, calculada com dados reais de bateria.',

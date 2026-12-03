@@ -115,6 +115,10 @@ part 'map_monitoring_screen_navigation_widgets.dart';
 part 'map_monitoring_screen_telemetry_widgets.dart';
 part 'map_monitoring_screen_google_widgets.dart';
 part 'map_monitoring_screen_fullscreen_widgets.dart';
+part 'map_monitoring_screen_poi_widgets.dart';
+part 'map_monitoring_screen_appearance_widgets.dart';
+part 'map_monitoring_screen_camera_sources_widgets.dart';
+part 'map_monitoring_screen_location_widgets.dart';
 
 enum _MapPoiQuickFilter { all, fuel, food, health, water, nature, travel, other }
 
@@ -3251,69 +3255,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
     await _resumeVisibleInternalCameras();
   }
 
-  WidgetBuilder? _cameraPreviewBuilderFor(bool secondary) {
-    if (secondary) {
-      if (_secondaryUsesExternal) return widget.secondaryCameraPreviewBuilder;
-      final controller = _secondaryMapCamera;
-      return controller == null ? null : (_) => controller.buildPreview();
-    }
-    if (_primaryUsesExternal) return widget.cameraPreviewBuilder;
-    final controller = _primaryMapCamera;
-    return controller == null ? null : (_) => controller.buildPreview();
-  }
-
-  Listenable? _cameraListenableFor(bool secondary) {
-    if (secondary) {
-      return _secondaryUsesExternal
-          ? widget.secondaryCameraListenable
-          : _secondaryMapCamera;
-    }
-    return _primaryUsesExternal ? widget.cameraListenable : _primaryMapCamera;
-  }
-
-  double? Function()? _cameraAspectRatioProviderFor(bool secondary) {
-    if (secondary) {
-      if (_secondaryUsesExternal) return widget.secondaryCameraAspectRatioProvider;
-      final controller = _secondaryMapCamera;
-      return controller == null ? null : () => controller.previewAspectRatio;
-    }
-    if (_primaryUsesExternal) return widget.cameraAspectRatioProvider;
-    final controller = _primaryMapCamera;
-    return controller == null ? null : () => controller.previewAspectRatio;
-  }
-
-  double? _cameraFallbackAspectRatioFor(bool secondary) {
-    if (secondary) return 16 / 9;
-    return _primaryUsesExternal ? widget.cameraAspectRatio : 16 / 9;
-  }
-
-  BikeApproachStatus? _bikeApproachForPip(bool secondary) {
-    if (secondary || !_primaryUsesExternal) return null;
-    if (widget.bikeApproachEnabledProvider?.call() != true) return null;
-    final source = _activeCameraConfig(false);
-    if (source == null || source.isFrontCameraTest) return null;
-    final status = widget.bikeApproachStatusProvider?.call();
-    if (status == null) return null;
-    if (!MapBikeConsolidationPolicy.shouldShowApproachOverlay(
-      status: status,
-      aiStatus: widget.cameraAiStatusProvider?.call(),
-    )) {
-      return null;
-    }
-    return status;
-  }
-
-  MonitorAiPipStatus? _aiStatusForPip(bool secondary) {
-    if (secondary) {
-      if (_secondaryUsesExternal) {
-        return widget.secondaryCameraAiStatusProvider?.call();
-      }
-      return _secondaryMapCamera?.aiPipStatus;
-    }
-    if (_primaryUsesExternal) return widget.cameraAiStatusProvider?.call();
-    return _primaryMapCamera?.aiPipStatus;
-  }
-
+  // refactor-part: map_monitoring_screen_camera_sources_widgets.dart
 
   void _toggleNavigation3d() {
     final next = !_navigation3dEnabled;
@@ -3556,68 +3498,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
     } catch (_) {}
   }
 
-  bool _matchesPoiFilter(
-    RouteExplorerResult item,
-    _MapPoiQuickFilter filter,
-  ) {
-    return switch (filter) {
-      _MapPoiQuickFilter.all => true,
-      _MapPoiQuickFilter.fuel => item.category == RouteExplorerCategory.fuel,
-      _MapPoiQuickFilter.food =>
-        item.category == RouteExplorerCategory.restaurant,
-      _MapPoiQuickFilter.health =>
-        item.category == RouteExplorerCategory.health,
-      _MapPoiQuickFilter.water => item.category == RouteExplorerCategory.water,
-      _MapPoiQuickFilter.nature =>
-        item.category == RouteExplorerCategory.viewpoint ||
-            item.category == RouteExplorerCategory.waterfall ||
-            item.category == RouteExplorerCategory.riverBridge,
-      _MapPoiQuickFilter.travel =>
-        item.category == RouteExplorerCategory.camping ||
-            item.category == RouteExplorerCategory.workshop ||
-            item.category == RouteExplorerCategory.market,
-      _MapPoiQuickFilter.other => item.category == RouteExplorerCategory.stop,
-    };
-  }
-
-  String _poiFilterLabel(_MapPoiQuickFilter filter) => switch (filter) {
-        _MapPoiQuickFilter.all => 'Todos',
-        _MapPoiQuickFilter.fuel => 'Postos',
-        _MapPoiQuickFilter.food => 'Comida',
-        _MapPoiQuickFilter.health => 'Saúde',
-        _MapPoiQuickFilter.water => 'Água',
-        _MapPoiQuickFilter.nature => 'Natureza',
-        _MapPoiQuickFilter.travel => 'Bike/viagem',
-        _MapPoiQuickFilter.other => 'Outros',
-      };
-
-  IconData _poiIcon(RouteExplorerCategory category) => switch (category) {
-        RouteExplorerCategory.fuel => Icons.local_gas_station_rounded,
-        RouteExplorerCategory.restaurant => Icons.restaurant_rounded,
-        RouteExplorerCategory.stop => Icons.local_parking_rounded,
-        RouteExplorerCategory.workshop => Icons.build_rounded,
-        RouteExplorerCategory.health => Icons.local_hospital_rounded,
-        RouteExplorerCategory.water => Icons.water_drop_rounded,
-        RouteExplorerCategory.camping => Icons.home_rounded,
-        RouteExplorerCategory.viewpoint => Icons.visibility_rounded,
-        RouteExplorerCategory.waterfall => Icons.water_drop_rounded,
-        RouteExplorerCategory.market => Icons.shopping_cart,
-        RouteExplorerCategory.riverBridge => Icons.water_rounded,
-      };
-
-  Color _poiColor(RouteExplorerCategory category) => switch (category) {
-        RouteExplorerCategory.fuel => Colors.orange.shade700,
-        RouteExplorerCategory.restaurant => Colors.deepOrange.shade600,
-        RouteExplorerCategory.stop => Colors.indigo.shade600,
-        RouteExplorerCategory.workshop => Colors.amber.shade800,
-        RouteExplorerCategory.health => Colors.red.shade600,
-        RouteExplorerCategory.water => Colors.blue.shade600,
-        RouteExplorerCategory.camping => Colors.green.shade700,
-        RouteExplorerCategory.viewpoint => Colors.teal.shade700,
-        RouteExplorerCategory.waterfall => Colors.lightBlue.shade700,
-        RouteExplorerCategory.market => Colors.purple.shade600,
-        RouteExplorerCategory.riverBridge => Colors.cyan.shade700,
-      };
+  // refactor-part: map_monitoring_screen_poi_widgets.dart
 
   void _focusPoiCluster(MapPoiCluster cluster) {
     if (_usingGoogleMap) {
@@ -3698,93 +3579,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
     return null;
   }
 
-  MapAppearancePreset _resolvedMapAppearance(Brightness brightness) =>
-      MapAppearancePolicy.resolve(
-        mode: _mapViewSettings.appearanceMode,
-        manualPreset: _mapViewSettings.appearancePreset,
-        platformBrightness: brightness,
-        now: DateTime.now(),
-      );
-
-  Widget _applyRasterAppearance(
-    Widget layer,
-    MapAppearancePreset appearance,
-  ) {
-    if (_mapViewSettings.stylePreset == MapStylePreset.satellite) return layer;
-    final matrix = MapAppearancePolicy.palette(appearance).rasterColorMatrix;
-    if (matrix == null) return layer;
-    return ColorFiltered(
-      colorFilter: ColorFilter.matrix(matrix),
-      child: layer,
-    );
-  }
-
-  _OnlineMapLayerSpec get _onlineMapLayerSpec {
-    final selected = _mapViewSettings.stylePreset;
-    switch (selected) {
-      case MapStylePreset.standard:
-        return const _OnlineMapLayerSpec(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          maxNativeZoom: 19,
-          attribution: '© OpenStreetMap contributors',
-        );
-      case MapStylePreset.bikeTravel:
-        final stadia = _offlineMaps.stadiaRasterTileTemplate('outdoors');
-        if (stadia != null) {
-          return _OnlineMapLayerSpec(
-            urlTemplate: stadia,
-            maxNativeZoom: 20,
-            attribution: '© Stadia Maps · OpenMapTiles · OpenStreetMap',
-          );
-        }
-        return const _OnlineMapLayerSpec(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          maxNativeZoom: 19,
-          attribution: 'Bike/Viagem · © OpenStreetMap contributors',
-        );
-      case MapStylePreset.terrain:
-        final stadia = _offlineMaps.stadiaRasterTileTemplate('stamen_terrain');
-        if (stadia != null) {
-          return _OnlineMapLayerSpec(
-            urlTemplate: stadia,
-            maxNativeZoom: 20,
-            attribution:
-                '© Stadia Maps · Stamen Design · OpenMapTiles · OpenStreetMap',
-          );
-        }
-        return const _OnlineMapLayerSpec(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          maxNativeZoom: 19,
-          attribution: 'Terreno indisponível · © OpenStreetMap contributors',
-        );
-      case MapStylePreset.topographic:
-        return const _OnlineMapLayerSpec(
-          urlTemplate: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-          maxNativeZoom: 17,
-          subdomains: <String>['a', 'b', 'c'],
-          attribution:
-              '© OpenStreetMap contributors, SRTM · © OpenTopoMap (CC-BY-SA)',
-        );
-      case MapStylePreset.satellite:
-        final stadia = _offlineMaps.stadiaRasterTileTemplate(
-          'alidade_satellite',
-          extension: 'jpg',
-        );
-        if (stadia != null) {
-          return _OnlineMapLayerSpec(
-            urlTemplate: stadia,
-            maxNativeZoom: 20,
-            attribution:
-                '© Stadia Maps · imagery providers · OpenMapTiles · OpenStreetMap',
-          );
-        }
-        return const _OnlineMapLayerSpec(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          maxNativeZoom: 19,
-          attribution: 'Satélite indisponível · © OpenStreetMap contributors',
-        );
-    }
-  }
+  // refactor-part: map_monitoring_screen_appearance_widgets.dart
 
   Future<void> _showLayerPicker() async {
     await _offlineMaps.initialize();
@@ -7500,147 +7295,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
     );
   }
 
-  Marker _pinMarker(
-    MapRoutePoint point,
-    IconData icon,
-    Color color,
-    String semanticLabel,
-  ) {
-    return Marker(
-      point: LatLng(point.latitude, point.longitude),
-      width: 42,
-      rotate: true,
-      height: 42,
-      child: Semantics(
-        label: semanticLabel,
-        child: Icon(icon, size: 34, color: color),
-      ),
-    );
-  }
-
-  Widget _buildUnavailable(BuildContext context) {
-    final availability = _routeState.availability;
-    final forever =
-        availability == LocationTrackingAvailability.permissionDeniedForever;
-    final disabled =
-        availability == LocationTrackingAvailability.servicesDisabled;
-    final title = disabled
-        ? 'Localização do aparelho está desligada'
-        : forever
-            ? 'Permissão de localização bloqueada'
-            : 'Permissão de localização necessária';
-    final body = disabled
-        ? 'Ative a localização do Android para mostrar sua posição e registrar o trajeto.'
-        : forever
-            ? 'Abra as configurações do Uai Sentinela e permita localização durante o uso.'
-            : 'O GPS alimenta a mesma sessão de percurso do Monitor e do mapa completo; uma gravação ativa continua ao trocar de tela.';
-    final scheme = Theme.of(context).colorScheme;
-    final safePadding = MediaQuery.paddingOf(context);
-
-    return Scaffold(
-      extendBody: true,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  scheme.surfaceContainerHighest,
-                  scheme.surface,
-                ],
-              ),
-            ),
-          ),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 88, 24, 72),
-                child: Material(
-                  elevation: 4,
-                  color: scheme.surface.withValues(alpha: 0.96),
-                  borderRadius: BorderRadius.circular(24),
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.location_off_outlined,
-                          size: 56,
-                          color: scheme.primary,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          title,
-                          style: Theme.of(context).textTheme.titleLarge,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(body, textAlign: TextAlign.center),
-                        const SizedBox(height: 20),
-                        FilledButton.icon(
-                          onPressed: () async {
-                            if (disabled) {
-                              await _location.openLocationSettings();
-                            } else if (forever) {
-                              await _location.openAppSettings();
-                            } else {
-                              await _initialize();
-                            }
-                          },
-                          icon: Icon(
-                            disabled
-                                ? Icons.location_searching_rounded
-                                : Icons.settings_outlined,
-                          ),
-                          label: Text(
-                            disabled
-                                ? 'Ativar localização'
-                                : forever
-                                    ? 'Abrir configurações'
-                                    : 'Permitir localização',
-                          ),
-                        ),
-                        if (disabled || forever) ...[
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: _initialize,
-                            child: const Text('Verificar novamente'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: safePadding.top + 8,
-            left: 8,
-            child: _MapControlButton(
-              tooltip: 'Voltar',
-              icon: Icons.arrow_back_rounded,
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-          ),
-          Positioned(
-            top: safePadding.top + 8,
-            right: 8,
-            child: _MapControlButton(
-              tooltip: 'Mapas offline',
-              icon: Icons.download_for_offline_outlined,
-              onPressed: () => unawaited(_openOfflineMaps()),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // refactor-part: map_monitoring_screen_location_widgets.dart
 
 }
 

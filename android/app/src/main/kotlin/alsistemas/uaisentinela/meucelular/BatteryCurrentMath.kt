@@ -80,6 +80,9 @@ internal class BatteryCounterMeanTracker {
         lastStatus = status
         points.addLast(Point(elapsedMs, rawCounter))
         while (points.size > 2 && elapsedMs - points.first.timeMs > 600_000L) points.removeFirst()
+        // A rejected window must not leave a previous mean or window available.
+        lastValue = null
+        windowMs = null
         if (points.size < 3) return null
         val duration = elapsedMs - points.first.timeMs
         val delta = rawCounter.toLong() - points.first.chargeMicroAh

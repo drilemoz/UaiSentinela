@@ -1,6 +1,22 @@
-**Versão atual:** `1.0.401+401`
+**Versão atual:** `1.0.403+403`
 
 # Uai Sentinela
+
+## 1.0.403 — Refatoração e consistência do planejamento
+
+- Separados os componentes de clima, etapas e preparação offline do planejamento e os widgets de localização do mapa.
+- Resultados assíncronos antigos não sobrescrevem edições recentes da viagem.
+- Contratos de regressão e documentação atualizados, sem novas funcionalidades.
+
+[Relatório](REFACTOR-REPORT-1.0.403.md) · [Validação](VALIDATION-1.0.403.md)
+
+## 1.0.402 — Refatoração e consistência da bateria
+
+- Separados os componentes de pontos de interesse, aparência raster e fontes de câmera do mapa.
+- Cálculos de planejamento offline separados da interface do gerenciador.
+- Corrigida média de corrente obsoleta em janelas inválidas e protegida a leitura de horários inválidos da bateria.
+
+[Relatório](REFACTOR-REPORT-1.0.402.md) · [Validação](VALIDATION-1.0.402.md)
 
 ## 1.0.401 — Bateria e identidade visual
 

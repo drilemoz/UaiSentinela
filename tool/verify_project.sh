@@ -7,10 +7,14 @@ MAP_SOURCE="$SOURCE_CHECK_DIR/map_monitoring_screen.dart"
 INFO_SOURCE="$SOURCE_CHECK_DIR/app_info_screen_components.dart"
 MONITOR_SOURCE="$SOURCE_CHECK_DIR/monitor_screen_components.dart"
 TRIP_SOURCE="$SOURCE_CHECK_DIR/trip_planning_screen.dart"
+OFFLINE_SOURCE="$SOURCE_CHECK_DIR/offline_map_manager_sheet.dart"
 python3 -c 'from tool.refactor_source_view import read_source; print(read_source("lib/screens/map_monitoring_screen.dart"))' > "$MAP_SOURCE"
 python3 -c 'from tool.refactor_source_view import read_source; print(read_source("lib/screens/trip_planning_screen.dart"))' > "$TRIP_SOURCE"
+python3 -c 'from tool.refactor_source_view import read_source; print(read_source("lib/widgets/offline_map_manager_sheet.dart"))' > "$OFFLINE_SOURCE"
 cat lib/screens/app_info_screen_components.dart lib/screens/app_info_history_*.dart > "$INFO_SOURCE"
 cat lib/screens/monitor_screen_components.dart lib/screens/monitor_screen_components_*.dart > "$MONITOR_SOURCE"
+python3 -m unittest -q tool/test_refactor_403.py || { echo "Refatoração 403 divergente." >&2; exit 1; }
+python3 -m unittest -q tool/test_refactor_402.py || { echo "Refatoração 402 divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_refactor_400.py || { echo 'Refatoração 400 divergente.' >&2; exit 1; }
 python3 -m unittest -q tool/test_refactor_399.py || { echo "Refatoração e APK 8 divergentes." >&2; exit 1; }
 python3 -m unittest -q tool/test_refactor_398.py || { echo "Refatoração 398 divergente." >&2; exit 1; }
@@ -2745,13 +2749,13 @@ grep -q 'Evolução 1.0.104' README.md || fail 'README nao documenta 1.0.104.'
 grep -q "version: '1.0.104'" "$INFO_SOURCE" \
   || fail 'Tela de Mudancas nao documenta 1.0.104.'
 [[ -f RELEASE-1.0.104.md ]] || fail 'Notas da entrega 1.0.104 ausentes.'
-grep -Eq "label: const Text\('Colar'\)|tooltip: 'Colar chave'" lib/widgets/offline_map_manager_sheet.dart \
+grep -Eq "label: const Text\('Colar'\)|tooltip: 'Colar chave'" "$OFFLINE_SOURCE" \
   || fail 'Painel Stadia nao oferece botao Colar.'
-grep -Eq "label: const Text\('Copiar'\)|tooltip: 'Copiar chave" lib/widgets/offline_map_manager_sheet.dart \
+grep -Eq "label: const Text\('Copiar'\)|tooltip: 'Copiar chave" "$OFFLINE_SOURCE" \
   || fail 'Painel Stadia nao oferece copia explicita da chave.'
-grep -q 'testStadiaApiKey' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'testStadiaApiKey' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Teste da API key Stadia nao esta conectado ao painel.'
-grep -q 'maskedStadiaApiKey' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'maskedStadiaApiKey' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Painel Stadia nao indica chave configurada de forma mascarada.'
 grep -q "label: const Text('Mapa')" lib/screens/offline_area_selection_screen.dart \
   && grep -q "label: const Text('Área')" lib/screens/offline_area_selection_screen.dart \
@@ -2933,13 +2937,13 @@ grep -q '^  flutter_map_mbtiles: \^1.0.4' pubspec.yaml \
   || fail 'Testes do modelo de mapa offline nao encontrados.'
 grep -q 'MbTilesTileProvider.fromPath' "$MAP_SOURCE" \
   || fail 'Mapa completo nao abre o pacote MBTiles ativo.'
-grep -q 'OfflineMapMode.automatic' "$MAP_SOURCE" lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'OfflineMapMode.automatic' "$MAP_SOURCE" "$OFFLINE_SOURCE" \
   || fail 'Modo automatico de mapa offline nao encontrado.'
-grep -q 'OfflineMapMode.online' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'OfflineMapMode.online' "$OFFLINE_SOURCE" \
   || fail 'Modo Online nao encontrado no gerenciador de mapas.'
-grep -q 'OfflineMapMode.offline' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'OfflineMapMode.offline' "$OFFLINE_SOURCE" \
   || fail 'Modo Offline nao encontrado no gerenciador de mapas.'
-grep -q 'downloadPackage' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'downloadPackage' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Download direto de pacote MBTiles nao esta ligado a interface.'
 grep -q "SQLite format 3" lib/services/offline_map_service.dart \
   || fail 'Validacao basica de arquivo MBTiles/SQLite nao encontrada.'
@@ -3004,15 +3008,15 @@ grep -q 'final MapRouteService _mapRoute = MapRouteService.instance;' lib/screen
   || fail 'Teste de serializacao/politica do novo trajeto nao encontrado.'
 grep -q 'pickOfflineMapPackage' lib/services/native_platform_service.dart android/app/src/main/kotlin/alsistemas/uaisentinela/MainActivity.kt tool/android/MainActivity.kt \
   || fail 'Importacao nativa de MBTiles nao esta ligada de ponta a ponta.'
-grep -q 'importPackage' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'importPackage' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Importacao de MBTiles local nao esta ligada ao gerenciador.'
-grep -q "label: 'Região atual'" lib/widgets/offline_map_manager_sheet.dart \
+grep -q "label: 'Região atual'" "$OFFLINE_SOURCE" \
   || fail 'Planejamento de regiao atual nao encontrado.'
-grep -q "label: 'Selecionar região'" lib/widgets/offline_map_manager_sheet.dart \
+grep -q "label: 'Selecionar região'" "$OFFLINE_SOURCE" \
   || fail 'Planejamento de area visivel nao encontrado.'
-grep -q "label: 'Trajeto'" lib/widgets/offline_map_manager_sheet.dart \
+grep -q "label: 'Trajeto'" "$OFFLINE_SOURCE" \
   || fail 'Planejamento de corredor do trajeto nao encontrado.'
-grep -q 'freeStorageBytes' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'freeStorageBytes' "$OFFLINE_SOURCE" \
   || fail 'Estimativa de espaco livre nao encontrada no gerenciador offline.'
 if grep -q 'tile.openstreetmap.org' lib/services/offline_map_service.dart; then
   fail 'Servico offline nao pode fazer download em massa do servidor publico do OpenStreetMap.'
@@ -3027,15 +3031,15 @@ grep -q '^  sqlite3: \^2\.9\.4$' pubspec.yaml \
   || fail 'sqlite3 2.9.4 nao esta declarado para gerar MBTiles.'
 grep -q 'stadiaCacheLimitBytes = 100 \* 1024 \* 1024' lib/services/offline_map_service.dart \
   || fail 'Limite tecnico de cache da fonte offline nao encontrado.'
-grep -q 'stadiaCachedBytes' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'stadiaCachedBytes' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Limite de cache offline nao considera o total armazenado no aparelho.'
-grep -q 'downloadStadiaRegion' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'downloadStadiaRegion' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Download direto de regiao nao esta ligado ao gerenciador.'
-grep -q 'downloadStadiaRoute' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'downloadStadiaRoute' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Download direto de corredor do trajeto nao esta ligado ao gerenciador.'
-grep -q 'pauseDownload' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'pauseDownload' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Pausa do download offline nao esta ligada de ponta a ponta.'
-grep -q 'cancelDownload' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'cancelDownload' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Cancelamento do download offline nao esta ligado de ponta a ponta.'
 grep -q 'protectSecret' lib/services/offline_map_service.dart \
   || fail 'API key da fonte offline nao usa protecao nativa.'
@@ -3088,11 +3092,11 @@ grep -q 'Evolução 1.0.101' README.md || fail 'README nao documenta 1.0.101.'
 grep -q "version: '1.0.101'" "$INFO_SOURCE" \
   || fail 'Tela de Mudancas nao documenta 1.0.101.'
 [[ -f RELEASE-1.0.101.md ]] || fail 'Notas da entrega 1.0.101 ausentes.'
-grep -q 'Ajustar ao limite disponível' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'Ajustar ao limite disponível' "$OFFLINE_SOURCE" \
   || fail 'Planejador offline nao oferece ajuste automatico ao limite.'
-grep -q '_maxRadiusForZoom' lib/widgets/offline_map_manager_sheet.dart \
+grep -q '_maxRadiusForZoom' "$OFFLINE_SOURCE" \
   || fail 'Raio offline nao possui limite dinamico por zoom/cache.'
-grep -q '_maxRouteBufferForZoom' lib/widgets/offline_map_manager_sheet.dart \
+grep -q '_maxRouteBufferForZoom' "$OFFLINE_SOURCE" \
   || fail 'Margem do trajeto nao possui limite dinamico por zoom/cache.'
 grep -q '_resizeSelection' lib/screens/offline_area_selection_screen.dart \
   || fail 'Selecao offline nao permite redimensionar a area visual.'
@@ -3113,11 +3117,11 @@ grep -q 'Evolução 1.0.102' README.md || fail 'README nao documenta 1.0.102.'
 grep -q "version: '1.0.102'" "$INFO_SOURCE" \
   || fail 'Tela de Mudancas nao documenta 1.0.102.'
 [[ -f RELEASE-1.0.102.md ]] || fail 'Notas da entrega 1.0.102 ausentes.'
-grep -q 'Como conseguir a chave?' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'Como conseguir a chave?' "$OFFLINE_SOURCE" \
   || fail 'Configuracao da fonte nao oferece ajuda para obter a API key.'
-grep -q 'https://client.stadiamaps.com/dashboard/' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'https://client.stadiamaps.com/dashboard/' "$OFFLINE_SOURCE" \
   || fail 'Ajuda da API nao possui link direto para o painel Stadia Maps.'
-grep -q 'https://docs.stadiamaps.com/authentication/#api-keys' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'https://docs.stadiamaps.com/authentication/#api-keys' "$OFFLINE_SOURCE" \
   || fail 'Ajuda da API nao possui link para a documentacao oficial.'
 grep -q 'Future<bool> openExternalUrl' lib/services/native_platform_service.dart \
   || fail 'Ponte Flutter nao expoe abertura segura de link externo.'
@@ -3136,15 +3140,15 @@ grep -q 'stadiaRasterCreditsPerTile = 1' lib/services/offline_map_service.dart \
   || fail 'Custo de credito do tile raster nao esta centralizado.'
 grep -q 'stadiaFreePlanReferenceCredits = 200000' lib/services/offline_map_service.dart \
   || fail 'Referencia de creditos do plano gratuito nao encontrada.'
-grep -q 'stadiaCreditsUsedThisMonth' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'stadiaCreditsUsedThisMonth' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Contador mensal local de creditos nao encontrado.'
-grep -q 'stadiaMonthlyCreditLimit' lib/services/offline_map_service.dart lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'stadiaMonthlyCreditLimit' lib/services/offline_map_service.dart "$OFFLINE_SOURCE" \
   || fail 'Limite mensal configuravel de creditos nao encontrado.'
-grep -q 'Créditos estimados' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'Créditos estimados' "$OFFLINE_SOURCE" \
   || fail 'Planejador offline nao mostra estimativa de creditos.'
-grep -q 'creditTooLarge' lib/widgets/offline_map_manager_sheet.dart \
+grep -q 'creditTooLarge' "$OFFLINE_SOURCE" \
   || fail 'Planejador offline nao bloqueia download acima do saldo local.'
-grep -q '_maxZoomForBounds(baseBounds, planningBudgetBytes).toDouble(),' lib/widgets/offline_map_manager_sheet.dart \
+grep -q '_maxZoomForBounds(baseBounds, planningBudgetBytes).toDouble(),' "$OFFLINE_SOURCE" \
   || fail 'Correcao do non-null assertion do Android-APK-71 nao encontrada.'
 [[ -f test/offline_map_credit_budget_test.dart ]] \
   || fail 'Teste do orçamento de creditos offline nao encontrado.'

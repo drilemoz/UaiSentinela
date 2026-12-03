@@ -28,7 +28,11 @@ class BatterySnapshot {
   double? get temperatureC => number('temperatureC');
   DateTime? get sampledAt {
     final value = number('updatedMs');
-    return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value.toInt());
+    if (value == null || value < 0 || value > 8640000000000000 ||
+        value != value.roundToDouble()) {
+      return null;
+    }
+    return DateTime.fromMillisecondsSinceEpoch(value.toInt());
   }
 
   Map<Object?, Object?>? get position {

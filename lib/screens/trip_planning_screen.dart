@@ -45,6 +45,10 @@ import 'map_workspace_shell.dart';
 
 part 'trip_planning_preview_coverage.dart';
 part 'trip_planning_preview_map.dart';
+part 'trip_planning_weather_widgets.dart';
+part 'trip_planning_stage_navigation.dart';
+part 'trip_planning_day_widgets.dart';
+part 'trip_planning_offline_widgets.dart';
 /// Planejamento voluntário: não inicia localização, vídeo, IA ou serviço em
 /// primeiro plano. Busca remota somente ao enviar pesquisa/cálculo/apoios.
 class TripPlanningScreen extends StatefulWidget {
@@ -792,7 +796,9 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
         offlineMaps: _offlineMaps.packages,
         offlinePoiPackages: RouteExplorerService.instance.offlinePackages,
       );
-      if (!mounted || _draft?.id != draft.id) return;
+      if (!mounted || !identical(_draft, draft)) {
+        return;
+      }
       setState(() => _draft = draft.copyWith(places: places,
           weatherDays: const <TripWeatherDayForecast>[]));
       _notify(places.isEmpty
@@ -823,7 +829,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
       lastDate: lastDate,
       helpText: 'Data prevista de partida',
     );
-    if (!mounted || chosen == null || _draft?.id != trip.id) {
+    if (!mounted || chosen == null || !identical(_draft, trip)) {
       return;
     }
     final scheduled = DateTime(chosen.year, chosen.month, chosen.day,
@@ -855,22 +861,8 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
         forceLunch: trip.forceLunch,
         climbReserveMinutesPer100m: trip.climbReserveMinutesPer100m,
       );
-      if (!mounted || _draft?.id != trip.id ||
-          _draft?.startDate != trip.startDate ||
-          _draft?.selectedIndex != trip.selectedIndex ||
-          _draft?.averageSpeedKmh != trip.averageSpeedKmh ||
-          _draft?.ridingHoursPerDay != trip.ridingHoursPerDay ||
-          _draft?.dailyDistanceTargetKm != trip.dailyDistanceTargetKm ||
-          _draft?.distanceGoalFirstDayOnly != trip.distanceGoalFirstDayOnly ||
-          _draft?.departureMinute != trip.departureMinute ||
-          _draft?.breakEveryKm != trip.breakEveryKm ||
-          _draft?.breakMinutes != trip.breakMinutes ||
-          _draft?.lunchMinutes != trip.lunchMinutes ||
-          _draft?.forceLunch != trip.forceLunch ||
-          _draft?.balanceDays != trip.balanceDays ||
-          _draft?.smartStages != trip.smartStages ||
-          !identical(_draft?.places, trip.places) ||
-          _draft?.climbReserveMinutesPer100m != trip.climbReserveMinutesPer100m) {
+      // A resposta pertence ao plano exato consultado, não a uma edição posterior.
+      if (!mounted || !identical(_draft, trip)) {
         return;
       }
       final merged = <int, TripWeatherDayForecast>{
@@ -889,53 +881,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     }
   }
 
-  String _formatTripDate(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')}/'
-      '${date.month.toString().padLeft(2, '0')}/${date.year}';
-
-  Widget _weatherDayLine(int dayNumber, PlannedBikeTrip trip) {
-    TripWeatherDayForecast? forecast;
-    for (final value in trip.weatherDays) {
-      if (value.day == dayNumber) {
-        forecast = value;
-        break;
-      }
-    }
-    if (forecast == null) {
-      return const Text('Clima: sem previsão para esta etapa.',
-          style: TextStyle(fontSize: 12));
-    }
-    final hour = forecast.estimatedAt.toLocal();
-    final checked = forecast.updatedAt.toLocal();
-    final currentTime = DateTime.now();
-    final stale = currentTime.difference(forecast.updatedAt) >
-        const Duration(hours: 6) ||
-        forecast.estimatedAt.isBefore(currentTime.subtract(const Duration(hours: 1)));
-    String display(double? value, String unit, {int digits = 0}) => value == null
-        ? 'indisponível' : '${value.toStringAsFixed(digits)}$unit';
-    final risky = (forecast.rainProbabilityPercent ?? 0) >= 60 ||
-        (forecast.precipitationMm ?? 0) >= 5 ||
-        (forecast.windGustKmh ?? 0) >= 40 ||
-        (forecast.weatherCode ?? 0) >= 95;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Clima previsto ~${_formatTripDate(hour)} '
-          '${BikeTripDaySchedule.formatMinute(hour.hour * 60 + hour.minute)}'
-          '${stale ? ' · dados antigos' : ''}',
-          style: const TextStyle(fontWeight: FontWeight.w600)),
-      Text('Chuva: ${display(forecast.rainProbabilityPercent, '%')} · '
-          'precipitação na hora: ${display(forecast.precipitationMm, ' mm', digits: 1)} · '
-          'vento: ${display(forecast.windSpeedKmh, ' km/h')} · '
-          'rajadas: ${display(forecast.windGustKmh, ' km/h')} · '
-          'temperatura: ${display(forecast.temperatureC, ' °C')}'),
-      if (risky)
-        const Text('Atenção: chuva, vento ou trovoada potencialmente adversos. '
-            'Não substitui avisos oficiais.', style: TextStyle(fontSize: 12)),
-      Text('Open-Meteo.com · consultado em ${_formatTripDate(checked)} '
-          '${BikeTripDaySchedule.formatMinute(checked.hour * 60 + checked.minute)}. '
-          'Previsão pontual, não cobre toda a etapa.',
-          style: Theme.of(context).textTheme.bodySmall),
-    ]);
-  }
+  // refactor-part: trip_planning_weather_widgets.dart
 
   Future<void> _save() async {
     if (_libraryReadFailed) {
@@ -996,9 +942,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
         offlineMaps: _offlineMaps.packages,
         offlinePoiPackages: _savedPois.offlinePackages,
       );
-      if (!mounted || places.isEmpty || _draft?.id != trip.id ||
-          _draft?.selectedIndex != trip.selectedIndex ||
-          _draft!.places.isNotEmpty) {
+      if (!mounted || places.isEmpty || !identical(_draft, trip)) {
         return;
       }
       setState(() => _draft = trip.copyWith(places: places,
@@ -1656,108 +1600,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     });
   }
 
-  Widget _stageSlides(PlannedBikeTrip trip, List<BikeTripDayPlan> days,
-      List<TripDayTerrain> terrain) {
-    final selected = _selectedDayIndex.clamp(0, days.length - 1).toInt();
-    final validChecks = days.where((day) => trip.stopChecks.any((check) =>
-        check.matches(stage: day, selectedRouteIndex: trip.selectedIndex))).length;
-    return Card(child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('Dia ${selected + 1} de ${days.length}',
-              style: Theme.of(context).textTheme.titleMedium),
-          Text('$validChecks/${days.length} conferidos',
-              style: Theme.of(context).textTheme.bodySmall),
-        ]),
-        if (trip.startDate != null) Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text('Data prevista: ${_formatTripDate(trip.startDate!.add(Duration(days: selected)))}',
-            style: Theme.of(context).textTheme.bodySmall),
-        ),
-        const SizedBox(height: 10),
-        // Indicadores limitados para não criar dezenas de botões em roteiros
-        // extensos; os botões Anterior/Próximo sempre alcançam todas as etapas.
-        if (days.length <= 14)
-          Row(children: [
-            for (var i = 0; i < days.length; i++)
-              Expanded(child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Semantics(
-                  button: true,
-                  label: 'Mostrar dia ${i + 1} de ${days.length}',
-                  selected: i == selected,
-                  child: InkWell(
-                    onTap: () => _switchStage(i, days.length),
-                    borderRadius: BorderRadius.circular(7),
-                    child: Container(
-                      height: 25,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: i == selected
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                      child: Text('${i + 1}', style: TextStyle(fontSize: 11,
-                        color: i == selected
-                            ? Theme.of(context).colorScheme.onPrimary
-                            : Theme.of(context).colorScheme.onSurfaceVariant)),
-                    ),
-                  ),
-                ),
-              )),
-          ]),
-        const SizedBox(height: 8),
-        GestureDetector(
-          onHorizontalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0;
-            if (velocity.abs() < 180) return;
-            _switchStage(selected + (velocity < 0 ? 1 : -1), days.length);
-          },
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: Offset(_slideForward ? 0.12 : -0.12, 0),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            ),
-            child: KeyedSubtree(
-              key: ValueKey('${trip.id}-${trip.selectedIndex}-${days[selected].day}'),
-              child: _dayCard(days[selected], trip, terrain[selected]),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(
-            onPressed: selected == 0 ? null : () => _switchStage(selected - 1, days.length),
-            icon: const Icon(Icons.chevron_left_rounded),
-            label: const Text('Anterior'),
-          )),
-          const SizedBox(width: 8),
-          Expanded(child: FilledButton(
-            onPressed: selected == days.length - 1
-                ? null : () => _switchStage(selected + 1, days.length),
-            child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Flexible(child: Text('Próximo dia', maxLines: 1)),
-              Icon(Icons.chevron_right_rounded),
-            ]),
-          )),
-        ]),
-        const SizedBox(height: 4),
-        Text('Deslize o cartão para os lados para trocar de dia. '
-            'As paradas sugeridas não confirmam água, acesso ou pernoite.',
-            style: Theme.of(context).textTheme.bodySmall),
-      ]),
-    ));
-  }
+  // refactor-part: trip_planning_stage_navigation.dart
 
   Widget _planningTools(PlannedBikeTrip trip, BikeTripPlan plan) {
     final route = trip.selectedRoute;
@@ -1944,76 +1787,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     }
   }
 
-  Widget _offlineReadinessCard(PlannedBikeTrip trip, BikeTripPlan plan) {
-    // O diagnóstico é sob demanda e somente vale para a mesma instância
-    // imutável da viagem. Editou o plano? Deve repetir a conferência.
-    final report = identical(_lastReadinessTrip, trip)
-        ? _lastReadinessReport : null;
-    return Card(child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Preparação offline antes de sair',
-            style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 5),
-        const Text('Confira sem internet e sem GPS se existem mapas locais, '
-            'quais trechos estão dentro dos limites declarados dos MBTiles, '
-            'pontos de apoio salvos e paradas conferidas. A análise não faz '
-            'download nem verifica cada tile do mapa.',
-            style: TextStyle(fontSize: 12)),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: _checkingOfflineReadiness
-              ? null : () => unawaited(_checkOfflineReadiness(trip, plan)),
-          icon: const Icon(Icons.fact_check_outlined),
-          label: Text(_checkingOfflineReadiness
-              ? 'Conferindo arquivos locais…' : 'Verificar preparação offline'),
-        ),
-        if (_checkingOfflineReadiness) const LinearProgressIndicator(),
-        if (report != null) ...[
-          const SizedBox(height: 8),
-          Text(report.needsReview
-              ? 'Há itens a revisar antes da viagem.'
-              : 'Nenhuma pendência básica encontrada; teste os mapas e paradas na prática.',
-              style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          Text('MBTiles presentes: ${report.availableMaps} '
-              '· ausentes/inacessíveis: ${report.missingMapFiles}'),
-          Text('Amostras da rota nos limites declarados: '
-              '${report.samplesWithinMapBounds}/${report.routeSamples} '
-              '· desconhecidas: ${report.samplesWithUnknownCoverage} '
-              '· fora dos limites: ${report.samplesOutsideAvailableBounds}'),
-          Text('Pacotes de pontos: ${report.offlinePoiPackages} '
-              '· apoios próximos identificados: ${report.offlinePoisNearRoute} '
-              '· localidades guardadas na viagem: ${report.savedItineraryPlaces}'),
-          Text('Etapas com conferência manual válida: '
-              '${report.stagesWithManualChecks}/${report.stages} '
-              '· pernoites intermediários pendentes: '
-              '${report.intermediateStopsWithoutOvernightCheck}'),
-          if (report.warnings.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            for (final warning in report.warnings)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Icon(Icons.warning_amber_outlined, size: 17),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(warning, style: const TextStyle(fontSize: 12))),
-                ]),
-              ),
-          ],
-          const SizedBox(height: 5),
-          Text('Verificado ${report.checkedAt.toLocal().day}/'
-              '${report.checkedAt.toLocal().month} às '
-              '${report.checkedAt.toLocal().hour.toString().padLeft(2, '0')}:'
-              '${report.checkedAt.toLocal().minute.toString().padLeft(2, '0')}. '
-              'Amostragem e retângulos geográficos não garantem tiles em todos '
-              'os zooms, acesso por estrada, água ou hospedagem. '
-              'Repetir após modificar a viagem ou os mapas.',
-              style: Theme.of(context).textTheme.bodySmall),
-        ],
-      ]),
-    ));
-  }
+  // refactor-part: trip_planning_offline_widgets.dart
 
   Widget _metric(String title, String value, IconData icon) => Column(children: [
     Icon(icon, size: 19, color: Theme.of(context).colorScheme.primary),
@@ -2193,180 +1967,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
       (current.stopLatitude - previous.stopLatitude).abs() <= 0.00005 &&
       (current.stopLongitude - previous.stopLongitude).abs() <= 0.00005;
 
-  Widget _dayCard(BikeTripDayPlan day, PlannedBikeTrip trip, TripDayTerrain terrain) {
-    final schedule = BikeTripSchedule.forDay(
-      day: day,
-      departureMinute: trip.departureMinute,
-      breakEveryKm: trip.breakEveryKm,
-      breakDurationMinutes: trip.breakMinutes,
-      lunchDurationMinutes: trip.lunchMinutes,
-      forceLunch: trip.forceLunch,
-    );
-    final savedCheck = _checkForDay(trip, day.day);
-    final checkValid = savedCheck?.matches(
-        stage: day, selectedRouteIndex: trip.selectedIndex) ?? false;
-    final notices = TripDayReadinessService.notices(
-      day: day, schedule: schedule,
-      targetRidingHours: trip.ridingHoursPerDay,
-      latestArrivalMinute: trip.latestArrivalMinute,
-      terrain: terrain,
-      minutesPer100Meters: trip.climbReserveMinutesPer100m,
-      overnightManuallyChecked: checkValid && savedCheck?.overnightChecked == true,
-      accessManuallyChecked: checkValid && savedCheck?.accessChecked == true,
-    );
-    final checkedItems = <String>[
-      if (checkValid && savedCheck?.accessChecked == true) 'acesso',
-      if (checkValid && savedCheck?.waterChecked == true) 'água',
-      if (checkValid && savedCheck?.overnightChecked == true) 'pernoite',
-    ];
-    final climbReserve = TripEffortReserveService.reserveMinutes(
-      terrain: terrain, minutesPer100Meters: trip.climbReserveMinutesPer100m,
-    );
-    final scheme = Theme.of(context).colorScheme;
-    final statusColor = checkValid ? scheme.primary : scheme.error;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        CircleAvatar(
-          backgroundColor: scheme.primaryContainer,
-          child: Text('${day.day}', style: TextStyle(
-            color: scheme.onPrimaryContainer, fontWeight: FontWeight.bold)),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(day.stopLabel, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 2),
-          Text(savedCheck == null ? 'Parada não conferida'
-              : checkValid ? 'Conferência manual salva offline'
-              : 'Conferência antiga: revisar parada',
-            style: TextStyle(fontSize: 12, color: statusColor)),
-        ])),
-        IconButton(
-          tooltip: 'Ver parada do dia ${day.day} no mapa',
-          icon: const Icon(Icons.map_outlined),
-          onPressed: () => unawaited(_openMap(trip,
-              focusPoint: LatLng(day.stopLatitude, day.stopLongitude))),
-        ),
-      ]),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: _dayInfoMetric('Distância',
-            '${(day.distanceMeters / 1000).toStringAsFixed(1)} km', Icons.route_rounded)),
-        Expanded(child: _dayInfoMetric('Pedalando',
-            '${(day.ridingDuration.inMinutes / 60).toStringAsFixed(1)} h', Icons.timer_outlined)),
-      ]),
-      const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: _dayInfoMetric('Saída',
-            BikeTripDaySchedule.formatMinute(schedule.departureMinute), Icons.access_time_rounded)),
-        Expanded(child: _dayInfoMetric('Chegada estimada',
-            '~${BikeTripDaySchedule.formatMinute(schedule.arrivalMinute)}', Icons.flag_outlined)),
-      ]),
-      if (trip.dailyDistanceTargetKm != null &&
-          (!trip.distanceGoalFirstDayOnly || day.day == 1))
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text(
-          'Meta: ${trip.dailyDistanceTargetKm!.toStringAsFixed(1)} km · '
-          'planejado: ${(day.distanceMeters / 1000).toStringAsFixed(1)} km. '
-          'Confira o acesso e as paradas; a meta não garante pernoite.',
-          style: Theme.of(context).textTheme.bodySmall,
-        )),
-      if (terrain.hasSamples) ...[
-        const SizedBox(height: 12),
-        Row(children: [
-          const Icon(Icons.terrain_rounded, size: 18),
-          const SizedBox(width: 7),
-          Expanded(child: Text('Subida estimada: +${terrain.ascentMeters.toStringAsFixed(0)} m '
-              '· descida: -${terrain.descentMeters.toStringAsFixed(0)} m',
-              style: Theme.of(context).textTheme.bodySmall)),
-        ]),
-      ],
-      if (notices.isNotEmpty) ...[
-        const SizedBox(height: 9),
-        Row(children: [
-          Icon(Icons.warning_amber_rounded, color: scheme.error, size: 18),
-          const SizedBox(width: 6),
-          Expanded(child: Text('${notices.length} aviso(s) para revisar nos detalhes',
-            style: TextStyle(color: scheme.error, fontSize: 12))),
-        ]),
-      ],
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: Text(checkValid
-            ? (checkedItems.isEmpty
-                ? 'Anotação salva; serviços não marcados.'
-                : 'Conferido: ${checkedItems.join(' · ')}')
-            : 'Acesso, água e pernoite não confirmados.',
-            style: Theme.of(context).textTheme.bodySmall)),
-        TextButton.icon(
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          onPressed: () => unawaited(_editStopCheck(day, trip)),
-          label: const Text('Conferir'),
-        ),
-      ]),
-      ExpansionTile(
-        key: ValueKey('details-${trip.id}-${trip.selectedIndex}-${day.day}'),
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 6),
-        title: const Text('Mais detalhes do dia'),
-        children: [
-          Align(alignment: Alignment.centerLeft,
-            child: Text('${schedule.breakCount} pausa(s) (${schedule.breakMinutes} min); '
-                'almoço ${schedule.lunchMinutes} min.')),
-          if (climbReserve > 0)
-            Align(alignment: Alignment.centerLeft,
-              child: Text('Reserva de subida: +$climbReserve min '
-                '(incluída no horário estimado).')),
-          if (terrain.hasSamples)
-            Align(alignment: Alignment.centerLeft,
-              child: Text('Cobertura altimétrica: '
-                  '${(terrain.coverageFraction * 100).toStringAsFixed(0)}% '
-                  '(estimativa do provedor).'))
-          else
-            const Align(alignment: Alignment.centerLeft,
-              child: Text('Perfil altimétrico indisponível; não foram inventados desníveis.')),
-          for (final notice in notices)
-            Padding(padding: const EdgeInsets.only(top: 6), child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.warning_amber_outlined, color: scheme.error, size: 17),
-                const SizedBox(width: 6),
-                Expanded(child: Text(notice, style: const TextStyle(fontSize: 12))),
-              ],
-            )),
-          if (checkValid && savedCheck!.notes.isNotEmpty)
-            Align(alignment: Alignment.centerLeft,
-              child: Text('Nota offline: ${savedCheck.notes}',
-                  style: Theme.of(context).textTheme.bodySmall)),
-          if (savedCheck != null && !checkValid)
-            const Text('Conferência antiga: parada alterada, revisar',
-                style: TextStyle(fontSize: 12)),
-          const SizedBox(height: 6),
-          _weatherDayLine(day.day, trip),
-          const SizedBox(height: 6),
-          Align(alignment: Alignment.centerLeft,
-            child: Text(day.usesKnownPlace
-              ? 'Local candidato: ${day.stopKind}. Distância da via em linha reta: '
-                  '${day.routeProximityMeters?.toStringAsFixed(0) ?? 'não medida'} m. '
-                  'Verifique o acesso e a hospedagem.'
-              : 'Parada aproximada: ${day.stopLatitude.toStringAsFixed(4)}, '
-                  '${day.stopLongitude.toStringAsFixed(4)}. '
-                  'Não indica cidade ou hospedagem confirmada.',
-              style: Theme.of(context).textTheme.bodySmall)),
-        ],
-      ),
-    ]);
-  }
-
-  Widget _dayInfoMetric(String label, String value, IconData icon) =>
-      Row(children: [
-        Icon(icon, size: 19, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(width: 7),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: Theme.of(context).textTheme.labelSmall),
-            Text(value, style: Theme.of(context).textTheme.titleMedium),
-          ],
-        )),
-      ]);
+  // refactor-part: trip_planning_day_widgets.dart
 
   Widget _librarySection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     const SizedBox(height: 22),

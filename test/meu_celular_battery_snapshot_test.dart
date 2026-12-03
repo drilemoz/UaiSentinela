@@ -39,4 +39,12 @@ void main() {
     expect(sample('DISCHARGE', -1).estimateLabel, 'Previsão indisponível');
     expect(sample('UNKNOWN', 30).estimateLabel, 'Previsão indisponível');
   });
+  test('rejeita horários de leitura inválidos sem lançar exceção', () {
+    for (final value in <Object?>[null, -1, 1.5, double.nan, 1e20]) {
+      final sample = BatterySnapshot.fromMap({'updatedMs': value});
+      expect(sample.sampledAt, isNull);
+    }
+    final valid = BatterySnapshot.fromMap({'updatedMs': 1700000000000});
+    expect(valid.sampledAt?.millisecondsSinceEpoch, 1700000000000);
+  });
 }
