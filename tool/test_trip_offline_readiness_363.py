@@ -1,10 +1,15 @@
 """Regressões estruturais da auditoria offline 1.0.363 (não substitui Flutter)."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 def read(name):
-    return (ROOT / name).read_text(encoding='utf-8')
+    return read_source(ROOT / name)
 
 class OfflineReadiness363(unittest.TestCase):
     def test_local_on_demand_only(self):

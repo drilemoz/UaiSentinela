@@ -27,4 +27,16 @@ void main() {
     expect(sample.currentMa, 0);
     expect(sample.direction, 'Corrente zero informada');
   });
+  test('formata previsões de carga e descarga sem inventar valores', () {
+    BatterySnapshot sample(String target, Object? minutes) =>
+        BatterySnapshot.fromMap(<Object?, Object?>{
+          'estimateTarget': target, 'estimateMinutes': minutes,
+        });
+    expect(sample('CHARGE', 156).estimateLabel, 'Até 100%: ~2h 36min');
+    expect(sample('DISCHARGE', 228).estimateLabel, 'Até 0%: ~3h 48min');
+    expect(sample('FULL', 0).estimateLabel, 'Carga completa');
+    expect(sample('DISCHARGE', null).estimateLabel, 'Previsão indisponível');
+    expect(sample('DISCHARGE', -1).estimateLabel, 'Previsão indisponível');
+    expect(sample('UNKNOWN', 30).estimateLabel, 'Previsão indisponível');
+  });
 }

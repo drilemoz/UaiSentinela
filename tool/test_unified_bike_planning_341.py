@@ -1,11 +1,16 @@
 """Regressões do editor único de cicloviagem e da biblioteca compartilhada 341."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def code(path):
-    return (ROOT / path).read_text(encoding='utf-8')
+    return read_source(ROOT / path)
 
 class UnifiedBikePlanning341(unittest.TestCase):
     def test_both_entries_use_the_same_editor_and_map_does_not_duplicate_dialog(self):

@@ -1,9 +1,14 @@
 """Contratos da nova interface 370. Estruturais, sem substituir flutter test."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCREEN = (ROOT / 'lib/screens/trip_planning_screen.dart').read_text('utf8')
+SCREEN = read_source(ROOT / 'lib/screens/trip_planning_screen.dart')
 
 
 class CompactPlanning370(unittest.TestCase):

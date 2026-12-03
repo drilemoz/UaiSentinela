@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Verificações textuais auxiliares: NÃO substituem flutter analyze/test."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 r=Path(__file__).resolve().parents[1]
 screen=(r/'lib/screens/map_monitoring_screen.dart').read_text(encoding='utf-8')
 preview=(r/'lib/widgets/map_route_preview_card.dart').read_text(encoding='utf-8')
-editor=(r/'lib/screens/trip_planning_screen.dart').read_text(encoding='utf-8')
+editor=read_source(r / 'lib/screens/trip_planning_screen.dart')
 metrics=(r/'lib/services/map_route_preview_metrics.dart').read_text(encoding='utf-8')
 planner=(r/'lib/services/bike_trip_planner.dart').read_text(encoding='utf-8')
 tests=(r/'test/map_route_preview_metrics_test.dart').read_text(encoding='utf-8')

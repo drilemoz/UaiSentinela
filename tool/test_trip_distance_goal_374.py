@@ -1,8 +1,13 @@
 """Verificação estática do novo assistente e das metas; não substitui Dart SDK."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
-def read(path):return (ROOT/path).read_text(encoding='utf-8')
+def read(path):return read_source(ROOT / path)
 
 class TripDistanceGoal374(unittest.TestCase):
  def test_three_distinct_steps(self):

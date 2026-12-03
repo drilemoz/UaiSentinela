@@ -3,13 +3,18 @@ import re
 import unittest
 from pathlib import Path
 
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 ROOT = Path(__file__).resolve().parents[1]
 
 class MapAttributionTest(unittest.TestCase):
     def test_attribution_uses_current_api(self):
         for name in ('offline_area_selection_screen.dart', 'trip_planning_screen.dart'):
             with self.subTest(name=name):
-                source = (ROOT / 'lib/screens' / name).read_text()
+                source = read_source(ROOT / 'lib/screens' / name)
                 self.assertNotIn('RichAttributionWidget', source)
                 self.assertNotIn('TextSourceAttribution', source)
                 self.assertIn('ExpandableAttributionLayer(', source)

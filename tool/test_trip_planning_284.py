@@ -1,10 +1,15 @@
 """Contratos preventivos do Planejamento 284 e build 237; testes Flutter pendentes no CI."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-def read(path): return (ROOT / path).read_text(encoding='utf-8')
+def read(path): return read_source(ROOT / path)
 
 class TripPlanning284(unittest.TestCase):
     def test_theme_verifier_follows_system_and_fixes_build_237(self):

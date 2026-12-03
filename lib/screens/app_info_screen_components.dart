@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release401 = _ReleaseCard(
+          version: '1.0.401',
+          current: true,
+          changes: [
+            'Percentual da bateria exibido por padrão no ícone da notificação do monitoramento local.',
+            'Previsão de tempo até 100% ou 0% na notificação e na tela Meu celular, calculada com dados reais de bateria.',
+            'Novo ícone adaptativo com escudo e margem interna de segurança, preservado no bootstrap Android.',
+          ],
+        );
+
+const _release400 = _ReleaseCard(
+          version: '1.0.400',
+          current: false,
+          changes: [
+            'Renderização Google Maps, câmera em tela cheia e prévia de cicloviagem separadas em componentes menores.',
+            'Proteção contra traçado insuficiente na prévia e na verificação de cobertura do mapa de viagem.',
+            'Contratos de regressão e documentação atualizados, sem nova funcionalidade ou integração online.',
+          ],
+        );
+
 const _release399 = _ReleaseCard(
           version: '1.0.399',
-          current: true,
+          current: false,
           changes: [
             'Corrigidos os sete apontamentos do Flutter Analyze do APK 8 no módulo Meu celular, mantendo o analisador rigoroso.',
             'Painéis de telemetria do mapa e componentes de monitoramento separados por responsabilidade, preservando o comportamento.',

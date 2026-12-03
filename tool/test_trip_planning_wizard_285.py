@@ -1,10 +1,15 @@
 from tool.release_version_checks import current_release, version_only, catalog_reference, current_build
 """Contratos de interface do assistente 285; não substituem Flutter Analyze."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import re
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
-def read(rel): return (ROOT/rel).read_text(encoding='utf-8')
+def read(rel): return read_source(ROOT / rel)
 class Wizard285(unittest.TestCase):
  def setUp(self):
   self.screen=read('lib/screens/trip_planning_screen.dart')

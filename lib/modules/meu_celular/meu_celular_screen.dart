@@ -325,6 +325,7 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
                     const SizedBox(height: 8),
                     Text('${sample?.label('state') ?? 'Estado indisponível'} · ${sample?.label('powerSource') ?? 'Fonte não identificada'}'),
                     Text(sample?.direction ?? 'Corrente indisponível'),
+                    Text(_failed ? 'Previsão indisponível' : sample?.estimateLabel ?? 'Previsão indisponível'),
                   ],
                 ))),
                 const SizedBox(height: 8),

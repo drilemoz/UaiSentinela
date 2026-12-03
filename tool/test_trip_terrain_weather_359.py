@@ -1,9 +1,14 @@
 """Contratos preventivos do relevo offline e consulta manual do clima."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
-def source(name): return (ROOT/name).read_text(encoding='utf-8')
+def source(name): return read_source(ROOT / name)
 
 class TripTerrainWeather359(unittest.TestCase):
     def test_saved_elevation_is_optional_and_preserved(self):

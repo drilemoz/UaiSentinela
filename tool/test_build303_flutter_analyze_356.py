@@ -3,8 +3,13 @@ import re
 import unittest
 from pathlib import Path
 
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 ROOT = Path(__file__).resolve().parents[1]
-SCREEN = (ROOT / 'lib/screens/trip_planning_screen.dart').read_text(encoding='utf-8')
+SCREEN = read_source(ROOT / 'lib/screens/trip_planning_screen.dart')
 
 
 class Build303FlutterAnalyze356(unittest.TestCase):

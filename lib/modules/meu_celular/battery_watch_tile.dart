@@ -59,7 +59,7 @@ class _BatteryWatchTileState extends State<BatteryWatchTile> with WidgetsBinding
       if (starting) {
         final accepted = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
           title: const Text('Monitorar este aparelho?'),
-          content: const Text('O Android manterá uma notificação visível com bateria, corrente e temperatura. Você pode parar pela notificação ou aqui. As leituras serão guardadas no histórico privado e limitado do aparelho. Nenhum dado será compartilhado com outro aparelho.'),
+          content: const Text('O Android manterá uma notificação visível com percentual da bateria na barra de status, corrente, temperatura e previsão de autonomia. Você pode parar pela notificação ou aqui. As leituras serão guardadas no histórico privado e limitado do aparelho. Nenhum dado será compartilhado com outro aparelho.'),
           actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Ativar'))],
         ));
         if (!mounted || accepted != true) return;

@@ -1,8 +1,13 @@
 """Contratos de regressão para o planejamento de esforço e chegada 1.0.360."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 ROOT = Path(__file__).resolve().parents[1]
-def read(file): return (ROOT/file).read_text(encoding='utf-8')
+def read(file): return read_source(ROOT / file)
 
 class EffortReserve360(unittest.TestCase):
     def test_real_profile_only_and_no_elevation_fabrication(self):

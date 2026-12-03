@@ -1,10 +1,15 @@
 """Contratos de 1.0.375. Testes de execucao Dart ficam em test/trip_planner_safety_375_test.dart."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 def content(filename):
-    return (ROOT / filename).read_text(encoding='utf-8')
+    return read_source(ROOT / filename)
 
 class TripPlannerSafety375(unittest.TestCase):
     def test_monotonic_stages(self):

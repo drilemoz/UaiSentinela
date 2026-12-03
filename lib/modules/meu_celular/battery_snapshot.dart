@@ -44,6 +44,22 @@ class BatterySnapshot {
     return Map<Object?, Object?>.unmodifiable(raw);
   }
 
+  String get estimateLabel {
+    final target = label('estimateTarget');
+    final minutes = number('estimateMinutes');
+    if (minutes == null || minutes < 0 || minutes > 10080 ||
+        minutes != minutes.roundToDouble()) {
+      return 'Previsão indisponível';
+    }
+    if (target == 'FULL' && minutes == 0) return 'Carga completa';
+    if (target != 'CHARGE' && target != 'DISCHARGE') {
+      return 'Previsão indisponível';
+    }
+    final total = minutes.toInt();
+    final duration = total < 60 ? '$total min' : '${total ~/ 60}h ${total % 60}min';
+    return 'Até ${target == 'CHARGE' ? '100%' : '0%'}: ~$duration';
+  }
+
   String get direction {
     final value = currentMa;
     if (value == null) return 'Corrente indisponível';

@@ -1,8 +1,13 @@
 """Contratos de conferência MANUAL persistida para paradas offline na 362."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 R = Path(__file__).resolve().parents[1]
-def source(path): return (R/path).read_text(encoding='utf-8')
+def source(path): return read_source(R / path)
 
 class TripStopChecks362(unittest.TestCase):
     def test_model_guards_stale_stage(self):

@@ -1,7 +1,12 @@
 import unittest
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 ROOT = Path(__file__).resolve().parents[1]
-def read(name): return (ROOT / name).read_text(encoding='utf-8')
+def read(name): return read_source(ROOT / name)
 class GpsSurfaceApi377(unittest.TestCase):
     def test_endpoint_and_fallback(self):
         for path in ['lib/services/partner_api_key_service.dart','lib/services/map_cycling_route_service.dart']:

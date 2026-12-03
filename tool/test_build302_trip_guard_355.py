@@ -3,8 +3,13 @@ import re
 import unittest
 from pathlib import Path
 
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 ROOT = Path(__file__).resolve().parents[1]
-SCREEN = (ROOT / 'lib/screens/trip_planning_screen.dart').read_text(encoding='utf-8')
+SCREEN = read_source(ROOT / 'lib/screens/trip_planning_screen.dart')
 GUARD = (ROOT / 'tool/test_trip_planning_wizard_285.py').read_text(encoding='utf-8')
 
 class Build302Guard355(unittest.TestCase):

@@ -1,9 +1,14 @@
 """Regressões de busca de localidades e layout do mapa/planejamento (324)."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-def read(path): return (ROOT/path).read_text('utf-8')
+def read(path): return read_source(ROOT / path)
 
 class MapSearchUi324(unittest.TestCase):
     def test_city_boundaries_are_valid_without_accepting_unrelated_pois(self):

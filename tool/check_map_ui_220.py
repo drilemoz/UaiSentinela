@@ -3,7 +3,7 @@
 from pathlib import Path
 from refactor_source_view import read_source
 root = Path(__file__).resolve().parents[1]
-read = lambda path: (root / path).read_text(encoding='utf-8')
+read = lambda path: read_source(root / path)
 key = read('lib/widgets/offline_map_manager_sheet.dart')
 mapui = read_source(root / 'lib/screens/map_monitoring_screen.dart')
 editor = read('lib/screens/trip_planning_screen.dart')

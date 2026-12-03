@@ -25,6 +25,10 @@ if [[ -f test/widget_test.dart ]] && grep -q 'MyApp' test/widget_test.dart; then
 fi
 
 cp "$MANIFEST_SOURCE" android/app/src/main/AndroidManifest.xml
+# Replace the generated Flutter launcher resources (density-specific PNGs override XML).
+find android/app/src/main/res -type f \( -name 'ic_launcher.png' -o -name 'ic_launcher.webp' -o -name 'ic_launcher.xml' \) -delete
+cp -R "$ROOT/tool/android/launcher/." android/app/src/main/res/
+
 # Evitar incluir a chave Gemini criptografada em backup do Android.
 mkdir -p android/app/src/main/res/xml
 cp "$ROOT/tool/android/gemini_backup_rules.xml" android/app/src/main/res/xml/gemini_backup_rules.xml

@@ -1,6 +1,20 @@
-**Versão atual:** `1.0.399+399`
+**Versão atual:** `1.0.401+401`
 
 # Uai Sentinela
+
+## 1.0.401 — Bateria e identidade visual
+
+- Percentual da bateria exibido por padrão no ícone da notificação do monitoramento local.
+- Previsão de tempo até 100% ou 0% na notificação e na tela Meu celular, calculada com dados reais de bateria.
+- Novo ícone adaptativo com escudo e margem interna de segurança, preservado no bootstrap Android.
+
+## 1.0.400 — Refatoração de renderização e prévia
+
+- Renderização Google Maps, câmera em tela cheia e prévia de cicloviagem separadas em componentes menores.
+- Proteção contra traçado insuficiente na prévia e na verificação de cobertura do mapa de viagem.
+- Contratos de regressão e documentação atualizados, sem nova funcionalidade ou integração online.
+
+[Relatório](REFACTOR-REPORT-1.0.400.md) · [Validação](VALIDATION-1.0.400.md)
 
 ## 1.0.399 — Refatoração e correção do APK 8
 

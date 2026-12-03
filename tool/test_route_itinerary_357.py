@@ -1,9 +1,14 @@
 """Regressões do itinerário offline 357; testes Dart reais rodam no CI."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-def read(path): return (ROOT / path).read_text(encoding='utf-8')
+def read(path): return read_source(ROOT / path)
 
 class RouteItinerary357(unittest.TestCase):
     def test_route_matcher_projects_and_sorts(self):

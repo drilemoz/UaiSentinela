@@ -1,8 +1,13 @@
 """Contratos estáticos 1.0.361: planejamento offline por esforço e paradas."""
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 import unittest
 ROOT=Path(__file__).resolve().parents[1]
-def content(path): return (ROOT/path).read_text(encoding='utf-8')
+def content(path): return read_source(ROOT / path)
 
 class SmartTripStages361(unittest.TestCase):
     def test_cumulative_effort_uses_only_real_altitude(self):

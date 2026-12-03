@@ -19,6 +19,8 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 ## Notas de release
 
+- [RELEASE-1.0.401](../RELEASE-1.0.401.md)
+- [RELEASE-1.0.400](../RELEASE-1.0.400.md)
 - [RELEASE-1.0.399](../RELEASE-1.0.399.md)
 - [RELEASE-1.0.398](../RELEASE-1.0.398.md)
 - [RELEASE-1.0.397](../RELEASE-1.0.397.md)
@@ -470,3 +472,12 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 - [Relatório](../REFACTOR-REPORT-1.0.399.md)
 - [Validação](../VALIDATION-1.0.399.md)
+
+## Refatoração 400
+
+- [Relatório](../REFACTOR-REPORT-1.0.400.md)
+- [Validação](../VALIDATION-1.0.400.md)
+
+## Bateria e identidade visual 401
+
+- [Validação](../VALIDATION-1.0.401.md)

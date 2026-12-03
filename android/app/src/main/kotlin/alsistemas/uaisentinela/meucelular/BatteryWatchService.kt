@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import alsistemas.uaisentinela.MainActivity
+import alsistemas.uaisentinela.R
 import java.util.Locale
 
 /** User-started, visible, local-only monitor. No boot receiver or persistent authorization. */
@@ -27,6 +28,7 @@ class BatteryWatchService : Service() {
     }
     private val handler = Handler(Looper.getMainLooper())
     private val policy = BatteryAlertPolicy()
+    private val statusIcon = BatteryStatusIcon()
     private var testKind: String? = null
     private var testDeadline = 0L
     private var testFirst = true
@@ -61,7 +63,11 @@ class BatteryWatchService : Service() {
                     endReason = "Tempo concluído"; stopSelf(); return
                 }
                 val text = listOf(percent?.let { "$it%" }, temperature?.let { String.format(Locale.getDefault(), "%.1f °C", it) }, current?.let { String.format(Locale.getDefault(), "%+.0f mA", it) }).filterNotNull().joinToString(" · ")
-                manager.notify(ID, notification((if (testId != null) "Teste $testKind · " else "") + text.ifBlank { "Leitura indisponível" } + if (logError) " · histórico indisponível" else ""))
+                val target = sample["estimateTarget"] as? String
+                val minutes = (sample["estimateMinutes"] as? Number)?.toInt()
+                val estimate = if (target != null && minutes != null) BatteryTimeEstimate.Estimate(target, minutes).label()
+                    else "Previsão indisponível"
+                manager.notify(ID, notification((if (testId != null) "Teste $testKind · " else "") + text.ifBlank { "Leitura indisponível" } + if (logError) " · histórico indisponível" else "", percent, estimate))
                 val preferences = getSharedPreferences("my_phone_alert_settings", MODE_PRIVATE)
                 val alerts = policy.evaluate(percent, temperature, plugged,
                     preferences.getInt("low", 15).coerceIn(5,40), preferences.getInt("hot", 45).coerceIn(35,60))
@@ -77,10 +83,15 @@ class BatteryWatchService : Service() {
         }
     }
     private fun openIntent() = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    private fun notification(text: String): Notification {
+    private fun notification(text: String, percent: Int? = null, estimate: String? = null): Notification {
         val stop = PendingIntent.getService(this, ID, Intent(this, BatteryWatchService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Meu celular — bateria local").setContentText(text).setContentIntent(openIntent())
+        val builder = Notification.Builder(this, CHANNEL)
+        val icon = statusIcon.forPercent(percent)
+        if (icon != null) builder.setSmallIcon(icon) else builder.setSmallIcon(R.drawable.ic_battery_status)
+        return builder
+            .setContentTitle(if (estimate == null) "Meu celular — bateria local" else "Meu celular · $estimate")
+            .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(openIntent())
             .setOnlyAlertOnce(true).setOngoing(true).addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "Parar", stop).build()).build()
     }
     override fun onBind(intent: Intent?): IBinder? = null

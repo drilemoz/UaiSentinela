@@ -6,9 +6,12 @@ trap 'rm -rf "$SOURCE_CHECK_DIR"' EXIT
 MAP_SOURCE="$SOURCE_CHECK_DIR/map_monitoring_screen.dart"
 INFO_SOURCE="$SOURCE_CHECK_DIR/app_info_screen_components.dart"
 MONITOR_SOURCE="$SOURCE_CHECK_DIR/monitor_screen_components.dart"
-cat lib/screens/map_monitoring_screen.dart lib/screens/map_monitoring_screen_*_widgets.dart > "$MAP_SOURCE"
+TRIP_SOURCE="$SOURCE_CHECK_DIR/trip_planning_screen.dart"
+python3 -c 'from tool.refactor_source_view import read_source; print(read_source("lib/screens/map_monitoring_screen.dart"))' > "$MAP_SOURCE"
+python3 -c 'from tool.refactor_source_view import read_source; print(read_source("lib/screens/trip_planning_screen.dart"))' > "$TRIP_SOURCE"
 cat lib/screens/app_info_screen_components.dart lib/screens/app_info_history_*.dart > "$INFO_SOURCE"
 cat lib/screens/monitor_screen_components.dart lib/screens/monitor_screen_components_*.dart > "$MONITOR_SOURCE"
+python3 -m unittest -q tool/test_refactor_400.py || { echo 'Refatoração 400 divergente.' >&2; exit 1; }
 python3 -m unittest -q tool/test_refactor_399.py || { echo "Refatoração e APK 8 divergentes." >&2; exit 1; }
 python3 -m unittest -q tool/test_refactor_398.py || { echo "Refatoração 398 divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_meu_celular_390.py tool/test_meu_celular_391.py tool/test_meu_celular_392.py tool/test_meu_celular_393.py tool/test_meu_celular_394.py tool/test_meu_celular_395.py tool/test_meu_celular_396.py tool/test_meu_celular_397.py || { echo "Módulo Meu celular divergente." >&2; exit 1; }
@@ -347,7 +350,7 @@ grep -q 'bikeRidingHoursPerDay' lib/services/map_view_settings_service.dart || f
 grep -q '_bikeDurationForDistance' "$MAP_SOURCE" || fail 'ETA Bike personalizado 1.0.174 ausente.'
 grep -q 'Future<void> _showBikeTripPlan()' "$MAP_SOURCE" \
   && grep -q 'TripPlanningScreen(' "$MAP_SOURCE" \
-  && grep -q 'BikeTripSchedule.forDay(' lib/screens/trip_planning_screen.dart \
+  && grep -q 'BikeTripSchedule.forDay(' "$TRIP_SOURCE" \
   || fail 'Plano por dias 1.0.348 não usa o editor único.'
 grep -q 'Parada aproximada na rota' lib/services/bike_trip_planner.dart "$MAP_SOURCE" || fail 'Fallback honesto de parada 1.0.175 ausente.'
 grep -q "message: 'Ver plano por dias'" "$MAP_SOURCE" || fail 'Acesso ao plano por dias 1.0.175 ausente.'

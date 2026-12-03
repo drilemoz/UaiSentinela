@@ -31,7 +31,15 @@ object BatteryReader {
         val selected = currentReading.ma
         val source = currentReading.source
 
+        val estimate = BatteryTimeEstimate.calculate(percent, chargeCounter, selected,
+            currentReading.averageMa, counterMean, status == BatteryManager.BATTERY_STATUS_FULL,
+            if (plugged > 0 && selected != null && selected > 0) {
+                runCatching { manager.computeChargeTimeRemaining() }.getOrNull()
+            } else null)
+
         return buildMap<String, Any?> {
+            put("estimateTarget", estimate?.target)
+            put("estimateMinutes", estimate?.minutes)
             put("levelPercent", percent)
             put("state", BatteryTelemetry.state(status))
             put("statusCode", if (status in 1..5) status else null)

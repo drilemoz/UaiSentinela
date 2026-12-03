@@ -1,3 +1,19 @@
+# Arquitetura — Uai Sentinela 1.0.401+401
+
+- Percentual da bateria exibido por padrão no ícone da notificação do monitoramento local.
+- Previsão de tempo até 100% ou 0% na notificação e na tela Meu celular, calculada com dados reais de bateria.
+- Novo ícone adaptativo com escudo e margem interna de segurança, preservado no bootstrap Android.
+
+A estimativa utiliza BatteryTimeEstimate (Kotlin puro), BatteryReader e BatteryStatusIcon; a camada Dart apresenta campos opcionais. A previsão de descarga usa contador de carga e média de corrente quando disponíveis; a de carga usa a estimativa Android ou projeção do contador. Sem serviço online.
+
+# Arquitetura — Uai Sentinela 1.0.400+400
+
+- Renderização Google Maps, câmera em tela cheia e prévia de cicloviagem separadas em componentes menores.
+- Proteção contra traçado insuficiente na prévia e na verificação de cobertura do mapa de viagem.
+- Contratos de regressão e documentação atualizados, sem nova funcionalidade ou integração online.
+
+Extensões privadas em parts da biblioteca original mantêm o estado e os ciclos de vida nas classes State. O leitor lógico de contratos históricos restaura os métodos às posições originais.
+
 # Arquitetura — Uai Sentinela 1.0.399+399
 
 - Corrigidos os sete apontamentos do Flutter Analyze do APK 8 no módulo Meu celular, mantendo o analisador rigoroso.

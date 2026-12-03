@@ -4,10 +4,15 @@ Não substituem flutter analyze/test ou testes no aparelho.
 """
 import unittest
 from pathlib import Path
+try:
+    from tool.refactor_source_view import read_source
+except ModuleNotFoundError:
+    from refactor_source_view import read_source
+
 ROOT = Path(__file__).resolve().parents[1]
 
 def source(path):
-    return (ROOT/path).read_text(encoding='utf-8')
+    return read_source(ROOT / path)
 
 class OfflinePlanning354Tests(unittest.TestCase):
     def test_saved_poi_activation_does_not_require_gps(self):
