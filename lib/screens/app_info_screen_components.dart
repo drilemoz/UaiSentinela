@@ -89,12 +89,12 @@ class AllChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.390',
+          version: '1.0.391',
           current: true,
           changes: [
-            'Novo módulo Meu celular com leitura local avançada de bateria.',
-            'Corrente líquida com sinal preservado e potência no terminal da bateria.',
-            'Leitura sob demanda, sem novos serviços ou permissões; integração remota em etapas futuras.',
+            'Laboratório de energia: testes solares, elétricos, descarga e livre.',
+            'Histórico persistente com corrente mínima, máxima, média e temperatura.',
+            'Previsão conservadora e cobertura das medições; testes com tela aberta.',
           ],
         ),
         SizedBox(height: 10),
@@ -3415,12 +3415,12 @@ class _ChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.390',
+          version: '1.0.391',
           current: true,
           changes: [
-            'Novo módulo Meu celular com leitura local avançada de bateria.',
-            'Corrente líquida com sinal preservado e potência no terminal da bateria.',
-            'Leitura sob demanda, sem novos serviços ou permissões; integração remota em etapas futuras.',
+            'Laboratório de energia: testes solares, elétricos, descarga e livre.',
+            'Histórico persistente com corrente mínima, máxima, média e temperatura.',
+            'Previsão conservadora e cobertura das medições; testes com tela aberta.',
           ],
         ),
         SizedBox(height: 10),

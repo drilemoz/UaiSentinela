@@ -57,6 +57,7 @@ object BatteryReader {
             // Potência líquida no terminal da bateria, NÃO potência gerada pelo painel solar.
             put("batteryNetPowerW", BatteryCurrentMath.batteryPowerWatts(voltageMv, selected))
             put("updatedMs", System.currentTimeMillis())
+            put("elapsedMs", SystemClock.elapsedRealtime())
             put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
             put("androidSdk", Build.VERSION.SDK_INT)
         }

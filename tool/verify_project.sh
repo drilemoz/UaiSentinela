@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-python3 -m unittest -q tool/test_meu_celular_390.py || { echo "Módulo Meu celular divergente." >&2; exit 1; }
+python3 -m unittest -q tool/test_meu_celular_390.py tool/test_meu_celular_391.py || { echo "Módulo Meu celular divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_signing_modes_388.py tool/test_apk_distribution_389.py || { echo "Distribuição ou assinatura release divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_build1_map_attribution_387.py || { echo "Build Android 1: atribuições de mapa obsoletas." >&2; exit 1; }
 python3 -m unittest -q tool/test_build327_python_383.py || { echo "Build 327: Python do exportador incompatível." >&2; exit 1; }

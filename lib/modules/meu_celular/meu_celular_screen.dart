@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'battery_snapshot.dart';
+import 'energy_history.dart';
+import 'energy_run.dart';
 
 class MeuCelularScreen extends StatefulWidget {
   const MeuCelularScreen({super.key});
@@ -20,11 +22,100 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
   bool _busy = false;
   bool _failed = false;
   bool _foreground = true;
+  final _historyStore = EnergyHistory.instance;
+  List<Map<String, Object?>> _history = [];
+  EnergyRun? _run;
+  bool _historyReady = false;
+  bool _historyError = false;
+  String _kind = 'Solar';
+  int _minutes = 15;
+  int _lastCheckpointMs = 0;
+
+  Future<void> _loadHistory() async {
+    try {
+      final records = await _historyStore.load();
+      if (!mounted) return;
+      setState(() {
+        _history = records;
+        _historyReady = true;
+        _historyError = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _historyError = true);
+    }
+  }
+
+  Future<void> _persist() async {
+    try {
+      final active = _run;
+      await _historyStore.save([
+        if (active != null) active.report('Em andamento'),
+        ..._history,
+      ]);
+      if (mounted && _historyError) setState(() => _historyError = false);
+    } catch (_) {
+      if (mounted) setState(() => _historyError = true);
+    }
+  }
+
+  String? get _startBlock {
+    if (!_historyReady) return 'Aguardando histórico.';
+    final sample = _sample;
+    if (_failed || sample == null || sample.percent == null || sample.sampledAt == null ||
+        sample.number('elapsedMs') == null) {
+      return 'Aguardando leitura válida.';
+    }
+    final age = DateTime.now().difference(sample.sampledAt!).inMilliseconds;
+    if (age < 0 || age > 10000) return 'Aguardando leitura atual.';
+    final plugged = sample.number('pluggedCode');
+    if ((_kind == 'Solar' || _kind == 'Elétrico') && (plugged == null || plugged <= 0)) {
+      return 'Conecte a fonte de energia para este teste.';
+    }
+    if (_kind == 'Descarga' && plugged != 0) return 'Desconecte a fonte de energia.';
+    return null;
+  }
+
+  void _beginRun() {
+    final sample = _sample;
+    if (_startBlock != null || _run != null || sample == null) return;
+    setState(() {
+      _run = EnergyRun(_kind, _minutes, sample);
+      _lastCheckpointMs = 0;
+    });
+    unawaited(_persist());
+  }
+
+  void _finishRun(String reason, {bool rebuild = true}) {
+    final run = _run;
+    if (run == null) return;
+    void finish() {
+      _history = [run.report(reason), ..._history].take(80).toList();
+      _run = null;
+    }
+    if (mounted && rebuild) {
+      setState(finish);
+    } else {
+      finish();
+    }
+    unawaited(_persist());
+  }
+
+  void _record(BatterySnapshot sample) {
+    final run = _run;
+    if (run == null || !run.add(sample)) return;
+    if (run.complete) {
+      _finishRun('Tempo concluído', rebuild: false);
+    } else if (run.elapsedMs - _lastCheckpointMs >= 15000) {
+      _lastCheckpointMs = run.elapsedMs;
+      unawaited(_persist());
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_loadHistory());
     _foreground = WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -47,11 +138,17 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
       _start();
     } else {
       _timer?.cancel();
+      _finishRun('Interrompido: aplicativo em segundo plano');
     }
   }
 
   Future<void> _refresh() async {
-    if (!mounted || !_foreground || _busy || ModalRoute.of(context)?.isCurrent != true) return;
+    if (!mounted || !_foreground || _busy || ModalRoute.of(context)?.isCurrent != true) {
+      if (mounted && ModalRoute.of(context)?.isCurrent != true) {
+        _finishRun('Interrompido: tela não visível');
+      }
+      return;
+    }
     _busy = true;
     try {
       final raw = await _channel.invokeMapMethod<Object?, Object?>('myPhoneBattery');
@@ -62,6 +159,7 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
         setState(() {
           _sample = BatterySnapshot.fromMap(raw);
           _failed = false;
+          if (_foreground && ModalRoute.of(context)?.isCurrent == true) _record(_sample!);
         });
       }
     } catch (_) {
@@ -74,6 +172,7 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
   @override
   void dispose() {
     _timer?.cancel();
+    _finishRun('Interrompido: tela fechada', rebuild: false);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -101,6 +200,82 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
           ),
         ),
       );
+
+  String _duration(Object? milliseconds) {
+    final seconds = (milliseconds is num ? milliseconds.toInt() : 0) ~/ 1000;
+    return '${seconds ~/ 60} min ${seconds % 60} s';
+  }
+
+  String _reportValue(Map<String, Object?> report, String key, String unit, {bool signed = false}) {
+    final value = report[key];
+    return _value(value is num ? value.toDouble() : null, unit, signed: signed);
+  }
+
+  Widget _reportDetails(Map<String, Object?> report) {
+    final total = report['durationMs'] as num? ?? 0;
+    final valid = report['validCurrentMs'] as num? ?? 0;
+    final coverage = total > 0 ? (valid * 100 / total).toStringAsFixed(0) : '—';
+    final forecast = report['forecastMinutes'];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Duração: ${_duration(total)} · ${report['samples']} leituras'),
+      Text('Bateria: ${report['initialPercent'] ?? '—'}% → ${report['finalPercent'] ?? '—'}%'),
+      Text('Variação: ${_reportValue(report, 'deltaPercent', 'p.p.', signed: true)}'),
+      Text('Corrente média: ${_reportValue(report, 'meanMa', 'mA', signed: true)}'),
+      Text('Mínima: ${_reportValue(report, 'minimumMa', 'mA', signed: true)}'),
+      Text('Máxima: ${_reportValue(report, 'maximumMa', 'mA', signed: true)}'),
+      Text('Temperatura média: ${_reportValue(report, 'meanTemperatureC', '°C')}'),
+      Text('Temperatura máxima: ${_reportValue(report, 'maxTemperatureC', '°C')}'),
+      Text('Cobertura de corrente: $coverage%'),
+      Text(forecast is int ? 'Previsão pela tendência: $forecast min' : 'Previsão indisponível (evidência insuficiente)'),
+    ]);
+  }
+
+  Widget _lab() {
+    final run = _run;
+    final startBlock = _startBlock;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Laboratório de energia', style: Theme.of(context).textTheme.titleLarge),
+      const Text('Teste local com a tela aberta. A potência medida é líquida na bateria, não a geração solar.'),
+      if (_historyError) ...[
+        const Text('Não foi possível acessar ou salvar o histórico.'),
+        TextButton(onPressed: () => unawaited(_historyReady ? _persist() : _loadHistory()), child: const Text('Tentar novamente')),
+      ],
+      if (run == null) ...[
+        Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          DropdownButton<String>(value: _kind, items: const ['Solar', 'Elétrico', 'Descarga', 'Livre']
+              .map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+              onChanged: (value) { if (value != null) setState(() => _kind = value); }),
+          DropdownButton<int>(value: _minutes, items: const [5, 6, 8, 10, 15, 20, 25, 30]
+              .map((value) => DropdownMenuItem(value: value, child: Text('$value min'))).toList(),
+              onChanged: (value) { if (value != null) setState(() => _minutes = value); }),
+          FilledButton.icon(onPressed: startBlock == null ? _beginRun : null,
+            icon: const Icon(Icons.play_arrow), label: const Text('Iniciar teste')),
+        ]),
+        if (startBlock != null) Text(startBlock),
+      ] else ...[
+        Text('${run.kind} · ${run.targetMinutes} min'),
+        LinearProgressIndicator(value: (run.elapsedMs / (run.targetMinutes * 60000)).clamp(0.0, 1.0).toDouble()),
+        _reportDetails(run.report('Em andamento')),
+        OutlinedButton.icon(onPressed: () => _finishRun('Finalizado manualmente'),
+          icon: const Icon(Icons.stop), label: const Text('Finalizar teste')),
+      ],
+      const Divider(height: 28),
+      Text('Histórico de testes', style: Theme.of(context).textTheme.titleLarge),
+      if (!_historyReady && !_historyError) const LinearProgressIndicator(),
+      if (_historyReady && _history.isEmpty) const Text('Nenhum teste registrado.'),
+      ..._history.map((report) {
+        final date = DateTime.tryParse(report['startedAt']?.toString() ?? '')?.toLocal();
+        final dateLabel = date == null ? 'Data indisponível' :
+            '${MaterialLocalizations.of(context).formatShortDate(date)} ${TimeOfDay.fromDateTime(date).format(context)}';
+        return ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text('${report['kind']} · ${_duration(report['durationMs'])}'),
+          subtitle: Text('$dateLabel · ${report['reason']}'),
+          children: [Padding(padding: const EdgeInsets.only(bottom: 12), child: _reportDetails(report))],
+        );
+      }),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -160,9 +335,11 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
                 const SizedBox(height: 12),
                 const Text('A potência indicada é a potência líquida na bateria, não a geração do painel solar. A leitura depende dos sensores do fabricante.'),
                 const Divider(height: 28),
+                _lab(),
+                const Divider(height: 28),
                 const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.devices_other_rounded),
                   title: Text('Outros aparelhos'),
-                  subtitle: Text('Pareamento, histórico e localização serão integrados nas próximas etapas.')),
+                  subtitle: Text('Pareamento e localização serão integrados nas próximas etapas.')),
               ],
             ),
           ),
