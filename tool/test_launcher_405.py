@@ -43,7 +43,7 @@ class Launcher405(unittest.TestCase):
         self.assertIn('Settings.ACTION_HOME_SETTINGS', activity)
         self.assertIn('MainActivity::class.java', activity)
         self.assertIn('BatteryReader.snapshot(this)', activity)
-        self.assertIn('BatteryTimeEstimate.Estimate', activity)
+        self.assertIn('BatteryTimeEstimate.Estimate', (NATIVE/'launcher/LauncherEnergyReading.kt').read_text())
         self.assertIn('handler.removeCallbacks(tick)', activity)
         self.assertIn('worker.shutdownNow()', activity)
         self.assertIn('ticket != generation', activity)

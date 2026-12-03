@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release410 = _ReleaseCard(
+          version: '1.0.410',
+          current: true,
+          changes: [
+            'Central nativa de atualizações no launcher, com consulta manual e aviso ao retomar.',
+            'Seleção por ABI, download manual cancelável e verificação de tamanho e SHA-256.',
+            'Instalação manual com verificação de pacote, versão e assinatura; fluxo Flutter preservado.',
+          ],
+        );
+
+const _release409 = _ReleaseCard(
+          version: '1.0.409',
+          current: false,
+          changes: [
+            'Painel nativo de energia acessível pelo cartão de bateria ou pelas configurações do launcher.',
+            'Corrente e potência líquidas, tensão, temperatura, fonte de alimentação e previsão de autonomia usando o leitor existente.',
+            'Atualização a cada 15 segundos somente na interface ativa; sem novos serviços, permissões ou dependências.',
+          ],
+        );
+
 const _release408 = _ReleaseCard(
           version: '1.0.408',
-          current: true,
+          current: false,
           changes: [
             'Tema independente do launcher, com opção de seguir o Sentinela ou o Android.',
             'Tamanho dos ícones e colunas independentes para favoritos e gaveta, ajustados à largura disponível.',

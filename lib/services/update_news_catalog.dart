@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.408', build: 408);
+      AppBuildVersion(version: '1.0.410', build: 410);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.408', build: 408),
+      version: AppBuildVersion(version: '1.0.410', build: 410),
       changes: <String>[
-        'Tema independente do launcher, com opção de seguir o Sentinela ou o Android.',
-        'Tamanho dos ícones e colunas independentes para favoritos e gaveta, ajustados à largura disponível.',
-        'Opções de visibilidade dos nomes, dock e cartão de bateria; restauração sem apagar atalhos.',
+        'Central nativa de atualizações no launcher, com consulta manual e aviso ao retomar.',
+        'Seleção por ABI, download manual cancelável e verificação de tamanho e SHA-256.',
+        'Instalação manual com verificação de pacote, versão e assinatura; fluxo Flutter preservado.',
       ],
     ),
   ]);

@@ -35,7 +35,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import alsistemas.uaisentinela.MainActivity
 import alsistemas.uaisentinela.meucelular.BatteryReader
-import alsistemas.uaisentinela.meucelular.BatteryTimeEstimate
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -63,6 +62,8 @@ class LauncherActivity : Activity() {
     private lateinit var homePanel: LinearLayout
     private lateinit var modeButton: Button
     private lateinit var sectionTitle: TextView
+    private lateinit var updates: LauncherUpdateCenter
+    private var energyDialog: LauncherEnergyDialog? = null
     private var drawer = false
     private var loaded = false
     private var apps = emptyList<LauncherApp>()
@@ -85,6 +86,7 @@ class LauncherActivity : Activity() {
         setTheme(if (design.dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        updates = LauncherUpdateCenter(this)
         favorites = LauncherFavorites(this)
         dock = LauncherDock(this)
         drawer = savedInstanceState?.getBoolean("drawer") ?: false
@@ -105,16 +107,23 @@ class LauncherActivity : Activity() {
         handler.removeCallbacks(tick)
         handler.post(tick)
         loadApps()
+        updates.onResume()
     }
 
     override fun onPause() {
+        updates.onPause()
         active = false
+        energyDialog?.dialog?.dismiss()
+        energyDialog = null
         generation++
         handler.removeCallbacks(tick)
         super.onPause()
     }
 
     override fun onDestroy() {
+        updates.destroy()
+        energyDialog?.dialog?.dismiss()
+        energyDialog = null
         generation++
         handler.removeCallbacksAndMessages(null)
         updateBackCallback(false)
@@ -205,6 +214,8 @@ class LauncherActivity : Activity() {
         battery = label("Lendo bateria…", 15f, bold = true).apply {
             background = design.shape(this@LauncherActivity)
             setPadding(dp(16), dp(12), dp(16), dp(12))
+            isFocusable = true
+            setOnClickListener { showEnergy() }
         }
         battery.visibility = if (appearance.showBattery) View.VISIBLE else View.GONE
         homePanel.addView(battery, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
@@ -469,7 +480,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun showLauncherSettings() {
-        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock")
+        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações")
         AlertDialog.Builder(this).setTitle("Tela inicial").setItems(actions) { _, which ->
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance) { next ->
@@ -478,6 +489,8 @@ class LauncherActivity : Activity() {
                 1 -> requestHome()
                 2 -> launchSafely(Intent(Settings.ACTION_SETTINGS), "Configurações indisponíveis")
                 3 -> openSentinela()
+                5 -> showEnergy()
+                6 -> updates.show()
                 4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
                     .setMessage("Os favoritos e aplicativos instalados serão preservados.")
                     .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
@@ -513,19 +526,24 @@ class LauncherActivity : Activity() {
         val now = Date()
         clock.text = android.text.format.DateFormat.getTimeFormat(this).format(now)
         date.text = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
-        if (!appearance.showBattery) return
+        if (energyDialog == null && (!appearance.showBattery || drawer)) return
         val snapshot = runCatching { BatteryReader.snapshot(this) }.getOrNull()
-        val percent = (snapshot?.get("levelPercent") as? Number)?.toInt()
-        val temp = (snapshot?.get("temperatureC") as? Number)?.toDouble()
-        val current = (snapshot?.get("currentMa") as? Number)?.toDouble()
-        val minutes = (snapshot?.get("estimateMinutes") as? Number)?.toInt()
-        val target = snapshot?.get("estimateTarget") as? String
-        val info = listOfNotNull(percent?.let { "$it%" }, temp?.let { String.format(Locale("pt", "BR"), "%.1f °C", it) }, current?.let { String.format(Locale("pt", "BR"), "%+.0f mA", it) })
-        val estimate = if (target != null && target in setOf("FULL", "CHARGE", "DISCHARGE") && minutes != null && minutes >= 0) {
-            BatteryTimeEstimate.Estimate(target, minutes).label()
-        } else "Previsão indisponível"
-        battery.text = "Bateria · ${info.joinToString(" · ").ifBlank { "Sem leitura" }}\n$estimate"
-        battery.setTextColor(if (current != null && current > 0) design.green else design.text)
+        val reading = LauncherEnergyReading(snapshot)
+        energyDialog?.render(reading, (snapshot?.get("updatedMs") as? Number)?.toLong())
+        if (!appearance.showBattery) return
+        battery.text = "Bateria · ${reading.summary}\n${reading.estimate} · Detalhes ›"
+        battery.setTextColor(if ((reading.current ?: 0.0) > 0) design.green else design.text)
+    }
+
+    private fun showEnergy() {
+        if (energyDialog != null || isFinishing || isDestroyed) return
+        val panel = LauncherEnergyDialog(this, design, { refreshTelemetry() }, {
+            launchSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), "Configurações de energia indisponíveis")
+        })
+        energyDialog = panel
+        panel.dialog.setOnDismissListener { if (energyDialog === panel) energyDialog = null }
+        panel.show()
+        refreshTelemetry()
     }
 
     private inner class AppsAdapter : BaseAdapter() {

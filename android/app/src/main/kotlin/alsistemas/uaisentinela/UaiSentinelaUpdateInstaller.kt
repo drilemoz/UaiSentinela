@@ -1,5 +1,6 @@
 package alsistemas.uaisentinela
 
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -41,10 +42,21 @@ internal object UaiSentinelaUpdateInstaller {
                 ?: throw IllegalArgumentException("Versão obrigatória")
             val sha256 = call.argument<String>("sha256")?.lowercase()
                 ?: throw IllegalArgumentException("SHA-256 obrigatório")
+            val apk = verify(activity, expectedBuild, sha256, apkName)
+            result.success(openInstaller(activity, apk))
+        } catch (error: Exception) {
+            result.error("update_rejected", error.message ?: "Atualização não permitida", null)
+        }
+    }
+    // Distinct cache file prevents native and Flutter downloads from overwriting each other.
+    fun verifyLauncher(activity: Activity, expectedBuild: Long, sha256: String): File =
+        verify(activity, expectedBuild, sha256, "launcher-update-$expectedBuild-$sha256.apk")
+
+    private fun verify(activity: Activity, expectedBuild: Long, sha256: String, fileName: String): File {
             if (!sha256.matches(Regex("[a-f0-9]{64}"))) {
                 throw IllegalArgumentException("SHA-256 inválido")
             }
-            val apk = File(File(activity.cacheDir, "UaiSentinela"), apkName)
+            val apk = File(File(activity.cacheDir, "UaiSentinela"), fileName)
             if (!apk.isFile || apk.length() <= 0 || apk.length() > maxBytes) {
                 throw IllegalArgumentException("APK não encontrado ou tamanho inválido")
             }
@@ -79,12 +91,15 @@ internal object UaiSentinelaUpdateInstaller {
             if (archiveSignatures.isNullOrEmpty() || archiveSignatures != installedSignatures) {
                 throw SecurityException("Assinatura incompatível: preserve seus dados e não desinstale o aplicativo")
             }
+        return apk
+    }
+
+    fun openInstaller(activity: Activity, apk: File): String {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 !activity.packageManager.canRequestPackageInstalls()) {
                 activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:${activity.packageName}")))
-                result.success("permission_required")
-                return
+                return "permission_required"
             }
             val uri = FileProvider.getUriForFile(activity,
                 "${activity.packageName}$authoritySuffix", apk)
@@ -92,9 +107,7 @@ internal object UaiSentinelaUpdateInstaller {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             })
-            result.success("installer_opened")
-        } catch (error: Exception) {
-            result.error("update_rejected", error.message ?: "Atualização não permitida", null)
-        }
+            return "installer_opened"
     }
+
 }

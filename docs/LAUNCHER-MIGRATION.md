@@ -34,6 +34,11 @@ Base: ZIP 1.0.404+404. Primeira etapa: 1.0.405+405, mantendo o versionamento seq
 - Nomes dos favoritos e do dock opcionais; nomes na gaveta permanecem visíveis para facilitar a busca. Dock, fundo e cartão de bateria podem ser ocultados. Ocultar bateria interrompe sua leitura na HOME; não afeta os demais módulos.
 - Salvar confirma e recria a tela; Cancelar descarta. Restaurar altera só preferências visuais, preservando os atalhos. Sem novas dependências, permissões ou alteração da assinatura.
 
+## 1.0.409 — Energia nativa
+- Painel de energia aberto pelo cartão ou menu, com dados reais de BatteryReader e previsão existente.
+- Um único ciclo de 15 s, atualização manual e fechamento ao pausar. A leitura da HOME é suspensa na gaveta ou quando o cartão estiver oculto, salvo se o painel estiver aberto.
+- Potência líquida da bateria não equivale à geração solar; estado Android e fluxo líquido apresentados separadamente.
+
 ## Próximos lotes (proposta)
 1. Validar HOME em aparelho real; melhorar organização manual, gestos e navegação.
 2. Migrar configuração e painel de energia; reaproveitar serviços Kotlin.

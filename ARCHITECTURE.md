@@ -1,3 +1,19 @@
+# Arquitetura — Uai Sentinela 1.0.410+410
+
+- Central nativa de atualizações no launcher, com consulta manual e aviso ao retomar.
+- Seleção por ABI, download manual cancelável e verificação de tamanho e SHA-256.
+- Instalação manual com verificação de pacote, versão e assinatura; fluxo Flutter preservado.
+
+`LauncherUpdatePolicy`, `LauncherUpdateClient` e `LauncherUpdateCenter` separam política, rede e UI. Cache nativo separado, instalação reutiliza a validação Android existente. Consulta automática em primeiro plano com intervalo de 60 s; download e instalação somente manuais. A recriação da Activity cancela o download e exige nova consulta; sem retomada parcial.
+
+# Arquitetura — Uai Sentinela 1.0.409+409
+
+- Painel nativo de energia acessível pelo cartão de bateria ou pelas configurações do launcher.
+- Corrente e potência líquidas, tensão, temperatura, fonte de alimentação e previsão de autonomia usando o leitor existente.
+- Atualização a cada 15 segundos somente na interface ativa; sem novos serviços, permissões ou dependências.
+
+`LauncherEnergyReading` formata o snapshot; `LauncherEnergyDialog` apresenta os valores e reutiliza o tick da HOME. Fecha ao pausar a Activity.
+
 # Arquitetura — Uai Sentinela 1.0.408+408
 
 - Tema independente do launcher, com opção de seguir o Sentinela ou o Android.
