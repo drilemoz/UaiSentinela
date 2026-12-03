@@ -9,6 +9,7 @@ import android.os.SystemClock
 
 object BatteryReader {
     private val counterTracker = BatteryCounterMeanTracker()
+    @Synchronized
     fun snapshot(context: Context, event: Intent? = null): Map<String, Any?> {
         val intent = event ?: context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager

@@ -75,6 +75,16 @@
         <service android:name="alsistemas.uaisentinela.transmitter.PhoneCameraBackgroundService"
             android:exported="false" android:stopWithTask="false"
             android:foregroundServiceType="camera" />
+        <service android:name=".meucelular.BatteryWatchService" android:exported="false"
+            android:stopWithTask="true" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started visible local battery and charging health monitoring with alerts and explicit stop action." />
+        </service>
+        <service android:name=".meucelular.BatteryShareService" android:exported="false"
+            android:stopWithTask="true" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Explicit user-authorized temporary local battery sharing with visible notification and stop action." />
+        </service>
         <service android:name=".RadioPlaybackService" android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
         <receiver

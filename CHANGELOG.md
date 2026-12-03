@@ -1,3 +1,48 @@
+## 1.0.397+397 — Estabilização offline de Meu celular
+
+- Histórico remoto opcional de até 500 leituras de bateria, apelidos locais e alertas visuais com limites configuráveis.
+- Exportação de arquivos CSV e JSON de energia pelo seletor de compartilhamento Android; nenhum código de sessão ou GPS exportado.
+- Reconexão limitada à sessão autorizada e à tela ativa, permissão de rede local também na consulta; sincronização online adiada até AL Sistemas.
+
+## 1.0.396+396 — Histórico energético e testes nativos
+
+- Histórico contínuo privado durante monitoramento local, com rotação de dois arquivos de 128 KiB e exclusão manual.
+- Testes nativos de energia com a tela apagada, serviço visível, duração de 5 a 30 minutos e até 40 testes registrados.
+- Relatórios com média ponderada, mínimos, máximos e previsão conservadora; sem preencher lacunas de suspensão do Android.
+
+## 1.0.395+395 — Posição compartilhada offline
+
+- Envio voluntário de posição pontual pela sessão LAN criptografada, válido por cinco minutos e revogável no aparelho de origem.
+- Mapa offline com pacote MBTiles ativo; sem consulta externa, histórico GPS ou rastreamento contínuo.
+- Posição é uma fotografia temporal, não ao vivo. Testes Android e entre dispositivos pendentes.
+
+## 1.0.394+394 — Compartilhamento de bateria em segundo plano
+
+- Compartilhamento de bateria em segundo plano por serviço Android nativo, iniciado explicitamente pelo proprietário e visível em notificação permanente com ação Parar compartilhamento.
+- Sessão limitada a duas horas, chave aleatória em memória, sem reinício automático; encerramento ao remover a tarefa, revogar notificações ou perder o endereço de rede.
+- Protocolo LAN v1 preservado: AES-256-GCM, desafio por consulta, limites de tempo e tamanho; somente campos de bateria, sem localização ou outros dados pessoais.
+- Consulta remota continua na tela ativa e retoma ao voltar ao aplicativo. O histórico de laboratório ainda depende da tela ativa. Sem novas dependências ou permissões declaradas.
+- Próximas etapas: localização autorizada e integração aos mapas; sincronização online e backend autenticado. Testar o funcionamento em dois dispositivos reais antes de considerar a integração estável.
+
+## 1.0.393+393 — Monitoramento local e alertas
+
+- Monitoramento local de bateria em segundo plano, ativado pelo usuário, com notificação permanente e ação Parar.
+- Alertas de bateria baixa, temperatura elevada e desconexão da fonte, com controle de repetição.
+- Reconexão de bateria remota na tela ativa com intervalos progressivos de 5 a 40 segundos.
+- Limites iniciais: 15% (rearme a 20%) e 45 °C (rearme a 42 °C); amostragem local solicitada a cada 15 s, sujeita ao Android.
+- Serviço Android specialUse, não exportado, iniciado somente por ação explícita, sem reinício automático, encerrado ao remover a tarefa. Usa permissões já existentes.
+- Monitoramento remoto em segundo plano ainda não implementado; a sessão LAN termina ao fechar a tela ou colocar o app em segundo plano. O laboratório continua dependente da tela ativa.
+- Próximo: serviço de compartilhamento remoto autorizado, com revogação e notificação visível; depois localização remota e sincronização online.
+
+## 1.0.392+392 — Bateria remota
+
+- Pareamento de bateria por QR ou código privado de sessão; ambos os aparelhos devem executar 1.0.392 na mesma rede privada IPv4.
+- Compartilhamento iniciado pelo proprietário do aparelho, com escolha explícita de IP. Chave aleatória de 256 bits, em memória, renovada a cada sessão. O código é confidencial.
+- AES-256-GCM adaptado de CryptoBox do Uai Remoto, com domínio de autenticação separado por direção, nonce de 96 bits e desafio aleatório verificado na resposta. HTTP local transporta apenas o pacote criptografado; não há TLS ou autenticação de identidade além da posse do código.
+- Consulta de porcentagem, corrente líquida, temperatura, tensão, potência e fonte, com atualização a cada 5 segundos; última leitura marcada como não atual em caso de erro.
+- Sem GPS, câmera, acesso a arquivos, internet ou novos privilégios. O compartilhamento e a consulta são encerrados ao sair da tela ou colocar o app em segundo plano. Sem pareamento persistente nesta etapa.
+- Próxima etapa: serviço de monitoramento autorizado em segundo plano, alertas e reconexão controlada.
+
 ## 1.0.391+391 — Laboratório de energia
 
 - Laboratório local com testes solares, elétricos, de descarga e livres, presets de 5 a 30 minutos.

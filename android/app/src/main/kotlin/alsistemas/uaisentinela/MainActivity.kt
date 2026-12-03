@@ -46,6 +46,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import alsistemas.uaisentinela.meucelular.BatteryReader
+import alsistemas.uaisentinela.meucelular.BatteryWatchService
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.EventChannel
 import java.io.File
@@ -761,6 +762,123 @@ class MainActivity : FlutterActivity() {
                 }
             }
             "systemHealth" -> result.success(readSystemHealth())
+            "myPhoneTelemetryCrypto" -> {
+                try {
+                    val key = requireNotNull(call.argument<String>("key"))
+                    val value = requireNotNull(call.argument<String>("value"))
+                    val direction = requireNotNull(call.argument<String>("direction"))
+                    val crypto = alsistemas.uaisentinela.meucelular.TelemetryCrypto
+                    val output = when (call.argument<String>("operation")) {
+                        "seal" -> crypto.seal(key, value, direction)
+                        "open" -> crypto.open(key, value, direction)
+                        else -> error("Operação inválida")
+                    }
+                    result.success(output)
+                } catch (_: Exception) {
+                    result.error("telemetry_crypto", "Mensagem de telemetria inválida", null)
+                }
+            }
+            "myPhoneShareStatus" -> result.success(alsistemas.uaisentinela.meucelular.BatteryShareService.pair)
+            "myPhoneSharePosition" -> {
+                try {
+                    val service = alsistemas.uaisentinela.meucelular.BatteryShareService
+                    val key = requireNotNull(call.argument<String>("key"))
+                    result.success(service.publishPosition(key,
+                        requireNotNull(call.argument<Number>("latitude")).toDouble(),
+                        requireNotNull(call.argument<Number>("longitude")).toDouble(),
+                        requireNotNull(call.argument<Number>("accuracyM")).toDouble(),
+                        requireNotNull(call.argument<Number>("updatedMs")).toLong()))
+                } catch (_: Exception) { result.success(false) }
+            }
+            "myPhoneClearPosition" -> result.success(alsistemas.uaisentinela.meucelular.BatteryShareService.clearPosition(call.argument<String>("key") ?: ""))
+            "myPhoneShareStart" -> {
+                try {
+                    val host = requireNotNull(call.argument<String>("host"))
+                    val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    if (!notifications.areNotificationsEnabled()) result.success(false)
+                    else {
+                        startForegroundService(Intent(this, alsistemas.uaisentinela.meucelular.BatteryShareService::class.java)
+                            .putExtra(alsistemas.uaisentinela.meucelular.BatteryShareService.HOST, host))
+                        result.success(true)
+                    }
+                } catch (_: Exception) { result.success(false) }
+            }
+            "myPhoneShareStop" -> {
+                stopService(Intent(this, alsistemas.uaisentinela.meucelular.BatteryShareService::class.java))
+                result.success(true)
+            }
+            "myPhoneAlertSettings", "myPhoneSetAlertSettings" -> {
+                try {
+                    val prefs = getSharedPreferences("my_phone_alert_settings", Context.MODE_PRIVATE)
+                    if (call.method == "myPhoneAlertSettings") result.success(mapOf("low" to prefs.getInt("low", 15), "hot" to prefs.getInt("hot", 45)))
+                    else {
+                        val low = requireNotNull(call.argument<Int>("low")); val hot = requireNotNull(call.argument<Int>("hot"))
+                        require(low in 5..40 && hot in 35..60)
+                        result.success(prefs.edit().putInt("low", low).putInt("hot", hot).commit())
+                    }
+                } catch (_: Exception) { result.success(false) }
+            }
+            "myPhoneExportEnergy" -> {
+                try {
+                    val format = requireNotNull(call.argument<String>("format"))
+                    val content = requireNotNull(call.argument<String>("text"))
+                    require(format in listOf("csv", "json") && content.toByteArray(Charsets.UTF_8).size <= 500_000)
+                    val dir = File(cacheDir, "energy_exports").apply { mkdirs() }
+                    dir.listFiles().orEmpty().sortedByDescending { it.lastModified() }.drop(9).forEach { it.delete() }
+                    val file = File(dir, "UaiSentinela-energia-${java.util.UUID.randomUUID()}.$format")
+                    file.writeText(content, Charsets.UTF_8)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.updates", file)
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = if (format == "csv") "text/csv" else "application/json"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = android.content.ClipData.newRawUri("Relatório de energia", uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(share, "Exportar relatório de energia"))
+                    result.success(true)
+                } catch (_: Exception) { result.success(false) }
+            }
+            "myPhoneWatchStatus" -> result.success(BatteryWatchService.active)
+            "myPhoneTestStatus" -> result.success(BatteryWatchService.activeTestId)
+            "myPhoneTestStart" -> {
+                try {
+                    val kind = call.argument<String>("kind")
+                    val minutes = call.argument<Int>("minutes") ?: 0
+                    val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    if (BatteryWatchService.active || kind !in listOf("Solar", "Elétrico", "Descarga", "Livre") ||
+                        minutes !in listOf(5,6,8,10,15,20,25,30) || !notifications.areNotificationsEnabled()) result.success(false)
+                    else {
+                        startForegroundService(Intent(this, BatteryWatchService::class.java).putExtra("testKind", kind).putExtra("testMinutes", minutes))
+                        result.success(true)
+                    }
+                } catch (_: Exception) { result.success(false) }
+            }
+            "myPhoneEnergyLog", "myPhoneTestList", "myPhoneTestDetails", "myPhoneClearEnergyLog" -> {
+                try {
+                    val archive = alsistemas.uaisentinela.meucelular.BatteryArchive
+                    when (call.method) {
+                        "myPhoneEnergyLog" -> result.success(archive.log(this))
+                        "myPhoneTestList" -> result.success(archive.list(this))
+                        "myPhoneTestDetails" -> result.success(archive.details(this, requireNotNull(call.argument<String>("id"))))
+                        else -> { archive.clearLog(this); result.success(true) }
+                    }
+                } catch (_: Exception) { result.error("energy_archive", "Histórico indisponível", null) }
+            }
+            "myPhoneWatchStart" -> {
+                try {
+                    val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    if (!notifications.areNotificationsEnabled()) {
+                        result.success(false)
+                    } else {
+                        startForegroundService(Intent(this, BatteryWatchService::class.java))
+                        result.success(true)
+                    }
+                } catch (_: Exception) { result.success(false) }
+            }
+            "myPhoneWatchStop" -> {
+                if (BatteryWatchService.active) startService(Intent(this, BatteryWatchService::class.java).setAction(BatteryWatchService.STOP))
+                result.success(true)
+            }
             "myPhoneBattery" -> {
                 try { result.success(BatteryReader.snapshot(this)) }
                 catch (error: Exception) { result.error("battery_read", "Leitura da bateria indisponível", null) }

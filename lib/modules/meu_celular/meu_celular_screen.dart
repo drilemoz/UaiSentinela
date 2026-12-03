@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'battery_snapshot.dart';
+import 'background_energy_screen.dart';
+import 'battery_watch_tile.dart';
 import 'energy_history.dart';
+import 'energy_export.dart';
 import 'energy_run.dart';
+import 'remote_battery_screen.dart';
 
 class MeuCelularScreen extends StatefulWidget {
   const MeuCelularScreen({super.key});
@@ -230,6 +234,11 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
     ]);
   }
 
+  Future<void> _exportReports(String format) async {
+    try { await EnergyExport.share(_history.map((row) => Map<String, dynamic>.from(row)).toList(), format, reports: true); }
+    catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Não foi possível exportar os testes.'))); }
+  }
+
   Widget _lab() {
     final run = _run;
     final startBlock = _startBlock;
@@ -263,6 +272,10 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
       Text('Histórico de testes', style: Theme.of(context).textTheme.titleLarge),
       if (!_historyReady && !_historyError) const LinearProgressIndicator(),
       if (_historyReady && _history.isEmpty) const Text('Nenhum teste registrado.'),
+      if (_history.isNotEmpty) Wrap(spacing: 8, children: [
+        TextButton(onPressed: () => unawaited(_exportReports('csv')), child: const Text('Exportar CSV')),
+        TextButton(onPressed: () => unawaited(_exportReports('json')), child: const Text('Exportar JSON')),
+      ]),
       ..._history.map((report) {
         final date = DateTime.tryParse(report['startedAt']?.toString() ?? '')?.toLocal();
         final dateLabel = date == null ? 'Data indisponível' :
@@ -335,11 +348,25 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
                 const SizedBox(height: 12),
                 const Text('A potência indicada é a potência líquida na bateria, não a geração do painel solar. A leitura depende dos sensores do fabricante.'),
                 const Divider(height: 28),
+                const BatteryWatchTile(),
+                ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.battery_saver_outlined),
+                  title: const Text('Histórico contínuo e testes em segundo plano'),
+                  subtitle: const Text('Registros locais e testes com a tela apagada'),
+                  trailing: const Icon(Icons.chevron_right), onTap: () {
+                    _finishRun('Interrompido: tela não visível');
+                    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const BackgroundEnergyScreen()));
+                  }),
+                const Divider(height: 28),
                 _lab(),
                 const Divider(height: 28),
-                const ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.devices_other_rounded),
-                  title: Text('Outros aparelhos'),
-                  subtitle: Text('Pareamento e localização serão integrados nas próximas etapas.')),
+                ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.devices_other_rounded),
+                  title: const Text('Outros aparelhos'),
+                  subtitle: const Text('Compartilhar ou monitorar bateria na rede local'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    _finishRun('Interrompido: tela não visível');
+                    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const RemoteBatteryScreen()));
+                  }),
               ],
             ),
           ),

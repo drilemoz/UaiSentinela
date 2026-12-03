@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../services/remote_camera_pairing_service.dart';
+import '../modules/meu_celular/lan_telemetry.dart';
 
 class PhonePairingScannerScreen extends StatefulWidget {
-  const PhonePairingScannerScreen({super.key});
+  const PhonePairingScannerScreen({super.key, this.battery = false});
+
+  final bool battery;
 
   @override
   State<PhonePairingScannerScreen> createState() => _PhonePairingScannerScreenState();
@@ -30,7 +33,11 @@ class _PhonePairingScannerScreenState extends State<PhonePairingScannerScreen> {
     if (values.isEmpty) return;
     final raw = values.first;
     try {
-      RemoteCameraPairingService.decode(raw);
+      if (widget.battery) {
+        TelemetryPair.decode(raw);
+      } else {
+        RemoteCameraPairingService.decode(raw);
+      }
     } on FormatException catch (error) {
       if (raw != _lastRejectedRaw && mounted) {
         setState(() {
@@ -110,10 +117,10 @@ class _PhonePairingScannerScreenState extends State<PhonePairingScannerScreen> {
                   color: Colors.black.withValues(alpha: 0.72),
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: const Text(
-                  'Aponte para o QR de transmissão do outro celular.',
+                child: Text(
+                  widget.battery ? 'Aponte para o QR de bateria do outro aparelho.' : 'Aponte para o QR de transmissão do outro celular.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                 ),
               ),
             ),

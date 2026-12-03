@@ -31,6 +31,17 @@ class BatterySnapshot {
     return value == null ? null : DateTime.fromMillisecondsSinceEpoch(value.toInt());
   }
 
+  Map<Object?, Object?>? get position {
+    final raw = _values['position'];
+    if (raw is! Map) return null;
+    final lat = raw['latitude']; final lon = raw['longitude'];
+    final accuracy = raw['accuracyM']; final timestamp = raw['updatedMs'];
+    if (lat is! num || lon is! num || accuracy is! num || timestamp is! num ||
+        !lat.isFinite || !lon.isFinite || !accuracy.isFinite || !timestamp.isFinite ||
+        lat.abs() > 90 || lon.abs() > 180 || accuracy < 0 || accuracy > 10000) return null;
+    return Map<Object?, Object?>.unmodifiable(raw);
+  }
+
   String get direction {
     final value = currentMa;
     if (value == null) return 'Corrente indisponível';

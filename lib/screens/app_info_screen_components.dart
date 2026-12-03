@@ -89,8 +89,64 @@ class AllChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.391',
+          version: '1.0.397',
           current: true,
+          changes: [
+            'Histórico remoto opcional de até 500 leituras de bateria, apelidos locais e alertas visuais com limites configuráveis.',
+            'Exportação de arquivos CSV e JSON de energia pelo seletor de compartilhamento Android; nenhum código de sessão ou GPS exportado.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.396',
+          current: false,
+          changes: [
+            'Histórico contínuo privado durante monitoramento local, com rotação de dois arquivos de 128 KiB e exclusão manual.',
+            'Testes nativos de energia com a tela apagada, serviço visível, duração de 5 a 30 minutos e até 40 testes registrados.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.395',
+          current: false,
+          changes: [
+            'Envio voluntário de posição pontual pela sessão LAN criptografada, válido por cinco minutos e revogável no aparelho de origem.',
+            'Mapa offline com pacote MBTiles ativo; sem consulta externa, histórico GPS ou rastreamento contínuo.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.394',
+          current: false,
+          changes: [
+            'Compartilhamento local de bateria em segundo plano com notificação visível e parada explícita.',
+            'Sessão temporária de até duas horas, revogável e sem reinício automático.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.393',
+          current: false,
+          changes: [
+            'Monitoramento local de bateria em segundo plano, ativado pelo usuário, com notificação permanente e ação Parar.',
+            'Alertas de bateria baixa, temperatura elevada e desconexão da fonte, com controle de repetição.',
+            'Reconexão de bateria remota na tela ativa com intervalos progressivos de 5 a 40 segundos.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.392',
+          current: false,
+          changes: [
+            'Pareamento temporário por QR ou código privado entre celulares na mesma rede.',
+            'Telemetria de bateria independente das câmeras, protegida por AES-256-GCM.',
+            'Compartilhamento explícito, encerramento imediato e leituras a cada cinco segundos.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.391',
+          current: false,
           changes: [
             'Laboratório de energia: testes solares, elétricos, descarga e livre.',
             'Histórico persistente com corrente mínima, máxima, média e temperatura.',
@@ -3415,8 +3471,64 @@ class _ChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.391',
+          version: '1.0.397',
           current: true,
+          changes: [
+            'Histórico remoto opcional de até 500 leituras de bateria, apelidos locais e alertas visuais com limites configuráveis.',
+            'Exportação de arquivos CSV e JSON de energia pelo seletor de compartilhamento Android; nenhum código de sessão ou GPS exportado.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.396',
+          current: false,
+          changes: [
+            'Histórico contínuo privado durante monitoramento local, com rotação de dois arquivos de 128 KiB e exclusão manual.',
+            'Testes nativos de energia com a tela apagada, serviço visível, duração de 5 a 30 minutos e até 40 testes registrados.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.395',
+          current: false,
+          changes: [
+            'Envio voluntário de posição pontual pela sessão LAN criptografada, válido por cinco minutos e revogável no aparelho de origem.',
+            'Mapa offline com pacote MBTiles ativo; sem consulta externa, histórico GPS ou rastreamento contínuo.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.394',
+          current: false,
+          changes: [
+            'Compartilhamento local de bateria em segundo plano com notificação visível e parada explícita.',
+            'Sessão temporária de até duas horas, revogável e sem reinício automático.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.393',
+          current: false,
+          changes: [
+            'Monitoramento local de bateria em segundo plano, ativado pelo usuário, com notificação permanente e ação Parar.',
+            'Alertas de bateria baixa, temperatura elevada e desconexão da fonte, com controle de repetição.',
+            'Reconexão de bateria remota na tela ativa com intervalos progressivos de 5 a 40 segundos.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.392',
+          current: false,
+          changes: [
+            'Pareamento temporário por QR ou código privado entre celulares na mesma rede.',
+            'Telemetria de bateria independente das câmeras, protegida por AES-256-GCM.',
+            'Compartilhamento explícito, encerramento imediato e leituras a cada cinco segundos.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.391',
+          current: false,
           changes: [
             'Laboratório de energia: testes solares, elétricos, descarga e livre.',
             'Histórico persistente com corrente mínima, máxima, média e temperatura.',

@@ -5,7 +5,7 @@ import 'battery_snapshot.dart';
 /// Adaptação das regras BatteryLabMath/BatterySessionMath do Uai Remoto.
 /// A corrente é líquida na bateria, inclusive durante alimentação externa.
 class EnergyRun {
-  EnergyRun(this.kind, this.targetMinutes, BatterySnapshot first)
+  EnergyRun(this.kind, this.targetMinutes, BatterySnapshot first, {this.maxGapMs = 10000})
       : startedAt = first.sampledAt!,
         initialPercent = first.percent,
         _first = first,
@@ -13,6 +13,7 @@ class EnergyRun {
     _observe(first);
   }
 
+  final int maxGapMs;
   final String kind;
   final int targetMinutes;
   final DateTime startedAt;
@@ -70,7 +71,7 @@ class EnergyRun {
     final dt = (nextElapsed - previousElapsed).toInt();
     if (dt <= 0) return false;
     final wall = nextWall.difference(previousWall).inMilliseconds;
-    final consistent = dt <= 10000 && wall > 0 && (wall - dt).abs() <= 5000;
+    final consistent = (dt <= 10000 || (maxGapMs > 10000 && dt <= maxGapMs)) && wall > 0 && (wall - dt).abs() <= 5000;
     final sameMode = next.number('statusCode') == _last.number('statusCode') &&
         next.number('pluggedCode') == _last.number('pluggedCode');
     _sameMode = _sameMode && consistent && sameMode;
