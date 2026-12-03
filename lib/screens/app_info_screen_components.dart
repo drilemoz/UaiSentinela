@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release408 = _ReleaseCard(
+          version: '1.0.408',
+          current: true,
+          changes: [
+            'Tema independente do launcher, com opção de seguir o Sentinela ou o Android.',
+            'Tamanho dos ícones e colunas independentes para favoritos e gaveta, ajustados à largura disponível.',
+            'Opções de visibilidade dos nomes, dock e cartão de bateria; restauração sem apagar atalhos.',
+          ],
+        );
+
+const _release407 = _ReleaseCard(
+          version: '1.0.407',
+          current: false,
+          changes: [
+            'Dock nativo independente com até quatro aplicativos e ordem persistente.',
+            'Gestos verticais em áreas dedicadas, com acesso por toque à gaveta e ao início.',
+            'Reordenação de favoritos e dock pelo menu do ícone; módulos Flutter e atualizador preservados.',
+          ],
+        );
+
 const _release406 = _ReleaseCard(
           version: '1.0.406',
-          current: true,
+          current: false,
           changes: [
             'Tela inicial nativa com favoritos persistentes e gaveta separada de aplicativos, sem o nome do aplicativo no topo.',
             'Toque prolongado para fixar, remover ou abrir informações do aplicativo; botão Voltar retorna ao início.',

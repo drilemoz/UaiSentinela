@@ -27,13 +27,14 @@ internal data class LauncherDesign(val dark: Boolean) {
         }
 
     companion object {
-        fun read(context: Context): LauncherDesign {
+        fun read(context: Context, appearance: LauncherAppearance = LauncherAppearance.read(context)): LauncherDesign {
             val systemDark = context.resources.configuration.uiMode and
                 Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             val mode = runCatching {
                 JSONObject(File(context.filesDir, "appearance_settings.json").readText()).optString("theme")
             }.getOrDefault("system")
-            return LauncherDesign(when (mode) { "dark" -> true; "light" -> false; else -> systemDark })
+            val effectiveMode = if (appearance.theme == "inherit") mode else appearance.theme
+            return LauncherDesign(when (effectiveMode) { "dark" -> true; "light" -> false; else -> systemDark })
         }
         fun dp(context: Context, value: Int): Int = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), context.resources.displayMetrics

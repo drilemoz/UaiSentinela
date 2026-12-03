@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.406', build: 406);
+      AppBuildVersion(version: '1.0.408', build: 408);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.406', build: 406),
+      version: AppBuildVersion(version: '1.0.408', build: 408),
       changes: <String>[
-        'Tela inicial nativa com favoritos persistentes e gaveta separada de aplicativos, sem o nome do aplicativo no topo.',
-        'Toque prolongado para fixar, remover ou abrir informações do aplicativo; botão Voltar retorna ao início.',
-        'Configurações de launcher, bateria e módulos Flutter preservados; sem novas permissões ou dependências.',
+        'Tema independente do launcher, com opção de seguir o Sentinela ou o Android.',
+        'Tamanho dos ícones e colunas independentes para favoritos e gaveta, ajustados à largura disponível.',
+        'Opções de visibilidade dos nomes, dock e cartão de bateria; restauração sem apagar atalhos.',
       ],
     ),
   ]);

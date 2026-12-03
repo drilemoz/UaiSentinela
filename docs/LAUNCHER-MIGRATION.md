@@ -23,6 +23,17 @@ Base: ZIP 1.0.404+404. Primeira etapa: 1.0.405+405, mantendo o versionamento seq
 - Home, botão de retorno e Voltar da gaveta retornam à tela inicial. Engrenagem permite trocar o launcher ou abrir configurações do Android. A tela continua independente do Flutter.
 - A escolha do launcher padrão continua voluntária. Perfis de trabalho, gestos, widgets e ordenação manual ainda não implementados.
 
+## 1.0.407 — Dock e organização manual
+- `LauncherDock` mantém até quatro componentes ordenados na chave privada `dock` de `launcher_home`. Favoritos existentes permanecem independentes, e o dock começa vazio.
+- Menu por toque longo permite adicionar/remover do dock e mover itens de ambas as listas uma posição por vez; configurações permitem limpar o dock após confirmação.
+- Área inferior alterna início/gaveta por toque ou gesto vertical. Relógio permite abrir gaveta por toque ou gesto para cima. A grade conserva a rolagem própria. Dock fica fora da grade e é ocultado na gaveta.
+- Perfis de trabalho, widgets, arrastar e soltar e gestos globais continuam fora deste lote.
+
+## 1.0.408 — Personalização
+- Engrenagem → Personalizar aparência: tema herdado, sistema, claro ou escuro; ícones de 36/44/52/56 dp (dock limitado a 48 dp); grade automática ou até 3–6 colunas separadas. A largura disponível limita o número efetivo.
+- Nomes dos favoritos e do dock opcionais; nomes na gaveta permanecem visíveis para facilitar a busca. Dock, fundo e cartão de bateria podem ser ocultados. Ocultar bateria interrompe sua leitura na HOME; não afeta os demais módulos.
+- Salvar confirma e recria a tela; Cancelar descarta. Restaurar altera só preferências visuais, preservando os atalhos. Sem novas dependências, permissões ou alteração da assinatura.
+
 ## Próximos lotes (proposta)
 1. Validar HOME em aparelho real; melhorar organização manual, gestos e navegação.
 2. Migrar configuração e painel de energia; reaproveitar serviços Kotlin.

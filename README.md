@@ -1,6 +1,22 @@
-**Versão atual:** `1.0.406+406`
+**Versão atual:** `1.0.408+408`
 
 # Uai Sentinela
+
+## 1.0.408 — Personalização do launcher
+
+- Tema independente do launcher, com opção de seguir o Sentinela ou o Android.
+- Tamanho dos ícones e colunas independentes para favoritos e gaveta, ajustados à largura disponível.
+- Opções de visibilidade dos nomes, dock e cartão de bateria; restauração sem apagar atalhos.
+
+[Notas](RELEASE-1.0.408.md) · [Validação](VALIDATION-1.0.408.md)
+
+## 1.0.407 — Dock, gestos e organização
+
+- Dock nativo independente com até quatro aplicativos e ordem persistente.
+- Gestos verticais em áreas dedicadas, com acesso por toque à gaveta e ao início.
+- Reordenação de favoritos e dock pelo menu do ícone; módulos Flutter e atualizador preservados.
+
+[Notas](RELEASE-1.0.407.md) · [Validação](VALIDATION-1.0.407.md)
 
 ## 1.0.406 — Organização da tela inicial
 

@@ -17,6 +17,8 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -42,6 +44,8 @@ import java.util.concurrent.Executors
 /** HOME nativo independente da Activity Flutter. A escolha de launcher é sempre do usuário. */
 class LauncherActivity : Activity() {
     private lateinit var design: LauncherDesign
+    private lateinit var appearance: LauncherAppearance
+    private lateinit var grid: GridView
     private lateinit var root: LinearLayout
     private lateinit var controls: LinearLayout
     private lateinit var clock: TextView
@@ -52,6 +56,10 @@ class LauncherActivity : Activity() {
     private lateinit var adapter: AppsAdapter
     private lateinit var empty: TextView
     private lateinit var favorites: LauncherFavorites
+    private lateinit var dock: LauncherDock
+    private lateinit var dockPanel: LinearLayout
+    private lateinit var dockRow: LinearLayout
+    private lateinit var gestureHandle: TextView
     private lateinit var homePanel: LinearLayout
     private lateinit var modeButton: Button
     private lateinit var sectionTitle: TextView
@@ -72,11 +80,13 @@ class LauncherActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        design = LauncherDesign.read(this)
+        appearance = LauncherAppearance.read(this)
+        design = LauncherDesign.read(this, appearance)
         setTheme(if (design.dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         favorites = LauncherFavorites(this)
+        dock = LauncherDock(this)
         drawer = savedInstanceState?.getBoolean("drawer") ?: false
         buildContent(savedInstanceState?.getString("search").orEmpty())
     }
@@ -84,11 +94,12 @@ class LauncherActivity : Activity() {
     override fun onResume() {
         super.onResume()
         active = true
-        val next = LauncherDesign.read(this)
-        if (next != design) {
-            val query = search.text.toString()
-            design = next
-            buildContent(query)
+        val nextAppearance = LauncherAppearance.read(this)
+        val next = LauncherDesign.read(this, nextAppearance)
+        if (next != design || nextAppearance != appearance) {
+            active = false
+            recreate()
+            return
         }
         refreshRole()
         handler.removeCallbacks(tick)
@@ -195,6 +206,7 @@ class LauncherActivity : Activity() {
             background = design.shape(this@LauncherActivity)
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
+        battery.visibility = if (appearance.showBattery) View.VISIBLE else View.GONE
         homePanel.addView(battery, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         val actions = LinearLayout(this)
         actions.addView(button("Abrir Sentinela") { openSentinela() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
@@ -218,9 +230,9 @@ class LauncherActivity : Activity() {
         empty = label("Carregando aplicativos…", 14f, design.muted)
         add(empty, 6)
         adapter = AppsAdapter()
-        val grid = GridView(this).apply {
+        grid = GridView(this).apply {
             numColumns = GridView.AUTO_FIT
-            columnWidth = dp(76)
+            columnWidth = tileWidth()
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             verticalSpacing = dp(8)
             horizontalSpacing = dp(4)
@@ -237,8 +249,32 @@ class LauncherActivity : Activity() {
                 true
             }
         }
-        root.addView(grid, if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
+        grid.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) updateGridColumns()
+        }
+        // The grid keeps its own vertical scroll; the dock stays outside it.
+        val workspace = vertical()
+        root.addView(workspace, if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
             else LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        workspace.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        dockPanel = vertical().apply {
+            background = if (appearance.dockBackground) design.shape(this@LauncherActivity) else null
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+        }
+        dockRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        dockPanel.addView(dockRow, LinearLayout.LayoutParams(-1, -2))
+        workspace.addView(dockPanel, LinearLayout.LayoutParams(-1, -2))
+        gestureHandle = label("", 13f, design.muted, true).apply {
+            gravity = Gravity.CENTER
+            minHeight = dp(48)
+            isFocusable = true
+            setOnClickListener { showDrawer(!drawer) }
+            installDrawerGesture(this)
+        }
+        workspace.addView(gestureHandle, LinearLayout.LayoutParams(-1, -2))
+        // Clock also acts as a gesture surface, without stealing grid scrolling.
+        clock.setOnClickListener { showDrawer(true) }
+        installDrawerGesture(clock)
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { filterApps() }
@@ -279,8 +315,23 @@ class LauncherActivity : Activity() {
         search.visibility = if (drawer) View.VISIBLE else View.GONE
         modeButton.text = if (drawer) "← Início" else "Aplicativos"
         sectionTitle.text = if (drawer) "Todos os aplicativos" else "Favoritos"
+        dockPanel.visibility = if (drawer || !appearance.showDock) View.GONE else View.VISIBLE
+        updateGridColumns()
+        gestureHandle.text = if (drawer) "⌄  Início" else "⌃  Todos os aplicativos"
+        gestureHandle.contentDescription = if (drawer) "Voltar ao início; deslize para baixo" else "Abrir aplicativos; deslize para cima"
         updateBackCallback(drawer)
         filterApps()
+    }
+
+    private fun tileWidth() = dp(maxOf(76, appearance.iconSize + 16))
+
+    private fun updateGridColumns() {
+        val requested = if (drawer) appearance.drawerColumns else appearance.homeColumns
+        val effective = LauncherAppearance.effectiveColumns(requested,
+            grid.width - grid.paddingLeft - grid.paddingRight, tileWidth(), dp(4))
+        val count = if (effective == 0) GridView.AUTO_FIT else effective
+        // GridView.numColumns returns the measured count, not the requested count.
+        grid.numColumns = count
     }
 
     private fun updateBackCallback(enabled: Boolean) {
@@ -306,6 +357,7 @@ class LauncherActivity : Activity() {
         adapter.items = if (drawer) apps.filter { it.label.contains(query, ignoreCase = true) }
             else favorites.components().mapNotNull { key -> apps.firstOrNull { it.component == key } }
         adapter.notifyDataSetChanged()
+        renderDock()
         empty.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
         empty.text = when {
             !loaded -> "Carregando aplicativos…"
@@ -315,27 +367,121 @@ class LauncherActivity : Activity() {
         }
     }
 
+    /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
+    private fun installDrawerGesture(view: View) {
+        var startX = 0f
+        var startY = 0f
+        var tracking = false
+        val threshold = maxOf(dp(48), ViewConfiguration.get(this).scaledTouchSlop * 3)
+        view.setOnTouchListener { target, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.rawX; startY = event.rawY; tracking = true
+                    target.isPressed = true
+                    target.parent?.requestDisallowInterceptTouchEvent(true)
+                    true
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> { tracking = false; target.isPressed = false; true }
+                MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.abs(event.rawY - startY) > threshold) target.isPressed = false
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    target.isPressed = false
+                    val dx = event.rawX - startX
+                    val dy = event.rawY - startY
+                    if (tracking) {
+                        if (kotlin.math.abs(dy) >= threshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.5f) {
+                            if (dy < 0 && !drawer) showDrawer(true)
+                            else if (dy > 0 && drawer) showDrawer(false)
+                        } else if (kotlin.math.abs(dx) < threshold && kotlin.math.abs(dy) < threshold) {
+                            target.performClick()
+                        }
+                    }
+                    tracking = false
+                    target.parent?.requestDisallowInterceptTouchEvent(false)
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> { tracking = false; target.isPressed = false; target.parent?.requestDisallowInterceptTouchEvent(false); true }
+                else -> true
+            }
+        }
+    }
+
+    private fun renderDock() {
+        if (!::dockRow.isInitialized || drawer || !appearance.showDock) return
+        dockRow.removeAllViews()
+        val visible = dock.components().mapNotNull { key -> apps.firstOrNull { it.component == key } }
+        visible.forEach { app ->
+            val tile = vertical().apply {
+                gravity = Gravity.CENTER
+                minimumHeight = dp(56)
+                isFocusable = true
+                contentDescription = app.label
+                addView(ImageView(this@LauncherActivity).apply {
+                    setImageDrawable(app.icon)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(dp(appearance.iconSize.coerceAtMost(48)), dp(appearance.iconSize.coerceAtMost(48))))
+                if (appearance.dockLabels) addView(label(app.label, 11f).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(-1, -2))
+                setOnClickListener { launchSafely(LauncherApps.intent(app), "Aplicativo indisponível") }
+                setOnLongClickListener { showAppActions(app); true }
+            }
+            dockRow.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        if (dock.components().size < LauncherDock.MAX_DOCK) {
+            dockRow.addView(button(if (visible.isEmpty()) "+ Adicionar ao dock" else "+") {
+                showDrawer(true)
+                Toast.makeText(this, "Pressione um aplicativo e escolha Adicionar ao dock", Toast.LENGTH_SHORT).show()
+            }.apply { contentDescription = "Adicionar aplicativo ao dock" }, LinearLayout.LayoutParams(0, -2, 1f))
+        } else if (visible.isEmpty()) {
+            dockRow.addView(label("Dock indisponível · limpe nas configurações", 12f, design.muted), LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
     private fun showAppActions(app: LauncherApp) {
         val pinned = favorites.contains(app.component)
-        val actions = arrayOf(if (pinned) "Remover dos favoritos" else "Fixar no início", "Informações do aplicativo")
-        AlertDialog.Builder(this).setTitle(app.label).setItems(actions) { _, which ->
-            when (which) {
-                0 -> {
-                    if (!favorites.toggle(app.component)) Toast.makeText(this, "Limite de 24 favoritos", Toast.LENGTH_SHORT).show()
-                    filterApps()
-                }
-                1 -> launchSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.component.packageName, null)), "Informações indisponíveis")
-            }
+        val docked = app.component in dock.components()
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        actions.add((if (pinned) "Remover dos favoritos" else "Fixar no início") to {
+            if (!favorites.toggle(app.component)) Toast.makeText(this, "Limite de 24 favoritos", Toast.LENGTH_SHORT).show()
+        })
+        actions.add((if (docked) "Remover do dock" else "Adicionar ao dock") to {
+            if (!dock.toggle(app.component)) Toast.makeText(this, "Limite de 4 aplicativos no dock", Toast.LENGTH_SHORT).show()
+        })
+        val fi = favorites.components().indexOf(app.component)
+        if (fi > 0) actions.add("Favoritos: mover para antes" to { favorites.move(app.component, -1) })
+        if (fi >= 0 && fi < favorites.components().lastIndex) actions.add("Favoritos: mover para depois" to { favorites.move(app.component, 1) })
+        val di = dock.components().indexOf(app.component)
+        if (di > 0) actions.add("Dock: mover para antes" to { dock.move(app.component, -1) })
+        if (di >= 0 && di < dock.components().lastIndex) actions.add("Dock: mover para depois" to { dock.move(app.component, 1) })
+        actions.add("Informações do aplicativo" to {
+            launchSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.component.packageName, null)), "Informações indisponíveis")
+        })
+        AlertDialog.Builder(this).setTitle(app.label).setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+            actions[which].second()
+            filterApps()
         }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun showLauncherSettings() {
-        val actions = arrayOf("Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela")
+        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock")
         AlertDialog.Builder(this).setTitle("Tela inicial").setItems(actions) { _, which ->
             when (which) {
-                0 -> requestHome()
-                1 -> launchSafely(Intent(Settings.ACTION_SETTINGS), "Configurações indisponíveis")
-                2 -> openSentinela()
+                0 -> LauncherAppearanceDialog.show(this, appearance) { next ->
+                    if (next != appearance) { next.save(this); recreate() }
+                }
+                1 -> requestHome()
+                2 -> launchSafely(Intent(Settings.ACTION_SETTINGS), "Configurações indisponíveis")
+                3 -> openSentinela()
+                4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
+                    .setMessage("Os favoritos e aplicativos instalados serão preservados.")
+                    .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
+                    .setNegativeButton("Cancelar", null).show()
             }
         }.setNegativeButton("Fechar", null).show()
     }
@@ -367,6 +513,7 @@ class LauncherActivity : Activity() {
         val now = Date()
         clock.text = android.text.format.DateFormat.getTimeFormat(this).format(now)
         date.text = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
+        if (!appearance.showBattery) return
         val snapshot = runCatching { BatteryReader.snapshot(this) }.getOrNull()
         val percent = (snapshot?.get("levelPercent") as? Number)?.toInt()
         val temp = (snapshot?.get("temperatureC") as? Number)?.toDouble()
@@ -390,12 +537,16 @@ class LauncherActivity : Activity() {
             val tile = (convertView as? LinearLayout) ?: vertical().apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(4), dp(6), dp(4), dp(6))
-                addView(ImageView(this@LauncherActivity), LinearLayout.LayoutParams(dp(44), dp(44)))
+                addView(ImageView(this@LauncherActivity), LinearLayout.LayoutParams(dp(appearance.iconSize), dp(appearance.iconSize)))
                 addView(label("", 12f).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
             }
             val app = items[position]
             (tile.getChildAt(0) as ImageView).setImageDrawable(app.icon)
-            (tile.getChildAt(1) as TextView).text = app.label
+            (tile.getChildAt(1) as TextView).apply {
+                text = app.label
+                visibility = if (drawer || appearance.showLabels) View.VISIBLE else View.GONE
+            }
+            tile.contentDescription = app.label
             return tile
         }
     }

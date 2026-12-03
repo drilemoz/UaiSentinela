@@ -1,3 +1,17 @@
+# Arquitetura — Uai Sentinela 1.0.408+408
+
+- Tema independente do launcher, com opção de seguir o Sentinela ou o Android.
+- Tamanho dos ícones e colunas independentes para favoritos e gaveta, ajustados à largura disponível.
+- Opções de visibilidade dos nomes, dock e cartão de bateria; restauração sem apagar atalhos.
+
+`LauncherAppearance` usa SharedPreferences privadas distintas do conteúdo do dock e dos favoritos. `LauncherAppearanceDialog` aplica preferências confirmadas e recria a Activity para sincronizar o tema nativo. `LauncherDesign` mantém os tokens existentes.
+
+# Arquitetura — Uai Sentinela 1.0.407+407
+
+- Dock nativo independente com até quatro aplicativos e ordem persistente.
+- Gestos verticais em áreas dedicadas, com acesso por toque à gaveta e ao início.
+- Reordenação de favoritos e dock pelo menu do ícone; módulos Flutter e atualizador preservados.
+
 # Arquitetura — Uai Sentinela 1.0.406+406
 
 - Tela inicial nativa com favoritos persistentes e gaveta separada de aplicativos, sem o nome do aplicativo no topo.

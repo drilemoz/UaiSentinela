@@ -1,0 +1,58 @@
+package alsistemas.uaisentinela.launcher
+
+import android.content.Context
+
+/** Independent from favorites, dock contents and the Flutter appearance settings. */
+internal data class LauncherAppearance(
+    val theme: String = "inherit",
+    val iconSize: Int = 44,
+    val homeColumns: Int = 0,
+    val drawerColumns: Int = 0,
+    val showLabels: Boolean = true,
+    val showDock: Boolean = true,
+    val dockLabels: Boolean = true,
+    val dockBackground: Boolean = true,
+    val showBattery: Boolean = true,
+) {
+    fun save(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString("theme", theme).putInt("iconSize", iconSize)
+            .putInt("homeColumns", homeColumns).putInt("drawerColumns", drawerColumns)
+            .putBoolean("showLabels", showLabels).putBoolean("showDock", showDock)
+            .putBoolean("dockLabels", dockLabels).putBoolean("dockBackground", dockBackground)
+            .putBoolean("showBattery", showBattery).apply()
+    }
+
+    companion object {
+        private const val FILE = "launcher_appearance"
+        val themes = listOf("inherit", "system", "light", "dark")
+        val sizes = listOf(36, 44, 52, 56)
+        val columns = listOf(0, 3, 4, 5, 6)
+
+        fun read(context: Context): LauncherAppearance {
+            val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            return LauncherAppearance(
+                theme = runCatching { prefs.getString("theme", "inherit") }.getOrNull()
+                    ?.takeIf { it in themes } ?: "inherit",
+                iconSize = runCatching { prefs.getInt("iconSize", 44) }.getOrDefault(44)
+                    .takeIf { it in sizes } ?: 44,
+                homeColumns = runCatching { prefs.getInt("homeColumns", 0) }.getOrDefault(0)
+                    .takeIf { it in columns } ?: 0,
+                drawerColumns = runCatching { prefs.getInt("drawerColumns", 0) }.getOrDefault(0)
+                    .takeIf { it in columns } ?: 0,
+                showLabels = runCatching { prefs.getBoolean("showLabels", true) }.getOrDefault(true),
+                showDock = runCatching { prefs.getBoolean("showDock", true) }.getOrDefault(true),
+                dockLabels = runCatching { prefs.getBoolean("dockLabels", true) }.getOrDefault(true),
+                dockBackground = runCatching { prefs.getBoolean("dockBackground", true) }.getOrDefault(true),
+                showBattery = runCatching { prefs.getBoolean("showBattery", true) }.getOrDefault(true),
+            )
+        }
+
+        /** Preserve a usable tile width even in landscape, split screen or large icon mode. */
+        fun effectiveColumns(requested: Int, width: Int, tileWidth: Int, spacing: Int): Int {
+            if (requested == 0 || width <= 0) return 0
+            val capacity = ((width + spacing) / (tileWidth + spacing).coerceAtLeast(1)).coerceAtLeast(1)
+            return requested.coerceIn(1, capacity)
+        }
+    }
+}

@@ -21,6 +21,10 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 ## Notas de release
 
+- [RELEASE-1.0.408](../RELEASE-1.0.408.md)
+- [RELEASE-1.0.407](../RELEASE-1.0.407.md)
+- [RELEASE-1.0.406](../RELEASE-1.0.406.md)
+
 - [RELEASE-1.0.405](../RELEASE-1.0.405.md)
 
 - [RELEASE-1.0.404](../RELEASE-1.0.404.md)
@@ -510,3 +514,11 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 ## 1.0.406 — Organização da tela inicial
 - [Release](../RELEASE-1.0.406.md)
 - [Validação](../VALIDATION-1.0.406.md)
+
+## 1.0.407 — Dock, gestos e organização
+- [Release](../RELEASE-1.0.407.md)
+- [Validação](../VALIDATION-1.0.407.md)
+
+## 1.0.408 — Personalização do launcher
+- [Release](../RELEASE-1.0.408.md)
+- [Validação](../VALIDATION-1.0.408.md)
