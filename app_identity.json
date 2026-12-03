@@ -1,0 +1,10 @@
+{
+  "displayName": "Uai Sentinela",
+  "projectName": "uaisentinela",
+  "applicationId": "alsistemas.uaisentinela",
+  "namespace": "alsistemas.uaisentinela",
+  "identityStatus": "full-uaisentinela-technical-identity",
+  "notes": "Identidade independente Uai Sentinela; sem migração da instalação anterior.",
+  "version": "1.0.386",
+  "build": 386
+}
