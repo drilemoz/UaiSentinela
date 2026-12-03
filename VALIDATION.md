@@ -1,3 +1,7 @@
+# Validação Uai Sentinela 1.0.387+387
+
+Consultar `VALIDATION-1.0.387.md`.
+
 # Validação Uai Sentinela 1.0.386+386
 
 - Identidade pública Uai Sentinela e pacote Android alsistemas.uaisentinela, sem migração de instalações anteriores.

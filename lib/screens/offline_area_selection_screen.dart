@@ -168,10 +168,10 @@ class _OfflineAreaSelectionScreenState
                     userAgentPackageName: 'alsistemas.uaisentinela',
                     maxNativeZoom: 19,
                   ),
-                  RichAttributionWidget(
-                    attributions: const [
-                      TextSourceAttribution('© OpenStreetMap contributors'),
-                    ],
+                  ExpandableAttributionLayer(
+                    expandedBuilder: (_) => const Text(
+                      '© OpenStreetMap contributors',
+                    ),
                   ),
                 ],
               ),

@@ -1,7 +1,7 @@
 name: uaisentinela
 description: Uai Sentinela para monitoramento local com camera, RTSP e deteccao de objetos offline.
 publish_to: "none"
-version: 1.0.386+386
+version: 1.0.387+387
 environment:
   sdk: ">=3.12.0 <4.0.0"
   flutter: ">=3.44.0"
@@ -19,7 +19,7 @@ dependencies:
   vlc_player: ^2.1.2
   mobile_scanner: ^7.4.2
   qr_flutter: ^4.1.0
-  flutter_map: ^8.3.2
+  flutter_map: ^8.4.0
   google_maps_flutter: ^2.18.1
   maplibre: ^0.3.6
   flutter_map_mbtiles: ^1.0.4

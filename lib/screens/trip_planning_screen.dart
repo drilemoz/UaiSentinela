@@ -2242,9 +2242,11 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
                     color: Colors.red, size: 32)),
             ]),
             if (_showOnlineBaseMap)
-              const RichAttributionWidget(attributions: [
-                TextSourceAttribution('© OpenStreetMap contributors'),
-              ]),
+              ExpandableAttributionLayer(
+                expandedBuilder: (_) => const Text(
+                  '© OpenStreetMap contributors',
+                ),
+              ),
           ],
         ),
       )),
