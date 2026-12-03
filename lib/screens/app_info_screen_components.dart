@@ -89,8 +89,18 @@ class AllChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.387',
+          version: '1.0.388',
           current: true,
+          changes: [
+            'Corrigida a interrupção do build 2 quando o novo repositório não possui Secrets de assinatura.',
+            'Sem credenciais, o CI gera APKs de teste com chave temporária, disponíveis apenas nos artefatos do Actions.',
+            'Releases e atualizações oficiais continuam exigindo a mesma chave permanente de assinatura.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.387',
+          current: false,
           changes: [
             'Corrigidos os quatro avisos de API obsoleta nos mapas do build Android 1.',
             'Migradas as atribuições para ExpandableAttributionLayer do flutter_map 8.4.0, preservando os créditos OpenStreetMap.',
@@ -3385,8 +3395,18 @@ class _ChangesPanel extends StatelessWidget {
     return const Column(
       children: [
         _ReleaseCard(
-          version: '1.0.387',
+          version: '1.0.388',
           current: true,
+          changes: [
+            'Corrigida a interrupção do build 2 quando o novo repositório não possui Secrets de assinatura.',
+            'Sem credenciais, o CI gera APKs de teste com chave temporária, disponíveis apenas nos artefatos do Actions.',
+            'Releases e atualizações oficiais continuam exigindo a mesma chave permanente de assinatura.',
+          ],
+        ),
+        SizedBox(height: 10),
+        _ReleaseCard(
+          version: '1.0.387',
+          current: false,
           changes: [
             'Corrigidos os quatro avisos de API obsoleta nos mapas do build Android 1.',
             'Migradas as atribuições para ExpandableAttributionLayer do flutter_map 8.4.0, preservando os créditos OpenStreetMap.',

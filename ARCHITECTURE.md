@@ -1,3 +1,9 @@
+# Arquitetura — Uai Sentinela 1.0.388+388
+
+- Corrigida a interrupção do build 2 quando o novo repositório não possui Secrets de assinatura.
+- Sem credenciais, o CI gera APKs de teste com chave temporária, disponíveis apenas nos artefatos do Actions.
+- Releases e atualizações oficiais continuam exigindo a mesma chave permanente de assinatura.
+
 # Arquitetura — Uai Sentinela 1.0.387+387
 
 - Corrigidos os quatro avisos de API obsoleta nos mapas do build Android 1.

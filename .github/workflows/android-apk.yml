@@ -109,27 +109,57 @@ jobs:
           if-no-files-found: ignore
 
       - name: Preparar assinatura release
+        id: signing
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Secret ANDROID_KEYSTORE_BASE64 ausente" >&2; exit 1; }
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Secret ANDROID_KEYSTORE_PASSWORD ausente" >&2; exit 1; }
-          test -n "$ANDROID_KEY_ALIAS" || { echo "Secret ANDROID_KEY_ALIAS ausente" >&2; exit 1; }
+          umask 077
           KEYSTORE_PATH="$RUNNER_TEMP/uaisentinela-release.jks"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH" || { echo "Keystore reconstruida esta vazia" >&2; exit 1; }
-          keytool -list             -keystore "$KEYSTORE_PATH"             -storepass "$ANDROID_KEYSTORE_PASSWORD"             -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          configured=0
+          for value in "$ANDROID_KEYSTORE_BASE64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
+            if [[ -n "$value" ]]; then configured=$((configured + 1)); fi
+          done
+          if [[ "$configured" == 0 ]]; then
+            echo "::warning::Sem Secrets de assinatura: APK de teste com chave temporaria. Nao sera publicado na Release nem permitira atualizar outra assinatura."
+            ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+            ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
+            ANDROID_KEY_ALIAS=uaisentinela-teste
+            echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+            keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$KEYSTORE_PATH" \
+              -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" \
+              -alias "$ANDROID_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 365 \
+              -dname 'CN=Uai Sentinela Teste, O=AL Sistemas, C=BR'
+            mode=test
+          elif [[ "$configured" == 4 ]]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            mode=release
+          else
+            echo "::error::Assinatura incompleta. Configure os quatro Secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD, ou remova todos para gerar apenas APK de teste."
+            exit 1
+          fi
+          test -s "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          # Validar a senha da chave privada antes de iniciar o Gradle.
+          keytool -certreq -keystore "$KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -keypass "$ANDROID_KEY_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          for name in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            value="${!name}"
+            if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+              echo "::error::Credencial de assinatura contem quebra de linha."
+              exit 1
+            fi
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
 
       - name: Build APKs release em uma unica compilacao
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           APP_VERSION_NAME: ${{ steps.meta.outputs.version }}
           APP_BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
           UAISENTINELA_CI_MULTI_APK: '1'
@@ -160,9 +190,6 @@ jobs:
         shell: bash
         env:
           APP_VERSION: ${{ steps.meta.outputs.full_version }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           ROOT_DIR="$PWD"
@@ -271,6 +298,7 @@ jobs:
           done
 
       - name: Publicar APKs na Release
+        if: steps.signing.outputs.mode == 'release'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -285,6 +313,26 @@ jobs:
               --title "Uai Sentinela v${APP_VERSION}" \
               --generate-notes
           fi
+
+      - name: Separar APKs de teste
+        if: steps.signing.outputs.mode == 'test'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/test-apks
+          for apk in build/release/*.apk; do
+            name="$(basename "$apk" .apk)"
+            mv "$apk" "build/test-apks/${name}-TESTE.apk"
+          done
+
+      - name: Disponibilizar APKs de teste
+        if: steps.signing.outputs.mode == 'test'
+        uses: actions/upload-artifact@v4
+        with:
+          name: UaiSentinela-v${{ steps.meta.outputs.full_version }}-APKs-TESTE
+          path: build/test-apks/*.apk
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Arquivar relatórios técnicos
         uses: actions/upload-artifact@v4

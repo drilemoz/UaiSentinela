@@ -63,6 +63,15 @@ def validate(workflow: str, wrapper: str) -> None:
     required('Verificar assinatura dos APKs', 'apksigner" verify')
     required('Publicar APKs na Release', 'gh release')
     required('Preparar assinatura release', 'keytool -list')
+    required('Preparar assinatura release', 'keytool -certreq')
+    required('Publicar APKs na Release', "if: steps.signing.outputs.mode == 'release'")
+    required('Separar APKs de teste', "if: steps.signing.outputs.mode == 'test'")
+    required('Disponibilizar APKs de teste', "if: steps.signing.outputs.mode == 'test'")
+    required('Disponibilizar APKs de teste', 'path: build/test-apks/*.apk')
+    if stage('Disponibilizar APKs de teste')[0] <= stage('Verificar assinatura dos APKs')[0]:
+        raise CiContractError('APK de teste disponibilizado antes da verificacao de assinatura')
+    if 'secrets.ANDROID_' in stage('Build APKs release em uma unica compilacao')[1]:
+        raise CiContractError('Build nao deve sobrescrever as credenciais selecionadas pela etapa de assinatura')
     required('Nomear APKs e analisar tamanho', "element.get('versionName') != version_name")
     required('Nomear APKs e analisar tamanho', "element.get('versionCode') != version_code")
     required('Nomear APKs e analisar tamanho', "data.get('applicationId') != 'alsistemas.uaisentinela'")

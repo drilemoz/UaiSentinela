@@ -1,6 +1,14 @@
-**Versão atual:** `1.0.387+387`
+**Versão atual:** `1.0.388+388`
 
 # Uai Sentinela
+
+## 1.0.388 — Correção de assinatura do build Android 2
+
+- Corrigida a interrupção do build 2 quando o novo repositório não possui Secrets de assinatura.
+- Sem credenciais, o CI gera APKs de teste com chave temporária, disponíveis apenas nos artefatos do Actions.
+- Releases e atualizações oficiais continuam exigindo a mesma chave permanente de assinatura.
+
+Consulte [assinatura de APKs](docs/ANDROID-SIGNING.md) para configurar a chave permanente.
 
 ## 1.0.387 — Correção do build Android 1
 
