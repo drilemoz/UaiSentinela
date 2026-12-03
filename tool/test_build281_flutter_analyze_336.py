@@ -4,6 +4,7 @@ from tool.release_version_checks import current_release, version_only, catalog_r
 Estes testes não substituem executar flutter analyze com o SDK Dart.
 """
 from pathlib import Path
+from tool.refactor_source_view import read_source
 import re
 import unittest
 
@@ -16,7 +17,7 @@ def src(path):
 
 class Build281FlutterAnalyze336Test(unittest.TestCase):
     def test_route_descent_uses_nullable_receiver(self):
-        body = src('lib/screens/map_monitoring_screen.dart')
+        body = read_source(ROOT / 'lib/screens/map_monitoring_screen.dart')
         self.assertIn('route?.descentMeters?.round() ?? 0', body)
         self.assertNotIn('route.descentMeters?.round()', body)
         self.assertIn('route?.ascentMeters == null', body)
@@ -56,8 +57,8 @@ class Build281FlutterAnalyze336Test(unittest.TestCase):
         self.assertIn(f'static const int build = {current_build(ROOT)};', src('lib/core/app_metadata.dart'))
         self.assertTrue((ROOT / 'RELEASE-1.0.348.md').exists())
         self.assertTrue((ROOT / 'VALIDATION-1.0.348.md').exists())
-        about = src('lib/screens/app_info_screen_components.dart')
-        self.assertEqual(about.count(f"version: '{version_only(ROOT)}',\n          current: true"), 2)
+        about = read_source(ROOT / 'lib/screens/app_info_screen_components.dart')
+        self.assertEqual(about.count(f"version: '{version_only(ROOT)}',\n          current: true"), 1)
         self.assertIn("version: '1.0.335',\n          current: false", about)
 
 

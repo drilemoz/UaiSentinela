@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Protege a transposicao dos widgets de metricas e POIs da navegacao (1.0.237)."""
 from pathlib import Path
+from refactor_source_view import read_source
 import hashlib
 import re
 
 root = Path(__file__).resolve().parents[1]
-screen = (root / 'lib/screens/map_monitoring_screen.dart').read_text(encoding='utf-8')
+screen = read_source(root / 'lib/screens/map_monitoring_screen.dart')
 widget = (root / 'lib/widgets/map_navigation_metrics.dart').read_text(encoding='utf-8')
 tests = (root / 'test/map_navigation_metrics_test.dart').read_text(encoding='utf-8')
 source = widget[widget.index('class MapNavigationMetricCell extends StatelessWidget {'):].strip()

@@ -1,3 +1,9 @@
+## 1.0.398+398 — Refatoração estrutural
+
+- Histórico de versões reorganizado em componentes menores, preservando a ordem e os textos existentes.
+- Widgets auxiliares da tela de mapas separados por responsabilidade, sem mudança de comportamento.
+- Documentação de manutenção indexada e contratos de versão sincronizados; integração online continua adiada.
+
 ## 1.0.397+397 — Estabilização offline de Meu celular
 
 - Histórico remoto opcional de até 500 leituras de bateria, apelidos locais e alertas visuais com limites configuráveis.

@@ -5,6 +5,12 @@ import '../core/app_metadata.dart';
 import 'github_updates_screen.dart';
 
 part 'app_info_screen_components.dart';
+part 'app_info_history_1.dart';
+part 'app_info_history_2.dart';
+part 'app_info_history_3.dart';
+part 'app_info_history_4.dart';
+part 'app_info_history_compact.dart';
+part 'app_info_history_panels.dart';
 
 enum AppInfoSection { about, changes, donations }
 

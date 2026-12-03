@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.397', build: 397);
+      AppBuildVersion(version: '1.0.398', build: 398);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.397', build: 397),
+      version: AppBuildVersion(version: '1.0.398', build: 398),
       changes: <String>[
-        'Histórico remoto opcional de até 500 leituras de bateria, apelidos locais e alertas visuais com limites configuráveis.',
-        'Exportação de arquivos CSV e JSON de energia pelo seletor de compartilhamento Android; nenhum código de sessão ou GPS exportado.',
-        'Reconexão limitada à sessão autorizada e à tela ativa, permissão de rede local também na consulta; sincronização online adiada até AL Sistemas.',
+        'Histórico de versões reorganizado em componentes menores, preservando a ordem e os textos existentes.',
+        'Widgets auxiliares da tela de mapas separados por responsabilidade, sem mudança de comportamento.',
+        'Documentação de manutenção indexada e contratos de versão sincronizados; integração online continua adiada.',
       ],
     ),
   ]);

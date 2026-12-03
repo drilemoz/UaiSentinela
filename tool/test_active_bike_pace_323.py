@@ -2,9 +2,10 @@ from tool.release_version_checks import current_release, version_only, catalog_r
 """Regression checks: edit cycling pace without stopping active navigation (323)."""
 import unittest
 from pathlib import Path
+from tool.refactor_source_view import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
-def read(path): return (ROOT / path).read_text(encoding='utf-8')
+def read(path): return read_source(ROOT / path)
 
 class ActiveBikePace323(unittest.TestCase):
     def test_active_navigation_pace_can_be_adjusted(self):

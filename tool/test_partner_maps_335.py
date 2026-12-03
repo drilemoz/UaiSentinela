@@ -4,11 +4,12 @@ These inspect the source contracts only; they are not HTTP or Flutter tests.
 """
 import unittest
 from pathlib import Path
+from tool.refactor_source_view import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def source(path):
-    return (ROOT / path).read_text(encoding='utf-8')
+    return read_source(ROOT / path)
 
 class PartnerMaps335(unittest.TestCase):
     def test_geocoding_is_optional_with_osm_fallback(self):

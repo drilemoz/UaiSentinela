@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Evita regressões das análises do mapa nos workflows #179 e #182."""
 from pathlib import Path
+from refactor_source_view import read_source
 import re
 
 root = Path(__file__).resolve().parents[1]
-source = (root / 'lib/screens/map_monitoring_screen.dart').read_text(encoding='utf-8')
+source = read_source(root / 'lib/screens/map_monitoring_screen.dart')
 if 'onTap: (_, _) => _dismissFreeMapSelection(),' not in source:
     raise SystemExit('Callback FlutterMap deve usar parâmetros descartados (_, _).')
 # `compact` é uma variável de instância/argumento em tempo de execução e não deve aparecer

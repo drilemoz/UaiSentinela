@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Regressão estática do workflow #185. Não substitui `flutter analyze`."""
 from pathlib import Path
+from refactor_source_view import read_source
 import re
 
 root = Path(__file__).resolve().parents[1]
-mapui = (root / 'lib/screens/map_monitoring_screen.dart').read_text(encoding='utf-8')
+mapui = read_source(root / 'lib/screens/map_monitoring_screen.dart')
 radio = (root / 'lib/widgets/map_radio_panel.dart').read_text(encoding='utf-8')
 history = (root / 'lib/services/radio_recent_history.dart').read_text(encoding='utf-8')
 offline = (root / 'lib/widgets/offline_map_manager_sheet.dart').read_text(encoding='utf-8')

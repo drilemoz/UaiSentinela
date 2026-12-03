@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Verifica extração sem alteração de comportamento do controle de gravação (1.0.238)."""
 from pathlib import Path
+from refactor_source_view import read_source
 import hashlib
 import re
 
 root = Path(__file__).resolve().parents[1]
-screen = (root / 'lib/screens/map_monitoring_screen.dart').read_text(encoding='utf-8')
+screen = read_source(root / 'lib/screens/map_monitoring_screen.dart')
 widget = (root / 'lib/widgets/map_navigation_record_control.dart').read_text(encoding='utf-8')
 tests = (root / 'test/map_navigation_record_control_test.dart').read_text(encoding='utf-8')
 gate = (root / 'tool/verify_project.sh').read_text(encoding='utf-8')

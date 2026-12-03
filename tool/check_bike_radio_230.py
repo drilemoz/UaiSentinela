@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Contract checks, not a substitute for Flutter analyze/test or hardware tests."""
 from pathlib import Path
+from refactor_source_view import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
 read = lambda path: (ROOT / path).read_text(encoding='utf-8')
@@ -10,7 +11,7 @@ service = read('lib/services/bike_sensor_service.dart')
 safety = read('lib/services/bike_pressure_safety_service.dart')
 hud = read('lib/widgets/bike_ride_hud.dart')
 radio = read('lib/widgets/map_radio_panel.dart')
-map_screen = read('lib/screens/map_monitoring_screen.dart')
+map_screen = read_source(ROOT / 'lib/screens/map_monitoring_screen.dart')
 wizard = read('lib/screens/esp32_setup_wizard.dart')
 checks = {
     'limites independentes no modelo': 'effectiveFrontMinimumPsi' in model and 'effectiveRearMinimumPsi' in model,

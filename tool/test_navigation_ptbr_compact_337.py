@@ -2,12 +2,13 @@ from tool.release_version_checks import current_release, version_only, catalog_r
 """Regressões da navegação pt-BR, painel compacto e proteção contra GPS antigo."""
 import unittest
 from pathlib import Path
+from tool.refactor_source_view import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def src(path):
-    return (ROOT / path).read_text(encoding='utf-8')
+    return read_source(ROOT / path)
 
 
 class Navigation337(unittest.TestCase):

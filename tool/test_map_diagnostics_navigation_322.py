@@ -2,9 +2,10 @@ from tool.release_version_checks import current_release, version_only, catalog_r
 """Structural regression checks for the user-reported cycling UI regression and diagnostics."""
 import unittest
 from pathlib import Path
+from tool.refactor_source_view import read_source
 
 ROOT = Path(__file__).resolve().parents[1]
-def read(name): return (ROOT / name).read_text(encoding='utf-8')
+def read(name): return read_source(ROOT / name)
 
 class RouteAndDiagnostics322(unittest.TestCase):
     def test_bike_speed_and_daily_pace_before_preview(self):

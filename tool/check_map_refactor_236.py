@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Regressao de integracao e transposicao da tela do mapa, etapa 1.0.236."""
 from pathlib import Path
+from refactor_source_view import read_source
 import hashlib
 import re
 
 root = Path(__file__).resolve().parents[1]
-screen = (root / 'lib/screens/map_monitoring_screen.dart').read_text()
+screen = read_source(root / 'lib/screens/map_monitoring_screen.dart')
 widget = (root / 'lib/widgets/map_route_alternatives_button.dart').read_text()
 tests = (root / 'test/map_route_alternatives_button_test.dart').read_text()
 source = widget[widget.index('class MapRouteAlternativesButton extends StatelessWidget {'):].strip()
