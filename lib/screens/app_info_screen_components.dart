@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release411 = _ReleaseCard(
+          version: '1.0.411',
+          current: true,
+          changes: [
+            'Corrige a divergência do versionCode Android que bloqueou a build 14.',
+            'Verifica os metadados da versão antes dos testes demorados do workflow.',
+            'Preserva a central nativa de atualizações e os módulos do Sentinela.',
+          ],
+        );
+
 const _release410 = _ReleaseCard(
           version: '1.0.410',
-          current: true,
+          current: false,
           changes: [
             'Central nativa de atualizações no launcher, com consulta manual e aviso ao retomar.',
             'Seleção por ABI, download manual cancelável e verificação de tamanho e SHA-256.',

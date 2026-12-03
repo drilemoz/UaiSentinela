@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Fail fast on metadata drift before expensive checks.
+cd "$(cd "$(dirname "$0")/.." && pwd)"
+python3 tool/check_release_consistency.py
+python3 tool/check_version_sync.py
 # Logical sources for legacy grep checks; actual files stay modular.
 SOURCE_CHECK_DIR="$(mktemp -d)"
 trap 'rm -rf "$SOURCE_CHECK_DIR"' EXIT

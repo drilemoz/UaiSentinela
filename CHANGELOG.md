@@ -1,3 +1,9 @@
+## 1.0.411+411 — Correção da build 14
+
+- Corrige a divergência do versionCode Android que bloqueou a build 14.
+- Verifica os metadados da versão antes dos testes demorados do workflow.
+- Preserva a central nativa de atualizações e os módulos do Sentinela.
+
 ## 1.0.410+410 — Central nativa de atualizações
 
 - Central nativa de atualizações no launcher, com consulta manual e aviso ao retomar.
