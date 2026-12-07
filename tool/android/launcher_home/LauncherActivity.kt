@@ -38,6 +38,7 @@ import android.widget.EditText
 import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
@@ -66,6 +67,7 @@ class LauncherActivity : Activity() {
     private lateinit var role: Button
     private lateinit var search: EditText
     private lateinit var searchRow: LinearLayout
+    private lateinit var drawerSettingsButton: View
     private lateinit var clearSearch: Button
     private lateinit var drawerIndex: Button
     private var drawerEntries = emptyList<LauncherDrawerPolicy.Entry<LauncherApp>>()
@@ -580,6 +582,8 @@ class LauncherActivity : Activity() {
         sectionRow.addView(organizeButton, LinearLayout.LayoutParams(-2, -2))
         drawerIndex = desktopButton("A–Z", "Índice alfabético de aplicativos") { showDrawerIndex() }.apply { textSize = 13f }
         sectionRow.addView(drawerIndex, LinearLayout.LayoutParams(dp(56), dp(48)))
+        drawerSettingsButton = desktopButton("⚙", "Configurações da gaveta") { showDrawerSettings() }
+        sectionRow.addView(drawerSettingsButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         add(sectionRow, 2)
         empty = label("Carregando aplicativos…", 14f, design.muted)
         add(empty, 6)
@@ -812,6 +816,7 @@ class LauncherActivity : Activity() {
         searchRow.visibility = if (drawer) View.VISIBLE else View.GONE
         search.visibility = if (drawer) View.VISIBLE else View.GONE
         drawerIndex.visibility = if (drawer) View.VISIBLE else View.GONE
+        drawerSettingsButton.visibility = if (drawer) View.VISIBLE else View.GONE
         modeButton.text = if (drawer) "← Início" else "Aplicativos"
         sectionTitle.text = if (drawer) "Todos os aplicativos" else if (organizing) "Segure e arraste" else "Favoritos"
         organizeButton.visibility = if (drawer) View.GONE else View.VISIBLE
@@ -1201,23 +1206,29 @@ class LauncherActivity : Activity() {
         if (localDrag != null || clockDrag != null || isDestroyed) return
         if (drawer) showDrawer(false)
         val count = favorites.pageCount()
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        val ui = LauncherSettingsUi(this, design)
+        val form = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        form.addView(ui.heading("Páginas da tela inicial ($count/${LauncherPagePolicy.MAX_PAGES})"))
+        val dialog = AlertDialog.Builder(ui.context).setView(ScrollView(ui.context).apply { addView(form) })
+            .setNegativeButton("Fechar", null).create()
         for (index in 0 until count) {
             val apps = favorites.components(index)
-            val preview = apps.take(3).joinToString(", ") { appsByComponent[it]?.label ?: it.packageName }
+            val preview = apps.take(3).joinToString(", ") { appsByComponent[it]?.label ?: "Aplicativo indisponível" }
             val detail = if (apps.isEmpty()) "Sem atalhos" else "${apps.size} atalhos · $preview${if (apps.size > 3) "…" else ""}"
             val state = (if (index == favorites.page()) " · atual" else "") + (if (index == 0) " · principal" else "")
-            actions.add("Página ${index + 1}$state\n$detail" to { managePage(index) })
+            ui.append(form, ui.navigationRow("▦", "Página ${index + 1}$state", detail) {
+                dialog.dismiss(); managePage(index)
+            })
         }
-        if (count < LauncherPagePolicy.MAX_PAGES) actions.add("+ Criar página" to {
+        if (count < LauncherPagePolicy.MAX_PAGES) ui.append(form, ui.button("+ Criar página") {
+            dialog.dismiss()
             if (favorites.addPage()) { filterApps(); selectGridStart() }
+            managePages()
         })
-        actions.add("Rolagem circular: ${if (favorites.loopPages()) "ativada" else "desativada"}" to {
-            favorites.setLoopPages(!favorites.loopPages()); renderPages(); managePages()
-        })
-        AlertDialog.Builder(this).setTitle("Páginas da tela inicial ($count/${LauncherPagePolicy.MAX_PAGES})")
-            .setItems(actions.map { it.first }.toTypedArray()) { _, index -> actions[index].second() }
-            .setNegativeButton("Fechar", null).show()
+        ui.switch(form, "Rolagem circular", favorites.loopPages()).setOnCheckedChangeListener { _, checked ->
+            favorites.setLoopPages(checked); renderPages()
+        }
+        dialog.show(); ui.style(dialog)
     }
 
     private fun managePage(index: Int) {
@@ -1765,21 +1776,35 @@ class LauncherActivity : Activity() {
         drawerEntries = LauncherDrawerPolicy.index(displayed, { app -> app.label }, { app -> app.component.packageName })
     }
 
+    private fun showAppNamesSettings() {
+        if (!loaded) {
+            Toast.makeText(this, "Aguarde o carregamento dos aplicativos.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        LauncherAppNamesDialog.show(this, design, apps.map { it.copy(label = names.label(it)) }) { app ->
+            renameApp(app)
+        }
+    }
+
     private fun renameApp(app: LauncherApp) {
         if (apps.none { it.component == app.component }) return
-        val input = EditText(this).apply {
+        val ui = LauncherSettingsUi(this, design)
+        val input = EditText(ui.context).apply {
             setSingleLine(true); setText(app.label); selectAll()
+            setTextColor(design.text)
             filters = arrayOf(android.text.InputFilter.LengthFilter(LauncherNamePolicy.MAX_LENGTH))
         }
         fun save(value: String?) {
             names.set(app.component, value)
             refreshAppNames(); filterApps()
         }
-        AlertDialog.Builder(this).setTitle("Nome do atalho").setView(input)
+        val form = ui.column().apply { setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8)); addView(input) }
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Nome do atalho").setView(form)
             .setMessage("Altera apenas o nome exibido no launcher.")
             .setPositiveButton("Salvar") { _, _ -> save(input.text.toString()) }
             .setNeutralButton("Restaurar") { _, _ -> save(null) }
-            .setNegativeButton("Cancelar", null).show()
+            .setNegativeButton("Cancelar", null).create()
+        dialog.show(); ui.style(dialog)
     }
 
     private fun showAppActions(app: LauncherApp, anchor: View? = null) {
@@ -1821,16 +1846,22 @@ class LauncherActivity : Activity() {
         }.setNegativeButton("Cancelar", null).show()
     }
 
+    private fun showDrawerSettings() {
+        LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.DRAWER) { next ->
+            if (next != appearance) { next.save(this); recreate() }
+        }
+    }
+
     private fun showLauncherSettings() {
         AppDiagnostics.launcherStage("settings")
-        val actions = arrayOf("Personalizar aparência da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Papel de parede do Android")
+        val actions = arrayOf("Grade, ícones e papel de parede da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Papel de parede do Android")
         val groups = listOf(
-            "Aparência" to listOf(20, 0, 15), "Área de trabalho" to listOf(12, 13, 7, 16),
-            "Dock e gaveta" to listOf(17, 4), "Gestos" to listOf(18), "Widgets" to listOf(8, 11),
+            "Ícones e aparência" to listOf(24, 25, 20), "Tela inicial" to listOf(0, 12, 13, 7, 15),
+            "Gaveta de aplicativos" to listOf(23), "Dock" to listOf(22, 17, 4), "Gestos" to listOf(18), "Widgets" to listOf(8, 11, 16),
             "Sistema e diagnóstico" to listOf(1, 2, 21, 14), "Sentinela" to listOf(3, 5, 6, 9, 10), "Backup e restauração geral" to listOf(19))
         fun dispatch(which: Int) {
             when (which) {
-                0 -> LauncherAppearanceDialog.show(this, appearance) { next ->
+                0 -> LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.HOME) { next ->
                     if (next != appearance) { next.save(this); recreate() }
                 }
                 1 -> requestHome()
@@ -1858,13 +1889,21 @@ class LauncherActivity : Activity() {
                 19 -> openModule(LauncherModule.BACKUP)
                 20 -> openModule(LauncherModule.APPEARANCE)
                 21 -> openModule(LauncherModule.DIAGNOSTICS)
+                22 -> LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.DOCK) { next ->
+                    if (next != appearance) { next.save(this); recreate() }
+                }
+                23 -> showDrawerSettings()
+                24 -> LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.ICONS, apps) { next ->
+                    if (next != appearance) { next.save(this); recreate() }
+                }
+                25 -> showAppNamesSettings()
                 4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
                     .setMessage("Os favoritos e aplicativos instalados serão preservados.")
                     .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
                     .setNegativeButton("Cancelar", null).show()
             }
         }
-        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral")
+        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 

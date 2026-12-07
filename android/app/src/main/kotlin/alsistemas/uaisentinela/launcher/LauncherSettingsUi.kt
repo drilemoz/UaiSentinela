@@ -8,6 +8,9 @@ import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.ArrayAdapter
+import android.widget.Spinner
+import android.widget.Switch
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -33,6 +36,41 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
     fun heading(value: String) = label(value, 13f).apply {
         setTextColor(design.primary); setTypeface(null, Typeface.BOLD)
         setPadding(dp(8), dp(12), dp(8), dp(5))
+    }
+    fun selector(parent: LinearLayout, title: String, options: List<String>, selected: Int): Spinner {
+        val horizontal = context.resources.configuration.screenWidthDp >= 360
+        val row = LinearLayout(context).apply {
+            orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = design.shape(context, design.raised, 12, false)
+            setPadding(dp(12), dp(4), dp(8), dp(4))
+            addView(label(title, 14f).apply { setPadding(0, 0, dp(6), 0) },
+                if (horizontal) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2))
+        }
+        val spinner = Spinner(context).apply {
+            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, options).also {
+                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            setSelection(selected.coerceIn(options.indices))
+            minimumHeight = dp(48); contentDescription = title
+            backgroundTintList = android.content.res.ColorStateList.valueOf(design.muted)
+        }
+        row.addView(spinner, if (horizontal) LinearLayout.LayoutParams(0, -2, 1.15f) else LinearLayout.LayoutParams(-1, -2))
+        append(parent, row)
+        return spinner
+    }
+    fun switch(parent: LinearLayout, title: String, selected: Boolean): Switch {
+        val control = Switch(context).apply {
+            text = title; textSize = 15f; setTextColor(design.text); isChecked = selected
+            minimumHeight = dp(48); setPadding(dp(12), dp(6), dp(12), dp(6))
+            switchPadding = dp(12)
+            background = design.shape(context, design.raised, 12, false)
+            thumbTintList = android.content.res.ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(design.primary, design.muted))
+        }
+        append(parent, control)
+        return control
     }
     fun searchField() = EditText(context).apply {
         hint = "Buscar configurações"; contentDescription = "Buscar configurações"

@@ -1,4 +1,31 @@
-**Versão atual:** `1.0.470+470`
+**Versão atual:** `1.0.473+473`
+
+## 1.0.473+473 — Ícones, nomes e organização dos menus
+
+- Pacote de ícones separado do dock, com prévia de até três aplicativos.
+- Central de nomes dos aplicativos com pesquisa e ícones originais; relógio em Widgets.
+- Seletores mais compactos e restauração independente das quatro áreas de aparência.
+- Base exclusiva 1.0.472; 26 rotas, sem alterações de preferências persistidas, SDK, dependências, permissões ou integração AL Sistemas.
+
+[Notas](RELEASE-1.0.473.md) · [Validação](VALIDATION-1.0.473.md)
+
+## 1.0.472+472 — Configurações da gaveta
+
+- Configurações exclusivas da gaveta: grade vertical, horizontal e lista.
+- Seletores adaptados ao modo escolhido, acesso direto e ajuda de pesquisa local.
+- Restauração isolada da gaveta, sem alterar HOME, dock ou pacote de ícones.
+- Base exclusiva 1.0.471; 24 rotas, sem mudanças nas preferências, SDK, dependências, permissões ou integração AL Sistemas.
+
+[Notas](RELEASE-1.0.472.md) · [Validação](VALIDATION-1.0.472.md)
+
+## 1.0.471+471 — Configurações da tela inicial
+
+- Configurações da tela inicial separadas em grade, ícones e nomes, estilo e papel de parede.
+- Seletores compactos, interruptores, ajuda contextual e gestão visual de páginas.
+- Restauração por seção sem alterar as outras preferências; integração AL Sistemas preservada.
+- Base exclusiva 1.0.470. 23 rotas (22 anteriores e uma nova). Sem migração de preferências, alteração de SDK, dependências, protocolo ou permissões.
+
+[Notas](RELEASE-1.0.471.md) · [Validação](VALIDATION-1.0.471.md)
 
 ## 1.0.470+470 — Configurações compactas do launcher
 

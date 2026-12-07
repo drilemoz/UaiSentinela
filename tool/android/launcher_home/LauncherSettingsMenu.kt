@@ -11,7 +11,7 @@ import android.widget.ScrollView
 
 /** Search and category navigation; all existing operations remain owned by HOME. */
 internal object LauncherSettingsMenu {
-    private val glyphs = listOf("◈", "▦", "▤", "↔", "◷", "⚙", "◎", "↻")
+    private val glyphs = listOf("◈", "▦", "▤", "▱", "↔", "◷", "⚙", "◎", "↻")
 
     fun show(activity: Activity, design: LauncherDesign, groups: List<Pair<String, List<Int>>>, actions: List<String>, dispatch: (Int) -> Unit) {
         if (activity.isFinishing || activity.isDestroyed) return

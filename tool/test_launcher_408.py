@@ -17,7 +17,7 @@ class Launcher408(unittest.TestCase):
         self.assertIn('appearance_settings.json', s)
     def test_settings_save_cancel_and_restore(self):
         s = (NATIVE/'LauncherAppearanceDialog.kt').read_text()
-        for marker in ('setPositiveButton("Salvar")', 'setNegativeButton("Cancelar", null)', 'onSave(LauncherAppearance())', 'ScrollView(activity)', 'favoritos e atalhos do dock serão preservados'):
+        for marker in ('setPositiveButton("Salvar")', 'setNegativeButton("Cancelar", null)', 'onSave(LauncherAppearance())', 'ScrollView(ui.context)', 'favoritos e atalhos do dock serão preservados'):
             self.assertIn(marker, s)
         self.assertNotIn('dock.clear()', s)
         self.assertNotIn('favorites.clear()', s)

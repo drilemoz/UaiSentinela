@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.470', build: 470);
+      AppBuildVersion(version: '1.0.473', build: 473);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.470', build: 470),
+      version: AppBuildVersion(version: '1.0.473', build: 473),
       changes: <String>[
-        'Configurações do launcher com pesquisa por categoria e opção, sem depender de acentos.',
-        'Menu nativo compacto com ajuda contextual, ícones e navegação por categorias.',
-        'Componentes visuais reutilizáveis com tema e cores compartilhados; integração AL Sistemas preservada.',
+        'Pacote de ícones separado do dock, com prévia de até três aplicativos.',
+        'Central de nomes dos aplicativos com pesquisa e ícones originais; relógio em Widgets.',
+        'Seletores mais compactos e restauração independente das quatro áreas de aparência.',
       ],
     ),
   ]);

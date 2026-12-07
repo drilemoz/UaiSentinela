@@ -80,9 +80,39 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release473 = _ReleaseCard(
+          version: '1.0.473',
+          current: true,
+          changes: [
+            'Pacote de ícones separado do dock, com prévia de até três aplicativos.',
+            'Central de nomes dos aplicativos com pesquisa e ícones originais; relógio em Widgets.',
+            'Seletores mais compactos e restauração independente das quatro áreas de aparência.',
+          ],
+        );
+
+const _release472 = _ReleaseCard(
+          version: '1.0.472',
+          current: false,
+          changes: [
+            'Configurações exclusivas da gaveta: grade vertical, horizontal e lista.',
+            'Seletores adaptados ao modo escolhido, acesso direto e ajuda de pesquisa local.',
+            'Restauração isolada da gaveta, sem alterar HOME, dock ou pacote de ícones.',
+          ],
+        );
+
+const _release471 = _ReleaseCard(
+          version: '1.0.471',
+          current: false,
+          changes: [
+            'Configurações da tela inicial separadas em grade, ícones e nomes, estilo e papel de parede.',
+            'Seletores compactos, interruptores, ajuda contextual e gestão visual de páginas.',
+            'Restauração por seção sem alterar as outras preferências; integração AL Sistemas preservada.',
+          ],
+        );
+
 const _release470 = _ReleaseCard(
           version: '1.0.470',
-          current: true,
+          current: false,
           changes: [
             'Configurações do launcher com pesquisa por categoria e opção, sem depender de acentos.',
             'Menu nativo compacto com ajuda contextual, ícones e navegação por categorias.',

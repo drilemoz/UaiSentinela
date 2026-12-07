@@ -2,108 +2,212 @@ package alsistemas.uaisentinela.launcher
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.widget.ArrayAdapter
-import android.widget.CheckBox
+import android.view.View
+import android.widget.AdapterView
 import android.widget.LinearLayout
+import alsistemas.uaisentinela.launcher.LauncherAppearanceScope.Scope
 import android.widget.ScrollView
-import android.widget.Spinner
-import android.widget.TextView
 
-/** Staged changes: cancel does not persist; reset only restores visual preferences. */
+/** The editors stage changes until Save; each scope owns only its existing preferences. */
 internal object LauncherAppearanceDialog {
-    fun show(activity: Activity, current: LauncherAppearance, onSave: (LauncherAppearance) -> Unit) {
-        fun dp(value: Int) = LauncherDesign.dp(activity, value)
-        val form = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(12))
-        }
-        fun choice(title: String, options: List<String>, selected: Int): Spinner {
-            form.addView(TextView(activity).apply {
-                text = title
-                setPadding(0, dp(12), 0, dp(4))
+
+    fun show(activity: Activity, current: LauncherAppearance, scope: Scope, previewApps: List<LauncherApp> = emptyList(), onSave: (LauncherAppearance) -> Unit) {
+        val ui = LauncherSettingsUi(activity, LauncherDesign.read(activity))
+        val form = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val header = LinearLayout(ui.context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+        header.addView(ui.label(scope.title, 20f).apply { setTypeface(null, android.graphics.Typeface.BOLD) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(ui.button("?", "Ajuda: ${scope.title}") {
+            ui.help(scope.title, when (scope) {
+                Scope.HOME -> "As linhas e colunas são limites ajustados ao espaço disponível. Os atalhos continuam nas posições salvas. Use Organizar área de trabalho para movê-los. O cartão de bateria aparece no painel; o papel de parede aparece na área de trabalho limpa."
+                Scope.DRAWER -> "Escolha como navegar pelos aplicativos. Na lista, linhas e colunas não se aplicam. Nas grades, os limites se ajustam ao espaço disponível. A busca local aceita nomes, nomes de pacote e termos sem acentos; o índice A–Z usa os nomes exibidos."
+                Scope.DOCK -> "Personalize apenas a barra inferior. Os atalhos são preservados ao restaurar esta seção."
+                Scope.ICONS -> "O pacote vale para todo o launcher. Aplicativos sem ícone correspondente usam o original. Tema e cores ficam nos ajustes gerais."
             })
-            return Spinner(activity).apply {
-                adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, options).also {
-                    it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-                }
-                setSelection(selected.coerceIn(options.indices))
-                minimumHeight = dp(48)
-                contentDescription = title
-                form.addView(this, LinearLayout.LayoutParams(-1, -2))
+        }, LinearLayout.LayoutParams(ui.dp(48), -2))
+        form.addView(header)
+        var preview: LauncherIcons? = null
+        var editorClosed = false
+        val read = when (scope) {
+            Scope.HOME -> home(ui, form, current)
+            Scope.DRAWER -> drawer(ui, form, current)
+            Scope.DOCK -> dock(ui, form, current)
+            Scope.ICONS -> icons(activity, ui, form, current, previewApps) { next ->
+                if (editorClosed) next.destroy() else { preview?.destroy(); preview = next }
             }
         }
-        fun toggle(title: String, selected: Boolean) = CheckBox(activity).apply {
-            text = title
-            isChecked = selected
-            minimumHeight = dp(48)
-            form.addView(this, LinearLayout.LayoutParams(-1, -2))
+        val scroll = ScrollView(ui.context).apply { addView(form) }
+        val dialog = AlertDialog.Builder(ui.context).setView(scroll)
+            .setPositiveButton("Salvar") { _, _ -> onSave(read()) }
+            .setNeutralButton("Restaurar", null)
+            .setNegativeButton("Cancelar", null).create()
+        dialog.setOnDismissListener { editorClosed = true; preview?.destroy(); preview = null }
+        dialog.show(); ui.style(dialog)
+        // Keep the staged editor open if the user cancels the reset confirmation.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            val confirm = AlertDialog.Builder(ui.context).setTitle("Restaurar aparência?")
+                .setMessage("Os favoritos e atalhos do dock serão preservados. Os ajustes não salvos serão descartados se confirmar.")
+                .setPositiveButton("Esta seção") { _, _ ->
+                    dialog.dismiss(); onSave(LauncherAppearanceScope.restore(current, scope))
+                }
+                .setNeutralButton("Toda aparência") { _, _ ->
+                    val all = AlertDialog.Builder(ui.context).setTitle("Restaurar toda a aparência?")
+                        .setMessage("Também restaura gaveta, dock, ícones e HOME. Seus atalhos permanecem.")
+                        .setPositiveButton("Restaurar") { _, _ -> dialog.dismiss(); onSave(LauncherAppearance()) }
+                        .setNegativeButton("Cancelar", null).create()
+                    all.show(); ui.style(all)
+                }
+                .setNegativeButton("Cancelar", null).create()
+            confirm.show(); ui.style(confirm)
         }
+    }
+
+    private fun home(ui: LauncherSettingsUi, form: LinearLayout, current: LauncherAppearance): () -> LauncherAppearance {
         val sizes = LauncherAppearance.sizes
         val columns = LauncherAppearance.columns
-        form.addView(TextView(activity).apply {
-            text = "Tema e cores são definidos nos ajustes gerais do Sentinela."
-            setPadding(0, dp(8), 0, dp(8))
-        })
-        val styles = LauncherLayoutPolicy.styles
-        val style = choice("Estilo da tela inicial", listOf("Painel", "Compacto"), styles.indexOf(current.layoutStyle))
-        val icons = choice("Tamanho dos ícones da HOME", sizes.map { "$it dp" }, sizes.indexOf(current.iconSize))
-        val columnLabels = columns.map { if (it == 0) "Automático" else "$it colunas (até)" }
-        val home = choice("Colunas dos favoritos", columnLabels, columns.indexOf(current.homeColumns))
-        val drawer = choice("Colunas da gaveta", columnLabels, columns.indexOf(current.drawerColumns))
-        val drawerIcons = choice("Tamanho dos ícones da gaveta", sizes.map { "$it dp" }, sizes.indexOf(current.drawerIconSize))
-        val mode = choice("Organização da gaveta", listOf("Grade vertical", "Grade horizontal por páginas", "Lista vertical"), LauncherGridPolicy.modes.indexOf(current.drawerMode))
-        val rowLabels = LauncherGridPolicy.rows.map { if (it == 0) "Automático" else "$it linhas (até)" }
-        val homeRows = choice("Linhas da HOME", rowLabels, LauncherGridPolicy.rows.indexOf(current.homeRows))
-        val drawerRows = choice("Linhas da gaveta", rowLabels, LauncherGridPolicy.rows.indexOf(current.drawerRows))
-        val packs = LauncherIconPack.installed(activity).toMutableList()
-        if (current.iconPack.isNotEmpty() && packs.none { it.first == current.iconPack }) packs.add(current.iconPack to "Pacote indisponível (${current.iconPack})")
-        val pack = choice("Pacote de ícones", listOf("Ícones do Android") + packs.map { it.second }, packs.indexOfFirst { it.first == current.iconPack } + 1)
+        val rows = LauncherGridPolicy.rows
         val gaps = LauncherGridPolicy.gaps
-        val gapLabels = gaps.map { if (it == 0) "Automático" else "$it dp" }
         val labelSizes = LauncherGridPolicy.labelSizes
-        val labelOptions = labelSizes.map { "$it sp" }
-        val homeGap = choice("Espaçamento da HOME", gapLabels, gaps.indexOf(current.homeGap))
-        val drawerGap = choice("Espaçamento da gaveta", gapLabels, gaps.indexOf(current.drawerGap))
-        val homeLabel = choice("Tamanho dos nomes da HOME", labelOptions, labelSizes.indexOf(current.homeLabelSize))
-        val drawerLabel = choice("Tamanho dos nomes da gaveta", labelOptions, labelSizes.indexOf(current.drawerLabelSize))
-        val transition = choice("Transição da gaveta", listOf("Sem animação", "Desvanecer"), LauncherGridPolicy.transitions.indexOf(current.drawerTransition))
-        val labels = toggle("Mostrar nomes dos favoritos", current.showLabels)
-        val dock = toggle("Mostrar dock", current.showDock)
-        val dockLabels = toggle("Mostrar nomes no dock", current.dockLabels)
-        val dockSizes = LauncherGridPolicy.dockSizes
-        val dockIcons = choice("Tamanho dos ícones do dock", dockSizes.map { if (it == 0) "Automático (HOME até 48 dp)" else "$it dp" }, dockSizes.indexOf(current.dockIconSize))
-        val dockGap = choice("Espaçamento do dock", gapLabels, gaps.indexOf(current.dockGap))
-        val dockLabel = choice("Tamanho dos nomes do dock", labelOptions, labelSizes.indexOf(current.dockLabelSize))
-        val dockBackground = toggle("Fundo do dock", current.dockBackground)
-        val desktop = toggle("Área de trabalho limpa (sem painel fixo)", current.desktop)
-        val wallpaper = toggle("Usar papel de parede do Android (área de trabalho)", current.systemWallpaper)
+        val styles = LauncherLayoutPolicy.styles
         val shades = LauncherWallpaperPolicy.shades
-        val shade = choice("Escurecimento do papel de parede", shades.map { "$it%" }, shades.indexOf(current.wallpaperShade))
-        val battery = toggle("Mostrar cartão de bateria", current.showBattery)
-        val scroll = ScrollView(activity).apply { addView(form) }
-        AlertDialog.Builder(activity).setTitle("Aparência da tela inicial")
-            .setView(scroll)
-            .setPositiveButton("Salvar") { _, _ ->
-                onSave(LauncherAppearance(current.theme, sizes[icons.selectedItemPosition],
-                    columns[home.selectedItemPosition], columns[drawer.selectedItemPosition], labels.isChecked,
-                    dock.isChecked, dockLabels.isChecked, dockBackground.isChecked, battery.isChecked, styles[style.selectedItemPosition], desktop.isChecked,
-                    wallpaper.isChecked, shades[shade.selectedItemPosition],
-                    LauncherGridPolicy.modes[mode.selectedItemPosition], sizes[drawerIcons.selectedItemPosition],
-                    LauncherGridPolicy.rows[homeRows.selectedItemPosition], LauncherGridPolicy.rows[drawerRows.selectedItemPosition],
-                    packs.getOrNull(pack.selectedItemPosition - 1)?.first.orEmpty(),
-                    dockIconSize = dockSizes[dockIcons.selectedItemPosition],
-                    homeGap = gaps[homeGap.selectedItemPosition], drawerGap = gaps[drawerGap.selectedItemPosition],
-                    dockGap = gaps[dockGap.selectedItemPosition],
-                    homeLabelSize = labelSizes[homeLabel.selectedItemPosition], drawerLabelSize = labelSizes[drawerLabel.selectedItemPosition],
-                    dockLabelSize = labelSizes[dockLabel.selectedItemPosition],
-                    drawerTransition = LauncherGridPolicy.transitions[transition.selectedItemPosition]))
-            }
-            .setNeutralButton("Restaurar") { _, _ ->
-                AlertDialog.Builder(activity).setTitle("Restaurar aparência?")
-                    .setMessage("Os favoritos e atalhos do dock serão preservados.")
-                    .setPositiveButton("Restaurar") { _, _ -> onSave(LauncherAppearance()) }
-                    .setNegativeButton("Cancelar", null).show()
-            }
-            .setNegativeButton("Cancelar", null).show()
+        form.addView(ui.heading("Grade e organização"))
+        val home = ui.selector(form, "Colunas", limits(columns, "colunas"), columns.indexOf(current.homeColumns))
+        val homeRows = ui.selector(form, "Linhas", limits(rows, "linhas"), rows.indexOf(current.homeRows))
+        val homeGap = ui.selector(form, "Espaçamento", dimensions(gaps), gaps.indexOf(current.homeGap))
+        form.addView(ui.heading("Ícones e nomes"))
+        val icons = ui.selector(form, "Tamanho dos ícones", dimensions(sizes), sizes.indexOf(current.iconSize))
+        val labels = ui.switch(form, "Mostrar nomes dos favoritos", current.showLabels)
+        val homeLabel = ui.selector(form, "Tamanho dos nomes", labelSizes.map { "$it sp" }, labelSizes.indexOf(current.homeLabelSize))
+        homeLabel.isEnabled = labels.isChecked
+        labels.setOnCheckedChangeListener { _, checked -> homeLabel.isEnabled = checked }
+        form.addView(ui.heading("Estilo e papel de parede"))
+        val desktop = ui.switch(form, "Área de trabalho limpa", current.desktop)
+        val style = ui.selector(form, "Estilo do layout", listOf("Painel", "Compacto"), styles.indexOf(current.layoutStyle))
+        val battery = ui.switch(form, "Mostrar cartão de bateria", current.showBattery)
+        val wallpaper = ui.switch(form, "Usar papel de parede do Android", current.systemWallpaper)
+        val shade = ui.selector(form, "Escurecimento do papel de parede", shades.map { "$it%" }, shades.indexOf(current.wallpaperShade))
+        fun refresh() {
+            battery.isEnabled = !desktop.isChecked
+            wallpaper.isEnabled = desktop.isChecked; shade.isEnabled = desktop.isChecked && wallpaper.isChecked
+        }
+        desktop.setOnCheckedChangeListener { _, _ -> refresh() }
+        wallpaper.setOnCheckedChangeListener { _, _ -> refresh() }
+        refresh()
+        return { current.copy(iconSize = sizes[icons.selectedItemPosition], homeColumns = columns[home.selectedItemPosition],
+            homeRows = rows[homeRows.selectedItemPosition], homeGap = gaps[homeGap.selectedItemPosition],
+            showLabels = labels.isChecked, homeLabelSize = labelSizes[homeLabel.selectedItemPosition],
+            layoutStyle = styles[style.selectedItemPosition], desktop = desktop.isChecked,
+            showBattery = battery.isChecked, systemWallpaper = wallpaper.isChecked, wallpaperShade = shades[shade.selectedItemPosition]) }
     }
+
+    private fun drawer(ui: LauncherSettingsUi, form: LinearLayout, current: LauncherAppearance): () -> LauncherAppearance {
+        val sizes = LauncherAppearance.sizes
+        val columns = LauncherAppearance.columns
+        val rows = LauncherGridPolicy.rows
+        val gaps = LauncherGridPolicy.gaps
+        val labelSizes = LauncherGridPolicy.labelSizes
+        form.addView(ui.heading("Layout e rolagem"))
+        val mode = ui.selector(form, "Modo da gaveta", listOf("Grade vertical", "Grade horizontal por páginas", "Lista vertical"), LauncherGridPolicy.modes.indexOf(current.drawerMode))
+        val summary = ui.label("", 13f, true).apply { setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(8)) }
+        form.addView(summary)
+        val drawer = ui.selector(form, "Colunas", limits(columns, "colunas"), columns.indexOf(current.drawerColumns))
+        val drawerRows = ui.selector(form, "Linhas", limits(rows, "linhas"), rows.indexOf(current.drawerRows))
+        val drawerGap = ui.selector(form, "Espaçamento", dimensions(gaps), gaps.indexOf(current.drawerGap))
+        fun refreshMode() {
+            val selected = LauncherGridPolicy.modes[mode.selectedItemPosition.coerceIn(LauncherGridPolicy.modes.indices)]
+            val grid = selected != "list"
+            drawer.isEnabled = grid; drawerRows.isEnabled = grid
+            summary.text = when (selected) {
+                "horizontal" -> "Deslize para os lados entre páginas."
+                "list" -> "Uma coluna com ícone e nome; role para baixo."
+                else -> "Role a grade para cima ou para baixo."
+            }
+        }
+        mode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = refreshMode()
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        refreshMode()
+        form.addView(ui.heading("Ícones e nomes"))
+        val drawerIcons = ui.selector(form, "Tamanho dos ícones", dimensions(sizes), sizes.indexOf(current.drawerIconSize))
+        val drawerLabel = ui.selector(form, "Tamanho dos nomes", labelSizes.map { "$it sp" }, labelSizes.indexOf(current.drawerLabelSize))
+        form.addView(ui.heading("Animação"))
+        val transition = ui.selector(form, "Transição ao abrir ou fechar", listOf("Sem animação", "Desvanecer"), LauncherGridPolicy.transitions.indexOf(current.drawerTransition))
+        form.addView(ui.heading("Pesquisa e navegação"))
+        ui.append(form, ui.navigationRow("?", "Como pesquisar aplicativos", "Busca local e índice A–Z") {
+            ui.help("Pesquisa na gaveta", "Digite o nome do aplicativo ou do pacote. A busca ignora acentos e combina palavras. Use × para limpar ou A–Z para ir à letra desejada. A lista principal mostra ícone e nome.")
+        })
+        return { current.copy(drawerColumns = columns[drawer.selectedItemPosition], drawerRows = rows[drawerRows.selectedItemPosition],
+            drawerIconSize = sizes[drawerIcons.selectedItemPosition], drawerMode = LauncherGridPolicy.modes[mode.selectedItemPosition],
+            drawerGap = gaps[drawerGap.selectedItemPosition], drawerLabelSize = labelSizes[drawerLabel.selectedItemPosition],
+            drawerTransition = LauncherGridPolicy.transitions[transition.selectedItemPosition]) }
+    }
+
+    private fun dock(ui: LauncherSettingsUi, form: LinearLayout, current: LauncherAppearance): () -> LauncherAppearance {
+        val gaps = LauncherGridPolicy.gaps
+        val labelSizes = LauncherGridPolicy.labelSizes
+        val dockSizes = LauncherGridPolicy.dockSizes
+        form.addView(ui.heading("Dock"))
+        val dock = ui.switch(form, "Mostrar dock", current.showDock)
+        val dockLabels = ui.switch(form, "Mostrar nomes no dock", current.dockLabels)
+        val dockIcons = ui.selector(form, "Tamanho dos ícones do dock", dockSizes.map { if (it == 0) "Automático (HOME até 48 dp)" else "$it dp" }, dockSizes.indexOf(current.dockIconSize))
+        val dockGap = ui.selector(form, "Espaçamento do dock", dimensions(gaps), gaps.indexOf(current.dockGap))
+        val dockLabel = ui.selector(form, "Tamanho dos nomes do dock", labelSizes.map { "$it sp" }, labelSizes.indexOf(current.dockLabelSize))
+        val dockBackground = ui.switch(form, "Fundo do dock", current.dockBackground)
+        fun refresh() {
+            dockLabels.isEnabled = dock.isChecked
+            dockIcons.isEnabled = dock.isChecked; dockGap.isEnabled = dock.isChecked
+            dockBackground.isEnabled = dock.isChecked
+            dockLabel.isEnabled = dock.isChecked && dockLabels.isChecked
+        }
+        dock.setOnCheckedChangeListener { _, _ -> refresh() }
+        dockLabels.setOnCheckedChangeListener { _, _ -> refresh() }
+        refresh()
+        return { current.copy(showDock = dock.isChecked,
+            dockLabels = dockLabels.isChecked, dockIconSize = dockSizes[dockIcons.selectedItemPosition],
+            dockGap = gaps[dockGap.selectedItemPosition], dockLabelSize = labelSizes[dockLabel.selectedItemPosition],
+            dockBackground = dockBackground.isChecked) }
+    }
+
+    private fun icons(activity: Activity, ui: LauncherSettingsUi, form: LinearLayout, current: LauncherAppearance,
+                      previewApps: List<LauncherApp>, onPreview: (LauncherIcons) -> Unit): () -> LauncherAppearance {
+        form.addView(ui.heading("Pacote de ícones"))
+        val packs = LauncherIconPack.installed(activity).toMutableList()
+        if (current.iconPack.isNotEmpty() && packs.none { it.first == current.iconPack }) packs.add(current.iconPack to "Pacote salvo (indisponível)")
+        val pack = ui.selector(form, "Pacote de ícones", listOf("Ícones do Android") + packs.map { it.second }, packs.indexOfFirst { it.first == current.iconPack } + 1)
+        val samples = previewApps.filter { it.component.packageName != activity.packageName }.take(3)
+        form.addView(ui.heading("Prévia dos ícones"))
+        val strip = LinearLayout(ui.context).apply { gravity = android.view.Gravity.CENTER }
+        val images = samples.map { app ->
+            val tile = ui.column().apply { gravity = android.view.Gravity.CENTER }
+            val image = android.widget.ImageView(ui.context).apply { contentDescription = app.label }
+            tile.addView(image, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+            tile.addView(ui.label(app.label, 12f).apply {
+                gravity = android.view.Gravity.CENTER; maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            strip.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
+            image
+        }
+        ui.append(form, strip)
+        if (samples.isEmpty()) ui.append(form, ui.label("Nenhum aplicativo disponível para prévia.", 13f, true))
+        fun selectedPack() = packs.getOrNull(pack.selectedItemPosition - 1)?.first.orEmpty()
+        var lastPack: String? = null
+        fun renderPreview() {
+            val selected = selectedPack()
+            if (samples.isEmpty() || lastPack == selected) return
+            lastPack = selected
+            val loader = LauncherIcons(activity, ui.dp(48).coerceIn(1, 256), selected)
+            onPreview(loader)
+            samples.zip(images).forEach { (app, image) -> loader.bind(image, app.component) }
+        }
+        pack.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = renderPreview()
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        renderPreview()
+        return { current.copy(iconPack = selectedPack()) }
+    }
+    private fun limits(values: List<Int>, unit: String) = values.map { if (it == 0) "Automático" else "$it $unit (até)" }
+    private fun dimensions(values: List<Int>) = values.map { if (it == 0) "Automático" else "$it dp" }
 }

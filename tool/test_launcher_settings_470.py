@@ -15,8 +15,8 @@ class LauncherSettings470(unittest.TestCase):
         block = activity.split('private fun showLauncherSettings()')[1].split('private data class HomeStatus')[0]
         groups = block.split('val groups = listOf(')[1].split('fun dispatch')[0]
         ids = [int(x) for group in re.findall(r'to listOf\(([^)]+)\)', groups) for x in group.split(',')]
-        self.assertEqual(sorted(ids), list(range(22)))
-        self.assertEqual(sorted(map(int, re.findall(r'\b(\d+) ->', block))), list(range(22)))
+        self.assertEqual(sorted(ids), list(range(26)))
+        self.assertEqual(sorted(map(int, re.findall(r'\b(\d+) ->', block))), list(range(26)))
         menu = (NATIVE/'LauncherSettingsMenu.kt').read_text()
         self.assertIn('dialog.dismiss(); dispatch(id)', menu)
         self.assertNotIn('.setItems(', menu)
