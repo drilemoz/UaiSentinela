@@ -1,5 +1,6 @@
 package alsistemas.uaisentinela.launcher
 
+import alsistemas.uaisentinela.AppDiagnostics
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -124,7 +125,7 @@ internal class LauncherUpdateCenter(private val activity: Activity) {
                         announcedTag = release.tag
                         Toast.makeText(activity, "Atualização disponível: ${release.version.name}", Toast.LENGTH_LONG).show()
                     }
-                }.onFailure { message = "Não foi possível consultar o GitHub. ${it.message.orEmpty().take(160)}" }
+                }.onFailure { AppDiagnostics.launcherFailure("updateCheck", it); message = "Não foi possível consultar o GitHub. ${it.message.orEmpty().take(160)}" }
                 render()
             }
         }

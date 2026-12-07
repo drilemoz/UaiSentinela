@@ -1,5 +1,6 @@
 package alsistemas.uaisentinela.launcher
 
+import alsistemas.uaisentinela.AppDiagnostics
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetHost
@@ -70,7 +71,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
     }
     private fun startIfNeeded() {
         if (started && !listening && (state.active > 0 || state.pending > 0)) {
-            listening = runCatching { host.startListening(); true }.getOrDefault(false)
+            listening = runCatching { host.startListening(); true }.onFailure { AppDiagnostics.launcherFailure("widgetStart", it) }.getOrDefault(false)
         }
     }
     fun onStop() {
@@ -229,7 +230,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             setOnClickListener { manage() }; isFocusable = true
         }
         view.addView(title, LinearLayout.LayoutParams(-1, -2))
-        val widget = provider?.let { runCatching { host.createView(activity, id, it) }.getOrNull() }
+        val widget = provider?.let { runCatching { host.createView(activity, id, it) }.onFailure { error -> AppDiagnostics.launcherFailure("widgetCreate", error) }.getOrNull() }
         if (widget == null) {
             view.addView(TextView(activity).apply { text = "Widget indisponível. Abra Gerenciar para removê-lo."; setTextColor(design.muted) })
         } else {
@@ -243,6 +244,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
                 if (width > 0 && height > 0 && (width != lastWidth || height != lastHeight)) {
                     lastWidth = width; lastHeight = height
                     runCatching { widget.updateAppWidgetSize(Bundle(), width, height, width, height) }
+                        .onFailure { AppDiagnostics.launcherFailure("widgetResize", it) }
                 }
             }
         }

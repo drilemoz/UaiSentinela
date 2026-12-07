@@ -1,0 +1,25 @@
+package alsistemas.uaisentinela.launcher
+fun main() {
+    val p=LauncherBackupPolicy
+    check(p.sections.size==5)
+    check(p.allowed("launcher_home","favorites_page_4_cells_v1"))
+    check(!p.allowed("launcher_home","favorites_page_5"))
+    check(!p.allowed("launcher_home","api_key"))
+    check(!p.allowed("launcher_external_widget","id"))
+    check(p.allowed("launcher_names","name:com.example/.Main"))
+    check(!p.allowed("launcher_names","name:invalid"))
+    check(p.validScalar("launcher_home","page_count",5))
+    check(!p.validScalar("launcher_home","page_count",6))
+    check(!p.validScalar("launcher_home","selected_page","0"))
+    check(p.validScalar("launcher_appearance","desktop",true))
+    check(!p.validScalar("launcher_appearance","desktop","true"))
+    check(!p.validScalar("launcher_appearance","iconSize",999))
+    check(p.validScalar("launcher_names","name:com.example/.Main","Editor"))
+    check(!p.validScalar("launcher_names","name:com.example/.Main"," "))
+    check(p.validScalar("launcher_gestures","UP","DRAWER"))
+    check(!p.validScalar("launcher_gestures","UP","unknown"))
+    check(!p.component("a/b/c"))
+    check(!p.component("a/../b"))
+    check(p.component("alsistemas.uaisentinela/.launcher.LauncherActivity"))
+    println("20 verificações Kotlin aprovadas")
+}

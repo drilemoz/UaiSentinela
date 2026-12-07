@@ -51,6 +51,30 @@ internal object AppDiagnostics {
     @Volatile private var mainAckAt = SystemClock.uptimeMillis()
     private val mainProbePending = AtomicBoolean(false)
     private val crashing = AtomicBoolean(false)
+    @Volatile private var lastLauncherStage = "none"
+    @Volatile private var launcherStageAt = 0L
+    private val activityStates = mutableMapOf<String, String>() // main thread only
+    @Volatile private var activitySnapshot = "none"
+
+    fun launcherStage(stage: String) {
+        lastLauncherStage = stage
+        launcherStageAt = System.currentTimeMillis()
+        event("launcher", stage)
+    }
+
+    fun launcherFailure(stage: String, error: Throwable) {
+        // Do not store exception messages, Intent contents or identifiers of installed apps.
+        val trace = error.javaClass.name + "\n" + error.stackTrace.take(20).joinToString("\n")
+        event("launcher-error", stage + "\n" + trace, urgent = true)
+    }
+
+    private fun activityState(activity: Activity, state: String) {
+        val name = activity.javaClass.simpleName
+        if (name != "LauncherActivity" && name != "MainActivity") return
+        activityStates[name] = state
+        activitySnapshot = activityStates.entries.joinToString(", ") { "${it.key}=${it.value}" }
+        event("launcher-lifecycle", "$name:$state")
+    }
     private val prefs get() = app.getSharedPreferences("automatic_diagnostics_v314", Context.MODE_PRIVATE)
     private val incidentPrefs get() = app.getSharedPreferences("automatic_incidents_v314", Context.MODE_PRIVATE)
     private val crashPrefs get() = app.getSharedPreferences("automatic_crash_v314", Context.MODE_PRIVATE)
@@ -70,6 +94,14 @@ internal object AppDiagnostics {
 
     fun initialize(application: Application) {
         app = application
+        startedAt = System.currentTimeMillis()
+        session = UUID.randomUUID().toString()
+        // Seed identity before any Activity can fail; recovery must not replace it.
+        cachedSession = JSONObject().put("session", session).put("startedAt", startedAt)
+            .put("pid", android.os.Process.myPid()).put("updatedAt", startedAt)
+            .put("version", runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull())
+            .put("build", runCatching { app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode }.getOrDefault(-1L))
+            .toString()
         val delegate = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             try {
@@ -80,7 +112,9 @@ internal object AppDiagnostics {
                     }
                     crashPrefs.edit().putString("fatal", JSONObject()
                         .put("at", System.currentTimeMillis()).put("thread", DiagnosticPolicy.safe(thread.name, 100))
-                        .put("trace", trace.take(12000)).put("session", cachedSession).toString()).commit()
+                        .put("trace", trace.take(12000)).put("launcherStage", lastLauncherStage)
+                        .put("launcherStageAt", launcherStageAt).put("activities", activitySnapshot)
+                        .put("pid", android.os.Process.myPid()).put("session", cachedSession).toString()).commit()
                 }
             } catch (_: Throwable) { /* preserve the system crash handler even on OOM */ }
             finally {
@@ -89,13 +123,13 @@ internal object AppDiagnostics {
             }
         }
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: Activity) { visible++; event("ciclo", "Activity iniciada") }
-            override fun onActivityStopped(activity: Activity) { visible = (visible - 1).coerceAtLeast(0); event("ciclo", "Activity em segundo plano") }
-            override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
-            override fun onActivityResumed(activity: Activity) = Unit
-            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStarted(activity: Activity) { visible++; activityState(activity, "started"); event("ciclo", "Activity iniciada") }
+            override fun onActivityStopped(activity: Activity) { visible = (visible - 1).coerceAtLeast(0); activityState(activity, "stopped"); event("ciclo", "Activity em segundo plano") }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) { activityState(activity, "created") }
+            override fun onActivityResumed(activity: Activity) { activityState(activity, "resumed") }
+            override fun onActivityPaused(activity: Activity) { activityState(activity, "paused") }
             override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
-            override fun onActivityDestroyed(activity: Activity) = Unit
+            override fun onActivityDestroyed(activity: Activity) { activityState(activity, "destroyed") }
         })
         worker.execute {
             try { recoverAndStart() }
@@ -199,8 +233,6 @@ internal object AppDiagnostics {
         val persisted = incidentPrefs.edit().putString("incidents", incidents.toString()).commit()
         recoveryNeedsSaving = !persisted
         if (persisted) crashPrefs.edit().remove("fatal").commit()
-        startedAt = System.currentTimeMillis()
-        session = UUID.randomUUID().toString()
         PhoneStreamDiagnostics.initialize(app)
         sample()
     }
@@ -241,7 +273,8 @@ internal object AppDiagnostics {
                 .put("pendingIncidents", incidents)
                 .put("lastExit", lastExit).put("lastUiAction", json(uiPrefs.getString("last", null)))
                 .put("previousSession", previous)
-                .put("currentSession", json(cachedSession)).toString() }.getOrDefault("{}")
+                .put("launcherStage", lastLauncherStage).put("launcherStageAt", launcherStageAt)
+                .put("activities", activitySnapshot).put("currentSession", json(cachedSession)).toString() }.getOrDefault("{}")
             main.post { callback(result) }
         }
     }
@@ -316,6 +349,7 @@ internal object AppDiagnostics {
             .put("build", info.longVersionCode).put("model", Build.MODEL).put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT)
             .put("abis", JSONArray(Build.SUPPORTED_ABIS.toList())).put("unhandled", unhandled)
+            .put("launcherStage", lastLauncherStage).put("launcherStageAt", launcherStageAt).put("activities", activitySnapshot)
             .put("events", JSONArray(events.toList())).put("samples", JSONArray(samples.toList()))
             .put("transmission", DiagnosticPolicy.safe(PhoneCameraBackgroundService.automaticReport(), 24000))
             .put("rtspStage", app.getSharedPreferences("rtsp_diagnostics", Context.MODE_PRIVATE).getString("stage", "none"))

@@ -1,6 +1,7 @@
 package alsistemas.uaisentinela.launcher
 
 import android.content.ComponentName
+import alsistemas.uaisentinela.AppDiagnostics
 import android.content.Context
 
 internal class LauncherNames(context: Context) {
@@ -15,6 +16,7 @@ internal class LauncherNames(context: Context) {
         if (name == null) edit.remove(key) else edit.putString(key, name)
         edit.apply()
     }
-    fun clockVisible() = prefs.getBoolean("clock_visible", true)
+    fun clockVisible() = try { prefs.getBoolean("clock_visible", true) }
+        catch (error: ClassCastException) { AppDiagnostics.launcherFailure("clockPreference", error); true }
     fun setClockVisible(visible: Boolean) { prefs.edit().putBoolean("clock_visible", visible).apply() }
 }

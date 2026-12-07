@@ -1,5 +1,6 @@
 package alsistemas.uaisentinela.launcher
 
+import alsistemas.uaisentinela.AppDiagnostics
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
@@ -39,8 +40,10 @@ internal class LauncherFavorites(context: Context) {
         return true
     }
 
-    fun pageCount() = LauncherPagePolicy.count(prefs.getInt("page_count", 1))
-    fun page() = LauncherPagePolicy.selected(prefs.getInt("selected_page", 0), pageCount())
+    private fun readInt(key: String, fallback: Int): Int = try { prefs.getInt(key, fallback) }
+        catch (error: ClassCastException) { AppDiagnostics.launcherFailure("pagePreference", error); fallback }
+    fun pageCount() = LauncherPagePolicy.count(readInt("page_count", 1))
+    fun page() = LauncherPagePolicy.selected(readInt("selected_page", 0), pageCount())
     fun selectPage(index: Int): Boolean {
         if (index !in 0 until pageCount() || index == page()) return false
         prefs.edit().putInt("selected_page", index).apply()

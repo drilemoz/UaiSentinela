@@ -4,6 +4,14 @@ Documentos correntes: [README](../README.md), [Arquitetura](../ARCHITECTURE.md),
 
 Histórico original mantido nos caminhos legados para não quebrar os verificadores de CI. As notas antigas permanecem inalteradas.
 
+## Entrega 1.0.430
+
+- [Notas](../RELEASE-1.0.430.md) · [Validação](../VALIDATION-1.0.430.md)
+
+## Entrega 1.0.431
+
+- [Notas](../RELEASE-1.0.431.md) · [Validação](../VALIDATION-1.0.431.md)
+
 ## Guias técnicos
 
 - [Migração para launcher nativo](LAUNCHER-MIGRATION.md)

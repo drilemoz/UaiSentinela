@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.429', build: 429);
+      AppBuildVersion(version: '1.0.433', build: 433);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.429', build: 429),
+      version: AppBuildVersion(version: '1.0.433', build: 433),
       changes: <String>[
-        'Área de trabalho sem botões fixos de adição e ajustes, com relógio removível e dock inicial.',
-        'Arraste local da gaveta para a área de trabalho, dock e pastas, com proteção dos atalhos existentes.',
-        'Configurações em categorias e nomes personalizados por componente, com restauração do nome original.',
+        'Abertura de aplicativos pela API oficial do launcher Android.',
+        'Proteção contra toques duplicados e reconstruções redundantes ao retornar à HOME.',
+        'Diagnóstico de foco, tarefas e pressão de memória sem identificar aplicativos externos.',
       ],
     ),
   ]);

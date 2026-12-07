@@ -5,8 +5,6 @@ import android.app.AlertDialog
 import android.net.Uri
 import android.os.Build
 import android.view.inputmethod.InputMethodManager
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.ClipData
@@ -46,6 +44,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import alsistemas.uaisentinela.MainActivity
+import alsistemas.uaisentinela.AppDiagnostics
 import alsistemas.uaisentinela.meucelular.BatteryReader
 import java.text.DateFormat
 import java.util.Date
@@ -94,6 +93,8 @@ class LauncherActivity : Activity() {
     private lateinit var pageIndicator: Button
     private lateinit var previousPage: Button
     private lateinit var nextPage: Button
+    private lateinit var diagnostics: LauncherDiagnostics
+    private lateinit var backup: LauncherBackup
     private lateinit var updates: LauncherUpdateCenter
     private lateinit var syncCenter: LauncherSyncCenter
     private var energyDialog: LauncherEnergyDialog? = null
@@ -102,6 +103,9 @@ class LauncherActivity : Activity() {
     private enum class Area { FAVORITES, DOCK, DRAWER }
     private data class LocalDrag(val component: ComponentName, val area: Area, val source: View)
     private var localDrag: LocalDrag? = null
+    private var gestureStart: Pair<Float, Float>? = null
+    private var gestureConsumed = false
+    private var gestureStartedAt = 0L
     private var drawer = false
     private var loaded = false
     private var apps = emptyList<LauncherApp>()
@@ -113,6 +117,7 @@ class LauncherActivity : Activity() {
     private var packagesRegistered = false
     private val packageChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            AppDiagnostics.launcherStage("packageChanged")
             val draggingFromDrawer = localDrag?.area == Area.DRAWER
             cancelOrganizationDrag()
             if (draggingFromDrawer) setOrganizing(false)
@@ -121,26 +126,34 @@ class LauncherActivity : Activity() {
             if (active) loadApps(force = true)
         }
     }
-    private var backCallback: OnBackInvokedCallback? = null
+    private var backCallback: (() -> Unit)? = null
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var active = false
+    private var homeIntentSeen = false
+    private var lastExternalLaunchAt: Long? = null
+    private var lastWindowFocus: Boolean? = null
     private var generation = 0
     private val tick = object : Runnable {
         override fun run() {
             if (!active) return
-            refreshTelemetry()
-            widgetStrip.refresh()
+            AppDiagnostics.launcherStage("tick")
+            try { refreshTelemetry(); widgetStrip.refresh() }
+            catch (error: Exception) { AppDiagnostics.launcherFailure("tick", error) }
             handler.postDelayed(this, 15_000)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppDiagnostics.launcherStage("create")
+        homeIntentSeen = savedInstanceState?.getBoolean("homeIntentSeen") == true || intent?.hasCategory(Intent.CATEGORY_HOME) == true
         appearance = LauncherAppearance.read(this)
         design = LauncherDesign.read(this, appearance)
         setTheme(if (design.dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        diagnostics = LauncherDiagnostics(this)
+        backup = LauncherBackup(this) { recreate() }
         updates = LauncherUpdateCenter(this)
         syncCenter = LauncherSyncCenter(this)
         icons = LauncherIcons(this, dp(appearance.iconSize).coerceIn(1, 256))
@@ -162,32 +175,42 @@ class LauncherActivity : Activity() {
         dock = LauncherDock(this)
         names = LauncherNames(this)
         drawer = savedInstanceState?.getBoolean("drawer") ?: false
+        AppDiagnostics.launcherStage("buildContent")
         buildContent(savedInstanceState?.getString("search").orEmpty())
+        AppDiagnostics.launcherStage(if (savedInstanceState == null) "createdFresh" else "createdRestored")
+        AppDiagnostics.launcherStage(if (isTaskRoot) "homeTaskRoot" else "homeNotTaskRoot")
     }
 
     override fun onStart() {
         super.onStart()
+        AppDiagnostics.launcherStage("startWidgetHost")
         externalWidget.onStart()
         externalWidget.setDrawer(drawer)
     }
 
     override fun onStop() {
+        AppDiagnostics.launcherStage("stop")
         externalWidget.onStop()
         super.onStop()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (diagnostics.onResult(requestCode, resultCode, data)) return
+        if (backup.onResult(requestCode, resultCode, data)) return
         if (externalWidget.onResult(requestCode, resultCode, data)) externalWidget.setDrawer(drawer)
     }
 
     override fun onResume() {
         super.onResume()
         active = true
+        lastExternalLaunchAt = null
+        AppDiagnostics.launcherStage("resume")
         val nextAppearance = LauncherAppearance.read(this)
         val next = LauncherDesign.read(this, nextAppearance)
         if (next != design || nextAppearance != appearance) {
             active = false
+            AppDiagnostics.launcherStage("recreateAppearance")
             recreate()
             return
         }
@@ -203,14 +226,16 @@ class LauncherActivity : Activity() {
         handler.post(tick)
         loadApps()
         updates.onResume()
+        AppDiagnostics.launcherStage("resumed")
     }
 
     override fun onPause() {
+        AppDiagnostics.launcherStage("pause")
+        active = false
         cancelOrganizationDrag()
         if (organizing) setOrganizing(false)
         updates.onPause()
         syncCenter.close()
-        active = false
         energyDialog?.dialog?.dismiss()
         energyDialog = null
         generation++
@@ -221,6 +246,10 @@ class LauncherActivity : Activity() {
     }
 
     override fun onDestroy() {
+        AppDiagnostics.launcherStage(if (isChangingConfigurations) "destroyConfiguration" else if (isFinishing) "destroyFinishing" else "destroy")
+        active = false
+        diagnostics.close()
+        backup.close()
         externalWidget.destroy()
         updates.destroy()
         syncCenter.close()
@@ -237,6 +266,7 @@ class LauncherActivity : Activity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("homeIntentSeen", homeIntentSeen)
         outState.putBoolean("drawer", drawer)
         outState.putString("search", search.text.toString())
         super.onSaveInstanceState(outState)
@@ -246,12 +276,27 @@ class LauncherActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
-            showDrawer(false)
-            if (organizing) setOrganizing(false)
+            homeIntentSeen = true
+            AppDiagnostics.launcherStage("homeIntent")
+            returnToWorkspace()
         } else if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
-            showDrawer(false)
-            if (organizing) setOrganizing(false)
+            AppDiagnostics.launcherStage("launcherIntent")
+            returnToWorkspace()
         }
+    }
+
+    private fun returnToWorkspace() {
+        // HOME can arrive while this Activity is already on the workspace.
+        // Do not reset the grid/scroll or rebuild widgets on redundant HOME intents.
+        if (drawer) showDrawer(false)
+        if (organizing) setOrganizing(false)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (lastWindowFocus == hasFocus) return
+        lastWindowFocus = hasFocus
+        AppDiagnostics.launcherStage(if (hasFocus) "windowFocusGained" else "windowFocusLost")
     }
 
     private fun dp(value: Int) = LauncherDesign.dp(this, value)
@@ -593,6 +638,7 @@ class LauncherActivity : Activity() {
         if (!force && appLoad != null) return
         appLoad?.cancel(true)
         val ticket = ++generation
+        AppDiagnostics.launcherStage("loadApps")
         appLoad = worker.submit {
             val result = runCatching {
                 val catalog = LauncherApps.load(applicationContext)
@@ -615,6 +661,7 @@ class LauncherActivity : Activity() {
                         if (draggingFromDrawer) setOrganizing(false) else filterApps()
                     }
                 }.onFailure {
+                    AppDiagnostics.launcherFailure("loadApps", it)
                     appsDirty = true
                     if (!loaded) {
                         empty.visibility = View.VISIBLE
@@ -630,12 +677,14 @@ class LauncherActivity : Activity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (::icons.isInitialized && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            AppDiagnostics.launcherStage("trimMemory:$level")
             icons.trim()
             // Displayed and pending bitmaps stay valid.
         }
     }
 
     private fun showDrawer(open: Boolean) {
+        AppDiagnostics.launcherStage(if (open) "openDrawer" else "closeDrawer")
         if (open && organizing) setOrganizing(false)
         drawer = open
         if (!open) {
@@ -688,11 +737,9 @@ class LauncherActivity : Activity() {
     private fun updateBackCallback(enabled: Boolean) {
         if (Build.VERSION.SDK_INT >= 33) {
             if (enabled && backCallback == null) {
-                val callback = OnBackInvokedCallback { handleBack() }
-                onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
-                backCallback = callback
+                backCallback = LauncherBackApi33.register(this) { handleBack() }
             } else if (!enabled) {
-                backCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+                backCallback?.invoke()
                 backCallback = null
             }
         }
@@ -707,8 +754,16 @@ class LauncherActivity : Activity() {
         when {
             drawer -> showDrawer(false)
             organizing -> setOrganizing(false)
-            !homeStatus().isDefault -> finish() // Preview: return to the user's chosen launcher.
-            else -> Unit // HOME must not finish when it is the resolved default.
+            else -> {
+                val status = homeStatus()
+                // Fail closed: a transient resolution failure must not finish HOME.
+                if (LauncherHomePolicy.mayFinishPreview(homeIntentSeen, status.roleHeld,
+                        status.isDefault, status.resolved != null && status.resolved.packageName != packageName &&
+                        status.resolved.packageName != "android")) {
+                    AppDiagnostics.launcherStage("finishPreview")
+                    finish()
+                }
+            }
         }
     }
 
@@ -921,6 +976,64 @@ class LauncherActivity : Activity() {
     }
 
     /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
+    /** Observe only the desktop grid. Cancel its touch stream before executing a swipe. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            gestureConsumed = false
+            gestureStart = null
+            if (::grid.isInitialized && appearance.desktop && !drawer && !organizing && localDrag == null &&
+                getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
+                val bounds = android.graphics.Rect()
+                if (grid.getGlobalVisibleRect(bounds) && bounds.contains(event.rawX.toInt(), event.rawY.toInt())) {
+                    gestureStart = event.rawX to event.rawY
+                    gestureStartedAt = event.eventTime
+                }
+            }
+        }
+        if (gestureConsumed) {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) gestureConsumed = false
+            return true
+        }
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL ||
+            event.actionMasked == MotionEvent.ACTION_UP || drawer || organizing || localDrag != null) gestureStart = null
+        val start = gestureStart
+        if (event.actionMasked == MotionEvent.ACTION_MOVE && start != null) {
+            if (event.eventTime - gestureStartedAt >= ViewConfiguration.getLongPressTimeout()) gestureStart = null
+            else {
+                val direction = LauncherGesturePolicy.direction(event.rawX - start.first, event.rawY - start.second,
+                    maxOf(dp(48), ViewConfiguration.get(this).scaledTouchSlop * 3).toFloat())
+                if (direction != null) {
+                    gestureStart = null
+                    val action = LauncherGestureSettings.action(this, direction)
+                    val scroll = when (direction) {
+                        HomeDirection.UP -> grid.canScrollVertically(1)
+                        HomeDirection.DOWN -> grid.canScrollVertically(-1)
+                        else -> false
+                    }
+                    if (!scroll && action != HomeAction.NONE) {
+                        val cancel = MotionEvent.obtain(event)
+                        cancel.action = MotionEvent.ACTION_CANCEL
+                        super.dispatchTouchEvent(cancel)
+                        cancel.recycle()
+                        gestureConsumed = true
+                        AppDiagnostics.launcherStage("gesture")
+                        when (action) {
+                            HomeAction.DRAWER -> showDrawer(true)
+                            HomeAction.NEXT -> stepPage(1)
+                            HomeAction.PREVIOUS -> stepPage(-1)
+                            HomeAction.SETTINGS -> showLauncherSettings()
+                            HomeAction.MODULES -> showModules()
+                            HomeAction.ENERGY -> showEnergy()
+                            HomeAction.NONE -> Unit
+                        }
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     private fun installDrawerGesture(view: View) {
         var startX = 0f
         var startY = 0f
@@ -1336,11 +1449,12 @@ class LauncherActivity : Activity() {
     }
 
     private fun showLauncherSettings() {
+        AppDiagnostics.launcherStage("settings")
         val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Papel de parede do Android")
         val groups = listOf(
             "Aparência" to listOf(0, 15), "Área de trabalho" to listOf(12, 13, 7, 16),
-            "Dock e gaveta" to listOf(17, 4), "Widgets" to listOf(8, 11),
-            "Sistema e diagnóstico" to listOf(1, 2, 14), "Sentinela" to listOf(3, 5, 6, 9, 10))
+            "Dock e gaveta" to listOf(17, 4), "Gestos" to listOf(18), "Widgets" to listOf(8, 11),
+            "Sistema e diagnóstico" to listOf(1, 2, 14), "Sentinela" to listOf(3, 5, 6, 9, 10), "Backup e restauração" to listOf(19))
         fun dispatch(which: Int) {
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance) { next ->
@@ -1366,22 +1480,24 @@ class LauncherActivity : Activity() {
                 15 -> openWallpaperPicker()
                 16 -> { names.setClockVisible(!names.clockVisible()); showDrawer(false) }
                 17 -> { showDrawer(false); chooseDockApp() }
+                18 -> LauncherGestureSettings.show(this)
+                19 -> backup.show()
                 4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
                     .setMessage("Os favoritos e aplicativos instalados serão preservados.")
                     .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
                     .setNegativeButton("Cancelar", null).show()
             }
         }
-        val allActions = actions.toList() + listOf(if (names.clockVisible()) "Ocultar relógio" else "Mostrar relógio", "Adicionar ao dock")
+        val allActions = actions.toList() + listOf(if (names.clockVisible()) "Ocultar relógio" else "Mostrar relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 
-    private data class HomeStatus(val roleHeld: Boolean, val resolved: ComponentName?, val expected: ComponentName) {
+    private data class HomeStatus(val roleHeld: Boolean?, val resolved: ComponentName?, val expected: ComponentName) {
         val isDefault: Boolean get() = resolved == expected
     }
 
     private fun homeStatus(): HomeStatus {
-        val held = runCatching { getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true }.getOrDefault(false)
+        val held = runCatching { getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) }.getOrNull()
         val resolved = runCatching {
             packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
                 android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.let {
@@ -1393,25 +1509,20 @@ class LauncherActivity : Activity() {
 
     private fun refreshRole() {
         val status = homeStatus()
+        if (status.isDefault || status.roleHeld == true) homeIntentSeen = true
         role.text = if (status.isDefault) "Início padrão" else "Definir início"
         role.visibility = if (status.isDefault) View.GONE else View.VISIBLE
     }
 
     private fun showHomeDiagnostics() {
         val status = homeStatus()
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "indisponível"
-        val message = "Versão: $version\nPapel HOME: ${if (status.roleHeld) "concedido" else "não concedido"}" +
-            "\nActivity resolvida: ${status.resolved?.flattenToShortString() ?: "indisponível"}" +
-            "\nActivity esperada: ${status.expected.flattenToShortString()}" +
-            "\n\n${if (status.isDefault) "Sentinela é a Activity HOME resolvida." else "HOME não confirmado. Confira a seleção nos Ajustes do Android."}"
-        AlertDialog.Builder(this).setTitle("Diagnóstico da tela inicial").setMessage(message)
-            .setPositiveButton("Ajustes de início") { _, _ -> openHomeSettings() }
-            .setNegativeButton("Fechar", null).show()
+        diagnostics.show(status.roleHeld, status.isDefault, status.resolved != null, ::openHomeSettings)
     }
 
     private fun requestHome() {
+        AppDiagnostics.launcherStage("requestHome")
         val manager = getSystemService(RoleManager::class.java)
-        if (manager == null || !manager.isRoleAvailable(RoleManager.ROLE_HOME) || manager.isRoleHeld(RoleManager.ROLE_HOME)) {
+        if (manager == null || runCatching { !manager.isRoleAvailable(RoleManager.ROLE_HOME) || manager.isRoleHeld(RoleManager.ROLE_HOME) }.getOrDefault(true)) {
             openHomeSettings()
             return
         }
@@ -1421,6 +1532,7 @@ class LauncherActivity : Activity() {
 
     private fun openHomeSettings() = launchSafely(Intent(Settings.ACTION_HOME_SETTINGS), "Abra os aplicativos padrão nos Ajustes do Android")
     private fun openSentinela() {
+        AppDiagnostics.launcherStage("openSentinela")
         LauncherModuleRequest.clear()
         launchSafely(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "Não foi possível abrir o Sentinela")
     }
@@ -1439,6 +1551,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun openModule(module: LauncherModule) {
+        AppDiagnostics.launcherStage("openModule")
         LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime())
         runCatching {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1448,13 +1561,30 @@ class LauncherActivity : Activity() {
         }
     }
     private fun launchApp(app: LauncherApp) {
+        AppDiagnostics.launcherStage("launchApp")
         if (app.component == ComponentName(this, LauncherActivity::class.java)) showLauncherSettings()
         else if (app.component == ComponentName(this, MainActivity::class.java)) openSentinela()
-        else launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+        else launchExternalApp(app)
+    }
+
+    private fun launchExternalApp(app: LauncherApp) {
+        if (!active || isFinishing || isDestroyed) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastExternalLaunchAt?.let { now - it < 600L } == true) return
+        lastExternalLaunchAt = now
+        try {
+            LauncherApps.start(this, app)
+            // A successful dispatch is not proof that the target stayed alive.
+            AppDiagnostics.launcherStage("externalLaunchDispatched")
+        } catch (error: Exception) {
+            lastExternalLaunchAt = null
+            AppDiagnostics.launcherFailure("externalLaunch", error)
+            Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun launchSafely(intent: Intent, message: String) {
-        runCatching { startActivity(intent) }.onFailure { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
+        runCatching { startActivity(intent) }.onFailure { AppDiagnostics.launcherFailure("startActivity", it); Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
     }
 
     private fun refreshTelemetry() {

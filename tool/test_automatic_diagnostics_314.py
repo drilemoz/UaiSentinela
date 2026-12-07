@@ -35,7 +35,7 @@ class Diagnostics314Tests(unittest.TestCase):
         app = (ROOT/'lib/app/app.dart').read_text()
         self.assertIn('DiagnosticRecoveryHost(child: _StartupGate(onReady: _enableModuleRequests))', app)
         native = (ROOT/'tool/android/AppDiagnostics.kt').read_text()
-        self.assertLess(native.index('putString("incidents", incidents.toString())'), native.index('startedAt = System.currentTimeMillis()'))
+        self.assertLess(native.index('putString("incidents", incidents.toString())'), native.index('PhoneStreamDiagnostics.initialize(app)'))
         self.assertIn('finally {', native)
         self.assertIn('delegate.uncaughtException(thread, error)', native)
         self.assertIn('while (samples.size > 60)', native)

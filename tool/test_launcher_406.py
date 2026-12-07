@@ -10,10 +10,14 @@ class Launcher406(unittest.TestCase):
             self.assertIn(marker, source)
     def test_drawer_navigation(self):
         source = (NATIVE/'LauncherActivity.kt').read_text()
-        for marker in ('showDrawer(!drawer)', 'setOnItemLongClickListener', 'favorites.toggle(app.component)', 'favorites.components().mapNotNull', 'if (drawer) View.VISIBLE else View.GONE', 'hideSoftInputFromWindow', 'registerOnBackInvokedCallback', 'unregisterOnBackInvokedCallback', 'Settings.ACTION_APPLICATION_DETAILS_SETTINGS'):
+        for marker in ('showDrawer(!drawer)', 'setOnItemLongClickListener', 'favorites.toggle(app.component)', 'favorites.components().mapNotNull', 'if (drawer) View.VISIBLE else View.GONE', 'hideSoftInputFromWindow', 'LauncherBackApi33.register', 'backCallback?.invoke()', 'Settings.ACTION_APPLICATION_DETAILS_SETTINGS'):
             self.assertIn(marker, source)
         self.assertIn('outState.putBoolean("drawer", drawer)', source)
-        self.assertIn('if (intent.hasCategory(Intent.CATEGORY_HOME)) {\n            showDrawer(false)', source)
+        self.assertIn('if (intent.hasCategory(Intent.CATEGORY_HOME)) {\n            homeIntentSeen = true', source)
+        self.assertIn('showDrawer(false)', source)
+        api = (NATIVE/'LauncherBackApi33.kt').read_text()
+        self.assertIn('registerOnBackInvokedCallback', api)
+        self.assertIn('unregisterOnBackInvokedCallback', api)
     def test_bootstrap(self):
         mirror = ROOT/'tool/android/launcher_home'
         self.assertEqual(sorted(p.name for p in NATIVE.glob('*.kt')), sorted(p.name for p in mirror.glob('*.kt')))

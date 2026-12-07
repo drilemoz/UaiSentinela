@@ -80,9 +80,49 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release433 = _ReleaseCard(
+          version: '1.0.433',
+          current: true,
+          changes: [
+            'Abertura de aplicativos pela API oficial do launcher Android.',
+            'Proteção contra toques duplicados e reconstruções redundantes ao retornar à HOME.',
+            'Diagnóstico de foco, tarefas e pressão de memória sem identificar aplicativos externos.',
+          ],
+        );
+
+const _release432 = _ReleaseCard(
+          version: '1.0.432',
+          current: false,
+          changes: [
+            'Proteção da tela HOME contra encerramento indevido ao pressionar Voltar.',
+            'Diagnóstico nativo com histórico de incidentes, memória, etapas e exportação TXT.',
+            'Compatibilidade de navegação Android 12 e registro de falhas de widgets e atualizações.',
+          ],
+        );
+
+const _release431 = _ReleaseCard(
+          version: '1.0.431',
+          current: false,
+          changes: [
+            'Exportação local da organização e das preferências do launcher em JSON.',
+            'Importação com validação de formato e confirmação antes de substituir configurações.',
+            'Preservação das credenciais, dos dados do Sentinela e dos vínculos de widgets externos.',
+          ],
+        );
+
+const _release430 = _ReleaseCard(
+          version: '1.0.430',
+          current: false,
+          changes: [
+            'Gestos configuráveis nas quatro direções da área de trabalho.',
+            'Acesso à gaveta e troca de páginas por deslizamento na grade, com proteção contra conflitos de toque.',
+            'Menu de gestos com restauração dos padrões.',
+          ],
+        );
+
 const _release429 = _ReleaseCard(
           version: '1.0.429',
-          current: true,
+          current: false,
           changes: [
             'Área de trabalho sem botões fixos de adição e ajustes, com relógio removível e dock inicial.',
             'Arraste local da gaveta para a área de trabalho, dock e pastas, com proteção dos atalhos existentes.',

@@ -1,0 +1,45 @@
+package alsistemas.uaisentinela.launcher
+
+/** Schema 1 includes only launcher-specific preference keys, never other app preferences. */
+internal object LauncherBackupPolicy {
+    const val MAX_BYTES = 262144
+    const val SCHEMA = 1
+    val sections = listOf("launcher_home", "launcher_names", "launcher_appearance", "launcher_widgets", "launcher_gestures")
+    private val pageKey = Regex("favorites(?:_page_[1-4])?(?:_cells_v1)?")
+    private val boolAppearance = setOf("showLabels", "showDock", "dockLabels", "dockBackground", "showBattery", "desktop", "systemWallpaper")
+    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade")
+    private val stringAppearance = setOf("theme", "layoutStyle")
+    fun allowed(section: String, key: String): Boolean = when(section) {
+        "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders") || pageKey.matches(key)
+        "launcher_names" -> key == "clock_visible" || (key.startsWith("name:") && component(key.removePrefix("name:")))
+        "launcher_appearance" -> key in boolAppearance || key in intAppearance || key in stringAppearance
+        "launcher_widgets" -> key in setOf("widget", "shortcuts")
+        "launcher_gestures" -> HomeDirection.values().any { it.name == key }
+        else -> false
+    }
+    fun component(value: String): Boolean = value.length in 3..512 && value.count { it == '/' } == 1 &&
+        value.split('/').all { part -> part.isNotBlank() && part.all { it.isLetterOrDigit() || it in "._$" } }
+    fun validScalar(section: String, key: String, value: Any): Boolean {
+        if (!allowed(section,key)) return false
+        return when(section) {
+            "launcher_home" -> when(key) {
+                "page_count" -> value is Int && value in 1..5
+                "selected_page" -> value is Int && value in 0..4
+                else -> value is String && value.length <= MAX_BYTES
+            }
+            "launcher_names" -> if (key == "clock_visible") value is Boolean else value is String && LauncherNamePolicy.normalize(value) == value
+            "launcher_appearance" -> when(key) {
+                in boolAppearance -> value is Boolean
+                "theme" -> value in listOf("inherit", "system", "light", "dark")
+                "layoutStyle" -> value in listOf("panel", "compact")
+                "iconSize" -> value in listOf(36,44,52,56)
+                "homeColumns", "drawerColumns" -> value in listOf(0,3,4,5,6)
+                "wallpaperShade" -> value in listOf(0,20,35,55,70)
+                else -> false
+            }
+            "launcher_widgets" -> value is String && value.length <= 256
+            "launcher_gestures" -> value is String && HomeAction.values().any { it.name == value }
+            else -> false
+        }
+    }
+}

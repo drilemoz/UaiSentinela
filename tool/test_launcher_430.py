@@ -1,0 +1,15 @@
+import unittest
+from pathlib import Path
+R=Path(__file__).resolve().parents[1]
+L=R/'tool/android/launcher_home'
+class Launcher430(unittest.TestCase):
+    def test_gesture_guards(self):
+        s=(L/'LauncherActivity.kt').read_text().split('override fun dispatchTouchEvent')[1].split('private fun installDrawerGesture')[0]
+        for x in ('!drawer && !organizing && localDrag == null','isTouchExplorationEnabled != true','grid.getGlobalVisibleRect','ACTION_CANCEL','getLongPressTimeout','grid.canScrollVertically','super.dispatchTouchEvent(cancel)'):
+            self.assertIn(x,s)
+    def test_settings(self):
+        s=(L/'LauncherActivity.kt').read_text()
+        self.assertIn('18 -> LauncherGestureSettings.show(this)',s)
+        self.assertIn('"Gestos" to listOf(18)',s)
+    def test_mirror(self):
+        for f in L.glob('*.kt'): self.assertEqual(f.read_bytes(),(R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'/f.name).read_bytes())

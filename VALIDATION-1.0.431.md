@@ -1,0 +1,5 @@
+# Validação 1.0.431+431
+
+Base: ZIP 1.0.430+430 produzido e validado nesta entrega; GitHub main 1.0.429+429; Drive indisponível. 118 testes estáticos do launcher e 23 testes direcionados adicionais aprovados. 20 verificações Kotlin/JVM da política de backup aprovadas. Checadores de versão, catálogo, imports e CI aprovados. Verificador integral interrompido por timeout de 12 s (124). Flutter, Dart e Android SDK indisponíveis; analyze/test/build Android pendentes.
+
+Teste manual: exportar e restaurar em aparelho, incluindo lacunas da grade, dock vazio, páginas, pastas, nomes, gestos e relógio; rejeitar arquivo inválido, versão futura, arquivo acima de 256 KiB e chaves desconhecidas; cancelar importação e confirmar preservação da organização; testar rotação e cancelamento do seletor. Widgets externos, papel de parede, credenciais e dados de monitoramento não são exportados ou modificados. A restauração usa commits por arquivo de preferências e tentativa de rollback em caso de falha; não é uma transação atômica entre arquivos. Não foi validada no dispositivo. Sem alterações remotas.

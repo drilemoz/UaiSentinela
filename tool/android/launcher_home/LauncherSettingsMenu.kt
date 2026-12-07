@@ -9,7 +9,7 @@ import android.widget.TextView
 /** Compact category navigation; actions remain owned by the HOME activity. */
 internal object LauncherSettingsMenu {
     fun show(activity: Activity, design: LauncherDesign, groups: List<Pair<String, List<Int>>>, actions: List<String>, dispatch: (Int) -> Unit) {
-        val glyphs = listOf("◈", "▦", "▤", "◷", "⚙", "◎")
+        val glyphs = listOf("◈", "▦", "▤", "↔", "◷", "⚙", "◎")
         fun dp(n: Int) = LauncherDesign.dp(activity, n)
         val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(8)) }
         val dialog = AlertDialog.Builder(activity).setTitle("Configurações do launcher")

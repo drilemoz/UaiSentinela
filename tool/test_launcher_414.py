@@ -20,7 +20,7 @@ class Launcher414(unittest.TestCase):
             self.assertIn(x,s)
     def test_folder_dialogs_and_launch(self):
         s = (N/'LauncherActivity.kt').read_text()
-        for x in ('InputFilter.LengthFilter','dialog.setOnShowListener','folders.rename(existing.id, name)','folders.add(values[which].id, app.component)','folders.remove(id, folder.members[which])','folders.move(id, -1)','folders.move(id, 1)','setPositiveButton("Excluir")','folders.delete(id)','appsByComponent[it]','launchSafely(LauncherApps.intent(app)'):
+        for x in ('InputFilter.LengthFilter','dialog.setOnShowListener','folders.rename(existing.id, name)','folders.add(values[which].id, app.component)','folders.remove(id, folder.members[which])','folders.move(id, -1)','folders.move(id, 1)','setPositiveButton("Excluir")','folders.delete(id)','appsByComponent[it]','else launchExternalApp(app)'):
             self.assertIn(x,s)
         f=s.split('private fun manageFolder(')[1].split('private fun showAppActions(')[0]
         self.assertNotIn('favorites.toggle', f)

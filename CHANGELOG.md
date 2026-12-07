@@ -1,3 +1,43 @@
+## 1.0.433+433 — Ciclo de vida e abertura de aplicativos
+
+- Abertura de aplicativos pela API oficial do launcher Android.
+- Proteção contra toques duplicados e reconstruções redundantes ao retornar à HOME.
+- Diagnóstico de foco, tarefas e pressão de memória sem identificar aplicativos externos.
+
+A causa dos fechamentos do ChatGPT e da ausência nos recentes permanece não confirmada. A API LauncherApps pode aplicar a mesma política de tarefas que o Intent anterior; o envio bem-sucedido não prova que o aplicativo permaneceu ativo. Mantidos manifesto, afinidades HOME/Flutter, exclusão apenas do launcher nos recentes, SDK 36 e workflow. Sem novas permissões ou dependências.
+
+[Notas](RELEASE-1.0.433.md) · [Validação](VALIDATION-1.0.433.md)
+
+## 1.0.432+432 — Diagnóstico e estabilização do launcher
+
+- Proteção da tela HOME contra encerramento indevido ao pressionar Voltar.
+- Diagnóstico nativo com histórico de incidentes, memória, etapas e exportação TXT.
+- Compatibilidade de navegação Android 12 e registro de falhas de widgets e atualizações.
+
+A causa do fechamento no Moto G60 ainda não foi confirmada. O diagnóstico diferencia encerramento do Android, ANR e exceções registradas. O caminho é Configurações do launcher > Diagnóstico do launcher padrão > Exportar TXT. Sem novas dependências, permissões ou alterações no workflow.
+
+[Notas](RELEASE-1.0.432.md) · [Validação](VALIDATION-1.0.432.md)
+
+## 1.0.431+431 — Backup e restauração do launcher
+
+- Exportação local da organização e das preferências do launcher em JSON.
+- Importação com validação de formato e confirmação antes de substituir configurações.
+- Preservação das credenciais, dos dados do Sentinela e dos vínculos de widgets externos.
+
+Configurações do launcher > Backup e restauração. Exportação e importação pelo seletor de documentos Android. O arquivo contém apenas preferências permitidas: páginas, células, dock, pastas, nomes, aparência, relógio, widgets internos e gestos. Não inclui chaves, telemetria, fotos, papel de parede ou IDs de widgets externos. A restauração substitui essas preferências somente após validar e confirmar; os aplicativos não são instalados pelo backup. Atalhos indisponíveis permanecem armazenados. Se uma gravação falhar, tenta restaurar as preferências anteriores. Sem novas dependências ou permissões.
+
+[Notas](RELEASE-1.0.431.md) · [Validação](VALIDATION-1.0.431.md)
+
+## 1.0.430+430 — Gestos personalizáveis
+
+- Gestos configuráveis nas quatro direções da área de trabalho.
+- Acesso à gaveta e troca de páginas por deslizamento na grade, com proteção contra conflitos de toque.
+- Menu de gestos com restauração dos padrões.
+
+Configurações do launcher > Gestos. Padrões: cima abre gaveta, esquerda avança página, direita volta página, baixo desativado. Cada direção aceita nenhuma ação, gaveta, próxima/anterior página, ajustes, módulos ou energia. A detecção atua na grade da área de trabalho, não intercepta widgets, dock, gaveta, modo Organizar, arraste ou exploração por toque. Se houver rolagem vertical disponível, ela tem prioridade. Os controles anteriores permanecem como alternativa acessível.
+
+[Notas](RELEASE-1.0.430.md) · [Validação](VALIDATION-1.0.430.md)
+
 ## 1.0.429+429 — Experiência da área de trabalho
 
 - Área de trabalho sem botões fixos de adição e ajustes, com relógio removível e dock inicial.

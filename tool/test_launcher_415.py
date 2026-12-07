@@ -23,7 +23,10 @@ class Launcher415(unittest.TestCase):
         strip = (NATIVE/'LauncherWidgetStrip.kt').read_text()
         for marker in ('widgetConfig = LauncherWidgetSettings.read(this)', 'workspace.addView(widgetStrip.view', 'widgetStrip.render(widgetConfig, drawer)', 'widgetStrip.refresh()', 'handler.removeCallbacks(tick)', '8 -> LauncherWidgetSettings.show', 'LauncherWidgetSettings.save(this, next)'):
             self.assertIn(marker, activity)
-        self.assertIn('if (!active) return\n            refreshTelemetry()\n            widgetStrip.refresh()', activity)
+        tick = activity.split('private val tick =')[1].split('override fun onCreate')[0]
+        self.assertLess(tick.index('if (!active) return'), tick.index('refreshTelemetry()'))
+        self.assertLess(tick.index('if (!active) return'), tick.index('widgetStrip.refresh()'))
+        self.assertIn('handler.postDelayed(this, 15_000)', tick)
         self.assertIn('if (drawer || !config.visible) View.GONE else View.VISIBLE', strip)
         self.assertIn('if (view.visibility != View.VISIBLE) return', strip)
         for forbidden in ('Handler(', 'postDelayed(', 'startService(', 'FlutterActivity', 'BatteryReader.snapshot', 'Executors.'):

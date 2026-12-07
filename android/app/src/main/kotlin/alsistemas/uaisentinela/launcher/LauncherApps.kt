@@ -45,5 +45,16 @@ internal object LauncherApps {
         }.filter { it.packageName != context.packageName }.distinct().take(LauncherDock.MAX_DOCK)
     }
 
-    fun intent(app: LauncherApp) = Intent.makeMainActivity(app.component)
+    // Use the platform launcher service for activities in the current profile.
+    // Never retry a denied/failed service launch with a different intent.
+    fun start(context: Context, app: LauncherApp) {
+        val service = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        if (service != null) {
+            alsistemas.uaisentinela.AppDiagnostics.launcherStage("externalLaunchService")
+            service.startMainActivity(app.component, android.os.Process.myUserHandle(), null, null)
+        } else {
+            alsistemas.uaisentinela.AppDiagnostics.launcherStage("externalLaunchFallback")
+            context.startActivity(Intent.makeMainActivity(app.component))
+        }
+    }
 }

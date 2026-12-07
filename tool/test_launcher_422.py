@@ -22,11 +22,11 @@ class Launcher422(unittest.TestCase):
         self.assertTrue(any(c.get(A+'name')=='android.intent.category.HOME' for c in root.findall('queries/intent/category')))
     def test_home_resolved_not_only_role(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)', 'PackageManager.MATCH_DEFAULT_ONLY', 'resolved == expected', 'ComponentName(this, LauncherActivity::class.java)', 'status.resolved?.flattenToShortString()', 'status.roleHeld', '14 -> showHomeDiagnostics()', 'openHomeSettings()'):
+        for marker in ('resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)', 'PackageManager.MATCH_DEFAULT_ONLY', 'resolved == expected', 'ComponentName(this, LauncherActivity::class.java)', 'status.resolved != null', 'status.roleHeld', '14 -> showHomeDiagnostics()', 'openHomeSettings()'):
             self.assertIn(marker,s)
     def test_back_and_reentry(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('OnBackInvokedCallback { handleBack() }','updateBackCallback(true)','updateBackCallback(false)','!homeStatus().isDefault -> finish()','else -> Unit // HOME','intent.hasCategory(Intent.CATEGORY_LAUNCHER)','setIntent(intent)'):
+        for marker in ('LauncherBackApi33.register(this) { handleBack() }','updateBackCallback(true)','updateBackCallback(false)','LauncherHomePolicy.mayFinishPreview(homeIntentSeen, status.roleHeld','finishPreview','intent.hasCategory(Intent.CATEGORY_LAUNCHER)','setIntent(intent)'):
             self.assertIn(marker,s)
         self.assertNotIn('else super.onBackPressed()',s)
     def test_clean_default_and_legacy_option(self):
