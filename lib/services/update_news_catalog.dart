@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.426', build: 426);
+      AppBuildVersion(version: '1.0.427', build: 427);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.426', build: 426),
+      version: AppBuildVersion(version: '1.0.427', build: 427),
       changes: <String>[
-        'Grade de 24 posições por página, com espaços vazios e organização persistente.',
-        'Arraste para uma posição vazia ou troca entre ícones existentes no modo Organizar.',
-        'Migração dos favoritos anteriores sem perda de atalhos; adição em posição escolhida.',
+        'Arraste de atalhos da área de trabalho ou dock para pastas existentes, preservando a origem.',
+        'Alvo Nova pasta no modo Organizar, com confirmação de nome antes de gravar.',
+        'Seletores diretos de aplicativos no dock e nas pastas, respeitando limites e duplicidades.',
       ],
     ),
   ]);

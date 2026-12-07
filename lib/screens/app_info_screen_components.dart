@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release427 = _ReleaseCard(
+          version: '1.0.427',
+          current: true,
+          changes: [
+            'Arraste de atalhos da área de trabalho ou dock para pastas existentes, preservando a origem.',
+            'Alvo Nova pasta no modo Organizar, com confirmação de nome antes de gravar.',
+            'Seletores diretos de aplicativos no dock e nas pastas, respeitando limites e duplicidades.',
+          ],
+        );
+
 const _release426 = _ReleaseCard(
           version: '1.0.426',
-          current: true,
+          current: false,
           changes: [
             'Grade de 24 posições por página, com espaços vazios e organização persistente.',
             'Arraste para uma posição vazia ou troca entre ícones existentes no modo Organizar.',

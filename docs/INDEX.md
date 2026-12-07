@@ -531,3 +531,8 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 ## 1.0.408 — Personalização do launcher
 - [Release](../RELEASE-1.0.408.md)
 - [Validação](../VALIDATION-1.0.408.md)
+
+## 1.0.427 — Arraste, pastas e dock
+
+- [Release](../RELEASE-1.0.427.md)
+- [Validação](../VALIDATION-1.0.427.md)

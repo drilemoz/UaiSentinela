@@ -981,12 +981,26 @@ class LauncherActivity : Activity() {
         dockPanel.visibility = if (appearance.desktop && visible.isEmpty() && !organizing) View.GONE else View.VISIBLE
         if ((!appearance.desktop || organizing) && dock.components().size < LauncherDock.MAX_DOCK) {
             dockRow.addView(button(if (visible.isEmpty()) "+ Adicionar ao dock" else "+") {
-                showDrawer(true)
-                Toast.makeText(this, "Pressione um aplicativo e escolha Adicionar ao dock", Toast.LENGTH_SHORT).show()
+                chooseDockApp()
             }.apply { contentDescription = "Adicionar aplicativo ao dock" }, LinearLayout.LayoutParams(0, -2, 1f))
         } else if (visible.isEmpty()) {
             dockRow.addView(label("Dock indisponível · limpe nas configurações", 12f, design.muted), LinearLayout.LayoutParams(-1, -2))
         }
+    }
+
+    private fun chooseDockApp() {
+        if (drawer || localDrag != null || !loaded) return
+        val existing = dock.components()
+        val candidates = apps.filter { it.component !in existing }
+        if (existing.size >= LauncherDock.MAX_DOCK || candidates.isEmpty()) return
+        AlertDialog.Builder(this).setTitle("Adicionar ao dock")
+            .setItems(candidates.map { it.label }.toTypedArray()) { _, which ->
+                val app = candidates.getOrNull(which) ?: return@setItems
+                if (!drawer && app.component in appsByComponent && app.component !in dock.components()) {
+                    if (dock.place(app.component, null)) filterApps()
+                    else Toast.makeText(this, "Dock cheio ou indisponível", Toast.LENGTH_SHORT).show()
+                }
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun setOrganizing(enabled: Boolean) {
@@ -994,7 +1008,7 @@ class LauncherActivity : Activity() {
         if (!enabled) cancelOrganizationDrag()
         organizing = enabled
         renderMode()
-        if (enabled) Toast.makeText(this, "Segure um ícone e solte na posição desejada. Toque para opções.", Toast.LENGTH_LONG).show()
+        if (enabled) Toast.makeText(this, "Arraste um ícone para uma posição, pasta ou dock. Toque para opções.", Toast.LENGTH_LONG).show()
     }
 
     private fun cancelOrganizationDrag() {
@@ -1003,6 +1017,7 @@ class LauncherActivity : Activity() {
         drag.source.cancelDragAndDrop()
         grid.alpha = 1f
         dockRow.alpha = 1f
+        for (i in 0 until folderRow.childCount) folderRow.getChildAt(i).alpha = 1f
     }
 
     private fun beginOrganizationDrag(tile: View, app: LauncherApp, area: Area) {
@@ -1053,7 +1068,7 @@ class LauncherActivity : Activity() {
 
     private fun renderFolders() {
         val values = if (drawer) emptyList() else folders.all()
-        folderStrip.visibility = if (values.isEmpty()) View.GONE else View.VISIBLE
+        folderStrip.visibility = if (drawer || (values.isEmpty() && !organizing)) View.GONE else View.VISIBLE
         folderRow.removeAllViews()
         values.forEach { folder ->
             val tile = button(if (appearance.desktop) "▦\n${folder.name}" else "▦  ${folder.name} (${folder.members.size})") {
@@ -1071,9 +1086,51 @@ class LauncherActivity : Activity() {
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 contentDescription = "Pasta ${folder.name}, ${folder.members.size} atalhos"
                 setOnLongClickListener { manageFolder(folder.id); true }
+                setOnDragListener { view, event -> handleFolderDrop(view, event, folder.id) }
             }
             folderRow.addView(tile, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6); bottomMargin = dp(6) })
         }
+        if (!drawer && organizing && values.size < LauncherFolderPolicy.MAX_FOLDERS) {
+            val create = desktopButton("+ Pasta", "Criar pasta ou soltar aplicativo para criar") { folderNameDialog() }
+            create.setOnDragListener { view, event -> handleFolderDrop(view, event, null) }
+            folderRow.addView(create, LinearLayout.LayoutParams(-2, dp(56)))
+        }
+    }
+
+    /** Cross-area drops copy shortcuts; the source and its position remain untouched. */
+    private fun handleFolderDrop(target: View, event: DragEvent, folderId: String?): Boolean {
+        val drag = event.localState as? LocalDrag ?: return false
+        if (event.action == DragEvent.ACTION_DRAG_ENDED) {
+            target.alpha = 1f
+            if (localDrag === drag) localDrag = null
+            return true
+        }
+        if (drag !== localDrag || !organizing || drawer) return false
+        when (event.action) {
+            DragEvent.ACTION_DRAG_STARTED -> return true
+            DragEvent.ACTION_DRAG_ENTERED -> target.alpha = 0.65f
+            DragEvent.ACTION_DRAG_EXITED -> target.alpha = 1f
+            DragEvent.ACTION_DROP -> {
+                target.alpha = 1f
+                val app = appsByComponent[drag.component] ?: return false
+                val origin = if (drag.area == Area.FAVORITES) favorites.components() else dock.components()
+                if (drag.component !in origin) return false
+                if (folderId == null) {
+                    if (folders.all().size >= LauncherFolderPolicy.MAX_FOLDERS) return false
+                    handler.post {
+                        if (active && !isDestroyed && organizing && !drawer && app.component in appsByComponent) {
+                            folderNameDialog(app = app)
+                        }
+                    }
+                    return true
+                }
+                val accepted = folders.add(folderId, drag.component)
+                if (accepted) handler.post { if (active && !isDestroyed) filterApps() }
+                else Toast.makeText(this, "Pasta cheia ou indisponível", Toast.LENGTH_SHORT).show()
+                return accepted
+            }
+        }
+        return true
     }
 
     private fun folderNameDialog(existing: LauncherFolder? = null, app: LauncherApp? = null) {
@@ -1090,6 +1147,10 @@ class LauncherActivity : Activity() {
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val name = input.text.toString()
+                if (app != null && app.component !in appsByComponent) {
+                    input.error = "Aplicativo indisponível"
+                    return@setOnClickListener
+                }
                 val ok = if (existing == null) folders.create(name, app?.component) else folders.rename(existing.id, name)
                 if (ok) { dialog.dismiss(); filterApps() }
                 else input.error = "Nome inválido, repetido ou limite de 12 pastas atingido"
@@ -1128,12 +1189,28 @@ class LauncherActivity : Activity() {
         builder.setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null).show()
     }
 
+    private fun chooseFolderApp(id: String) {
+        if (drawer || localDrag != null || !loaded) return
+        val folder = folders.all().firstOrNull { it.id == id } ?: return
+        val candidates = apps.filter { it.component.flattenToString() !in folder.members }
+        if (folder.members.size >= LauncherFolderPolicy.MAX_MEMBERS || candidates.isEmpty()) return
+        AlertDialog.Builder(this).setTitle("Adicionar a ${folder.name}")
+            .setItems(candidates.map { it.label }.toTypedArray()) { _, which ->
+                val app = candidates.getOrNull(which) ?: return@setItems
+                if (app.component in appsByComponent) {
+                    if (folders.add(id, app.component)) filterApps()
+                    else Toast.makeText(this, "Pasta cheia ou indisponível", Toast.LENGTH_SHORT).show()
+                }
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
     private fun manageFolder(id: String) {
         val values = folders.all()
         val folder = values.firstOrNull { it.id == id } ?: return
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         actions.add("Abrir pasta" to { openFolder(id) })
         actions.add("Renomear" to { folderNameDialog(existing = folder) })
+        if (folder.members.size < LauncherFolderPolicy.MAX_MEMBERS) actions.add("Adicionar aplicativo" to { chooseFolderApp(id) })
         if (folder.members.isNotEmpty()) actions.add("Remover atalho" to {
             AlertDialog.Builder(this).setTitle("Remover atalho de ${folder.name}")
                 .setItems(folder.members.map(::folderMemberLabel).toTypedArray()) { _, which ->
