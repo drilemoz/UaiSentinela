@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.411', build: 411);
+      AppBuildVersion(version: '1.0.412', build: 412);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.411', build: 411),
+      version: AppBuildVersion(version: '1.0.412', build: 412),
       changes: <String>[
-        'Corrige a divergência do versionCode Android que bloqueou a build 14.',
-        'Verifica os metadados da versão antes dos testes demorados do workflow.',
-        'Preserva a central nativa de atualizações e os módulos do Sentinela.',
+        'Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.',
+        'Cache de ícones limitado a 4 MiB, com fila limitada e proteção contra células recicladas.',
+        'Reaproveita a lista ao retomar, invalida por mudanças de pacotes e libera cache sob pressão de memória.',
       ],
     ),
   ]);

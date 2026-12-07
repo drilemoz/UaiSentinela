@@ -1,3 +1,11 @@
+# Arquitetura — Uai Sentinela 1.0.412+412
+
+- Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.
+- Cache de ícones limitado a 4 MiB, com fila limitada e proteção contra células recicladas.
+- Reaproveita a lista ao retomar, invalida por mudanças de pacotes e libera cache sob pressão de memória.
+
+LauncherApps retorna apenas metadados. LauncherIcons rasteriza até 256 px fora da thread de UI e mantém cache LRU por Activity. Eventos de pacotes invalidam o cache; a consulta de metadados ao retomar é limitada a 60 s quando não há mudanças. Não cria serviços.
+
 # Arquitetura — Uai Sentinela 1.0.411+411
 
 - Corrige a divergência do versionCode Android que bloqueou a build 14.

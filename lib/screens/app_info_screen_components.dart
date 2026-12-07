@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release412 = _ReleaseCard(
+          version: '1.0.412',
+          current: true,
+          changes: [
+            'Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.',
+            'Cache de ícones limitado a 4 MiB, com fila limitada e proteção contra células recicladas.',
+            'Reaproveita a lista ao retomar, invalida por mudanças de pacotes e libera cache sob pressão de memória.',
+          ],
+        );
+
 const _release411 = _ReleaseCard(
           version: '1.0.411',
-          current: true,
+          current: false,
           changes: [
             'Corrige a divergência do versionCode Android que bloqueou a build 14.',
             'Verifica os metadados da versão antes dos testes demorados do workflow.',

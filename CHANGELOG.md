@@ -1,3 +1,9 @@
+## 1.0.412+412 — Desempenho do launcher
+
+- Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.
+- Cache de ícones limitado a 4 MiB, com fila limitada e proteção contra células recicladas.
+- Reaproveita a lista ao retomar, invalida por mudanças de pacotes e libera cache sob pressão de memória.
+
 ## 1.0.411+411 — Correção da build 14
 
 - Corrige a divergência do versionCode Android que bloqueou a build 14.

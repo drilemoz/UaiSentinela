@@ -1,6 +1,14 @@
-**Versão atual:** `1.0.411+411`
+**Versão atual:** `1.0.412+412`
 
 # Uai Sentinela
+
+## 1.0.412 — Desempenho do launcher
+
+- Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.
+- Cache de ícones limitado a 4 MiB, com fila limitada e proteção contra células recicladas.
+- Reaproveita a lista ao retomar, invalida por mudanças de pacotes e libera cache sob pressão de memória.
+
+[Notas](RELEASE-1.0.412.md) · [Validação](VALIDATION-1.0.412.md)
 
 ## 1.0.411 — Correção da build 14
 

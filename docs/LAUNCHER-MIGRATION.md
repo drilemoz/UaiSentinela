@@ -47,3 +47,10 @@ Base: ZIP 1.0.404+404. Primeira etapa: 1.0.405+405, mantendo o versionamento seq
 5. Avaliar Compose se necessário; manter a interface nativa leve. Integração online depende do AL Sistemas.
 
 Não remover Flutter antes de confirmar equivalência de funcionalidades, estabilidade, armazenamento e recuperação. O tamanho do APK ainda inclui os recursos Flutter e modelos de IA; a tela HOME nativa não implica redução imediata do pacote completo.
+
+## 1.0.412 — Desempenho e memória
+- Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.
+- Cache de ícones limitado a 4 MiB, com fila limitada e proteção contra células recicladas.
+- Reaproveita a lista ao retomar, invalida por mudanças de pacotes e libera cache sob pressão de memória.
+
+O limite se refere ao cache, não à RAM total do launcher. A fila descarta solicitações antigas em caso de saturação; uma célula pode manter o ícone genérico até ser vinculada novamente. Medir em aparelho real antes de afirmar ganho quantitativo.

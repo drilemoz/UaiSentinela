@@ -9,6 +9,12 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import android.app.role.RoleManager
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import java.util.concurrent.Future
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
@@ -67,6 +73,19 @@ class LauncherActivity : Activity() {
     private var drawer = false
     private var loaded = false
     private var apps = emptyList<LauncherApp>()
+    private var appsByComponent = emptyMap<android.content.ComponentName, LauncherApp>()
+    private lateinit var icons: LauncherIcons
+    private var appLoad: Future<*>? = null
+    private var appsDirty = true
+    private var lastAppsLoad = 0L
+    private var packagesRegistered = false
+    private val packageChanges = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            appsDirty = true
+            icons.clear()
+            if (active) loadApps(force = true)
+        }
+    }
     private var backCallback: OnBackInvokedCallback? = null
     private val handler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -87,6 +106,18 @@ class LauncherActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         updates = LauncherUpdateCenter(this)
+        icons = LauncherIcons(this, dp(appearance.iconSize).coerceIn(1, 256))
+        val packages = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        packagesRegistered = runCatching {
+            ContextCompat.registerReceiver(this, packageChanges, packages, ContextCompat.RECEIVER_NOT_EXPORTED)
+            true
+        }.getOrDefault(false)
         favorites = LauncherFavorites(this)
         dock = LauncherDock(this)
         drawer = savedInstanceState?.getBoolean("drawer") ?: false
@@ -116,6 +147,8 @@ class LauncherActivity : Activity() {
         energyDialog?.dialog?.dismiss()
         energyDialog = null
         generation++
+        appLoad?.cancel(true)
+        appLoad = null
         handler.removeCallbacks(tick)
         super.onPause()
     }
@@ -127,6 +160,9 @@ class LauncherActivity : Activity() {
         generation++
         handler.removeCallbacksAndMessages(null)
         updateBackCallback(false)
+        if (packagesRegistered) unregisterReceiver(packageChanges)
+        appLoad?.cancel(true)
+        icons.destroy()
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -293,20 +329,43 @@ class LauncherActivity : Activity() {
         })
         renderMode()
         refreshRole()
-        refreshTelemetry()
     }
 
-    private fun loadApps() {
+    private fun loadApps(force: Boolean = false) {
+        if (!active) return
+        if (!force && loaded && !appsDirty && SystemClock.elapsedRealtime() - lastAppsLoad < 60_000L) return
+        if (!force && appLoad != null) return
+        appLoad?.cancel(true)
         val ticket = ++generation
-        worker.execute {
+        appLoad = worker.submit {
             val result = runCatching { LauncherApps.load(applicationContext) }
             handler.post {
                 if (!active || ticket != generation || isDestroyed) return@post
-                result.onSuccess { apps = it; loaded = true; filterApps() }.onFailure {
-                    empty.visibility = View.VISIBLE
-                    empty.text = "Não foi possível atualizar a lista de aplicativos."
+                appLoad = null
+                result.onSuccess {
+                    val changed = appsDirty || apps != it || !packagesRegistered
+                    apps = it
+                    appsByComponent = it.associateBy { app -> app.component }
+                    loaded = true
+                    appsDirty = false
+                    lastAppsLoad = SystemClock.elapsedRealtime()
+                    if (changed) { icons.clear(); filterApps() }
+                }.onFailure {
+                    appsDirty = true
+                    if (!loaded) {
+                        empty.visibility = View.VISIBLE
+                        empty.text = "Não foi possível atualizar a lista de aplicativos."
+                    }
                 }
             }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::icons.isInitialized && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            icons.trim()
+            // Displayed and pending bitmaps stay valid.
         }
     }
 
@@ -366,7 +425,7 @@ class LauncherActivity : Activity() {
     private fun filterApps() {
         val query = search.text.toString().trim()
         adapter.items = if (drawer) apps.filter { it.label.contains(query, ignoreCase = true) }
-            else favorites.components().mapNotNull { key -> apps.firstOrNull { it.component == key } }
+            else favorites.components().mapNotNull { key -> appsByComponent[key] }
         adapter.notifyDataSetChanged()
         renderDock()
         empty.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
@@ -422,7 +481,7 @@ class LauncherActivity : Activity() {
     private fun renderDock() {
         if (!::dockRow.isInitialized || drawer || !appearance.showDock) return
         dockRow.removeAllViews()
-        val visible = dock.components().mapNotNull { key -> apps.firstOrNull { it.component == key } }
+        val visible = dock.components().mapNotNull { key -> appsByComponent[key] }
         visible.forEach { app ->
             val tile = vertical().apply {
                 gravity = Gravity.CENTER
@@ -430,7 +489,7 @@ class LauncherActivity : Activity() {
                 isFocusable = true
                 contentDescription = app.label
                 addView(ImageView(this@LauncherActivity).apply {
-                    setImageDrawable(app.icon)
+                    icons.bind(this, app.component)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(dp(appearance.iconSize.coerceAtMost(48)), dp(appearance.iconSize.coerceAtMost(48))))
                 if (appearance.dockLabels) addView(label(app.label, 11f).apply {
@@ -559,7 +618,7 @@ class LauncherActivity : Activity() {
                 addView(label("", 12f).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
             }
             val app = items[position]
-            (tile.getChildAt(0) as ImageView).setImageDrawable(app.icon)
+            icons.bind(tile.getChildAt(0) as ImageView, app.component)
             (tile.getChildAt(1) as TextView).apply {
                 text = app.label
                 visibility = if (drawer || appearance.showLabels) View.VISIBLE else View.GONE

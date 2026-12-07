@@ -3,10 +3,9 @@ package alsistemas.uaisentinela.launcher
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.Drawable
 import java.text.Collator
 
-internal data class LauncherApp(val component: ComponentName, val label: String, val icon: Drawable)
+internal data class LauncherApp(val component: ComponentName, val label: String)
 
 internal object LauncherApps {
     // Consulta apenas atividades iniciáveis do perfil atual; não usa QUERY_ALL_PACKAGES.
@@ -19,7 +18,7 @@ internal object LauncherApps {
             if (info.packageName == context.packageName) return@mapNotNull null
             runCatching {
                 LauncherApp(ComponentName(info.packageName, info.name),
-                    resolved.loadLabel(pm).toString(), resolved.loadIcon(pm))
+                    resolved.loadLabel(pm).toString())
             }.getOrNull()
         }.distinctBy { it.component }.sortedWith { a, b -> collator.compare(a.label, b.label) }
     }
