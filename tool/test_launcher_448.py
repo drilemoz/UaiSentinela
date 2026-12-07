@@ -20,7 +20,7 @@ class SharedAlSystems448(unittest.TestCase):
         self.assertIn('10 -> syncCenter.show()', (T/'launcher_home/LauncherActivity.kt').read_text())
     def test_local_only_configuration(self):
         s=(T/'launcher_home/LauncherSyncCenter.kt').read_text()
-        for token in ('al-sync-installation-id','al-sync-server-origin','noBackupFilesDir','serverFile.finishWrite','serverFile.failWrite','Salvar endereço','Remover endereço','Sincronização: desativada','não verificado'):
+        for token in ('al-sync-installation-id','al-sync-server-origin','noBackupFilesDir','serverFile.finishWrite','serverFile.failWrite','Salvar endereço','Remover endereço','Sincronização: envio manual; sem coleta automática','não verificado'):
             self.assertIn(token,s)
         for token in ('HttpURLConnection','startService(', 'postDelayed(', 'getLastKnownLocation'):
             self.assertNotIn(token,s)

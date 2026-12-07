@@ -1,6 +1,12 @@
 package alsistemas.uaisentinela.launcher
 
 import android.content.Context
+import android.os.Build
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import alsistemas.uaisentinela.meucelular.SharedDeviceResources
+import alsistemas.uaisentinela.meucelular.BatteryReader
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -17,7 +23,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.HttpsURLConnection
 
-/** Explicit, foreground actions only. No reports, remote commands or background polling. */
+/** Explicit, foreground actions only. Manual reports with optional battery, resource and coarse network data; no remote commands or background polling. */
 internal object LauncherSyncClient {
     const val SERVER_APP_ID = "uai-sentinela"
     private const val KEY_ALIAS = "uai-al-sync-v1"
@@ -76,10 +82,131 @@ internal object LauncherSyncClient {
         catch (e: Exception) { f.failWrite(stream); throw e }
         check(read(context) == link)
     }
-    fun forget(context: Context) { file(context).delete(); check(read(context) == null) }
+    fun forget(context: Context) {
+        reportFile(context).delete()
+        file(context).delete()
+        check(read(context) == null)
+    }
+    private fun reportFile(context: Context) = AtomicFile(File(context.noBackupFilesDir, "al-sync-basic-report-v1"))
+    private fun readReport(context: Context, link: Link): JSONObject {
+        val f = reportFile(context)
+        if (!f.baseFile.exists() && !File(f.baseFile.path + ".bak").exists())
+            return JSONObject().put("deviceId", link.deviceId).put("origin", link.origin).put("sequence", 0).put("pending", JSONObject.NULL)
+        val bytes = f.readFully()
+        require(bytes.size in 1..4096)
+        val saved = JSONObject(String(bytes, Charsets.UTF_8))
+        require(saved.getString("deviceId") == link.deviceId && saved.getString("origin") == link.origin)
+        require(saved.getInt("sequence") in 0..1_000_000_000)
+        return saved
+    }
+    private fun writeReport(context: Context, saved: JSONObject) {
+        val f = reportFile(context)
+        val stream = f.startWrite()
+        try { stream.write(saved.toString().toByteArray(Charsets.UTF_8)); f.finishWrite(stream) }
+        catch (e: Exception) { f.failWrite(stream); throw e }
+        check(f.readFully().toString(Charsets.UTF_8) == saved.toString())
+    }
+    data class ReportReceipt(val sequence: Int, val duplicate: Boolean)
+    class PendingScopeMismatch : Exception("Seleção diferente do relatório pendente")
+    fun report(context: Context, origin: String, appVersion: String, basicBattery: Boolean, advancedBattery: Boolean, shareResources: Boolean, shareNetwork: Boolean): ReportReceipt {
+        val link = checkNotNull(read(context))
+        require(link.origin == origin)
+        val saved = readReport(context, link)
+        val previous = saved.getInt("sequence")
+        val pending = saved.optJSONObject("pending")
+        if (pending != null && (pending.has("telemetry") != basicBattery || pending.has("batteryDetails") != advancedBattery || pending.has("resources") != shareResources || pending.has("networkDetails") != shareNetwork))
+            throw PendingScopeMismatch()
+        val payload = saved.optJSONObject("pending") ?: run {
+            require(previous < 1_000_000_000 && appVersion.isNotBlank() && appVersion.length <= 40)
+            JSONObject().put("sequence", previous + 1).put("appVersion", appVersion)
+                .put("state", "idle").put("sent", 0).put("received", 0).put("pending", 0).also {
+                    if (basicBattery || advancedBattery) {
+                        val snapshot = BatteryReader.snapshot(context)
+                        if (basicBattery) it.put("telemetry", batteryBasic(snapshot))
+                        if (advancedBattery) it.put("batteryDetails", batteryAdvanced(snapshot))
+                    }
+                    if (shareResources) it.put("resources", resourceSnapshot(context))
+                    if (shareNetwork) it.put("networkDetails", networkSnapshot(context))
+                    saved.put("pending", it)
+                    writeReport(context, saved)
+                }
+        }
+        require(payload.getInt("sequence") == previous + 1)
+        val response = post(origin, "report", payload, link.token)
+        require(response.opt("accepted") == true && response.opt("duplicate") is Boolean)
+        require(response.getInt("sequence") == payload.getInt("sequence"))
+        val receipt = ReportReceipt(payload.getInt("sequence"), response.getBoolean("duplicate"))
+        saved.put("sequence", receipt.sequence).put("pending", JSONObject.NULL)
+        writeReport(context, saved)
+        return receipt
+    }
+    private fun batteryBasic(s: Map<String, Any?>): JSONObject = JSONObject()
+        .put("consent", true)
+        .put("batteryPercent", (s["levelPercent"] as? Int)?.takeIf { it in 0..100 } ?: JSONObject.NULL)
+        .put("charging", when (s["statusCode"]) { 2, 5 -> true; 3, 4 -> false; else -> JSONObject.NULL })
+        .put("batteryTemperatureC", (s["temperatureC"] as? Double)?.takeIf { it.isFinite() && it in -30.0..100.0 } ?: JSONObject.NULL)
+        .put("network", "unknown") // Network sharing is not enabled by battery consent.
+    private fun batteryAdvanced(s: Map<String, Any?>): JSONObject = JSONObject()
+        .put("consent", true)
+        .put("voltageMv", (s["voltageMv"] as? Int)?.takeIf { it in 1..30000 } ?: JSONObject.NULL)
+        .put("currentUa", (s["rawNowMicroA"] as? Int)?.takeIf { it in -20000000..20000000 } ?: JSONObject.NULL)
+        .put("chargeCounterUah", (s["chargeCounterMicroAh"] as? Int)?.takeIf { it in 0..100000000 } ?: JSONObject.NULL)
+        .put("health", when (s["healthCode"]) { 1 -> "unknown"; 2 -> "good"; 3 -> "overheat"; 4 -> "dead"; 5 -> "overvoltage"; 6 -> "failure"; 7 -> "cold"; else -> JSONObject.NULL })
+        .put("source", when (s["pluggedCode"]) { 0 -> "none"; 1 -> "ac"; 2 -> "usb"; 4 -> "wireless"; 8 -> "dock"; null -> JSONObject.NULL; else -> "other" })
+        .put("status", when (s["statusCode"]) { 1 -> "unknown"; 2 -> "charging"; 3 -> "discharging"; 4 -> "not_charging"; 5 -> "full"; else -> JSONObject.NULL })
+        .put("technology", (s["technology"] as? String)?.trim()?.takeIf { it.isNotEmpty() && it.length <= 40 } ?: JSONObject.NULL)
+    private fun resourceSnapshot(context: Context): JSONObject {
+        val reading = SharedDeviceResources.snapshot(context)
+        val ramTotal = reading.totalMemory?.takeIf { it in 1L..(1L shl 50) }
+        val storageTotal = reading.totalStorage?.takeIf { it in 1L..(1L shl 50) }
+        val ramAvailable = ramTotal?.let { total -> reading.availableMemory?.takeIf { it in 0L..total } }
+        val storageAvailable = storageTotal?.let { total -> reading.availableStorage?.takeIf { it in 0L..total } }
+        val model = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL.trim().takeIf {
+            it.isNotEmpty() && it.length <= 80 && !it.equals("unknown", ignoreCase = true) &&
+                it.none { c -> c.code < 32 || c.code == 127 }
+        } else null
+        return JSONObject().put("consent", true)
+            .put("ramTotalBytes", ramTotal ?: JSONObject.NULL)
+            .put("ramAvailableBytes", ramAvailable ?: JSONObject.NULL)
+            .put("storageTotalBytes", storageTotal ?: JSONObject.NULL)
+            .put("storageAvailableBytes", storageAvailable ?: JSONObject.NULL)
+            .put("cpuCores", Runtime.getRuntime().availableProcessors().takeIf { it in 1..256 } ?: JSONObject.NULL)
+            .put("cpuModel", model ?: JSONObject.NULL)
+    }
+    /** Coarse passive snapshot only: no identifiers, probes or additional permissions. */
+    @Suppress("DEPRECATION")
+    private fun networkSnapshot(context: Context): JSONObject {
+        val result = JSONObject().put("consent", true).put("transport", "unknown")
+            .put("validated", JSONObject.NULL).put("metered", JSONObject.NULL)
+            .put("signalLevel", JSONObject.NULL).put("downstreamKbps", JSONObject.NULL)
+            .put("upstreamKbps", JSONObject.NULL)
+        return runCatching {
+            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return result
+            val active = manager.activeNetwork ?: return result.put("transport", "offline")
+            val caps = manager.getNetworkCapabilities(active) ?: return result
+            val transport = when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "other"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                else -> "other"
+            }
+            // Signal strength is optional; only interpret Wi-Fi RSSI, never mobile radio identifiers.
+            val signal = if (transport == "wifi" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                caps.signalStrength.takeIf { it in -126..-1 }?.let { WifiManager.calculateSignalLevel(it, 5) }
+            } else null
+            result.put("transport", transport)
+                .put("validated", caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+                .put("metered", !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+                .put("signalLevel", signal ?: JSONObject.NULL)
+                .put("downstreamKbps", caps.linkDownstreamBandwidthKbps.takeIf { it in 1..10000000 } ?: JSONObject.NULL)
+                .put("upstreamKbps", caps.linkUpstreamBandwidthKbps.takeIf { it in 1..10000000 } ?: JSONObject.NULL)
+        }.getOrDefault(result)
+    }
     private fun post(origin: String, route: String, payload: JSONObject, token: String? = null): JSONObject {
         require(LauncherSyncPolicy.serverOrigin(origin) == origin)
-        require(route == "pair" || route == "capabilities")
+        require(route == "pair" || route == "capabilities" || route == "report")
         val connection = URI("$origin/api/sync/v1/$route").toURL().openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false

@@ -80,9 +80,49 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release459 = _ReleaseCard(
+          version: '1.0.459',
+          current: true,
+          changes: [
+            'Compartilhamento manual e opcional de conectividade com AL Sistemas.',
+            'Tipo de rede, validação da internet, rede tarifada e banda estimada pelo Android.',
+            'Sinal Wi-Fi quando disponível; sem teste de velocidade ou identificadores.',
+          ],
+        );
+
+const _release458 = _ReleaseCard(
+          version: '1.0.458',
+          current: false,
+          changes: [
+            'Compartilhamento opcional de RAM, armazenamento e processador.',
+            'Reutilização do leitor de recursos do aparelho.',
+            'Dados ausentes ficam indisponíveis; autorização separada a cada envio.',
+          ],
+        );
+
+const _release457 = _ReleaseCard(
+          version: '1.0.457',
+          current: false,
+          changes: [
+            'Compartilhamento manual e opcional de bateria básica com AL Sistemas.',
+            'Detalhes de tensão, corrente, carga restante e estado com autorização separada.',
+            'Reenvio pendente exige a mesma seleção; sem coleta automática.',
+          ],
+        );
+
+const _release456 = _ReleaseCard(
+          version: '1.0.456',
+          current: false,
+          changes: [
+            'Envio manual de relatório básico ao AL Sistemas com confirmação explícita.',
+            'Sequência persistente por vínculo e reenvio idêntico de relatórios pendentes.',
+            'Confirmação da API e tratamento de conflitos, sem telemetria automática.',
+          ],
+        );
+
 const _release455 = _ReleaseCard(
           version: '1.0.455',
-          current: true,
+          current: false,
           changes: [
             'Pareamento manual com AL Sistemas 3.0.87 via convite de uso único.',
             'Credencial individual protegida pelo Android Keystore e vinculada ao endereço HTTPS.',

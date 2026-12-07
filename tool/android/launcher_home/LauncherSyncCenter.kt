@@ -16,7 +16,7 @@ import android.widget.Toast
 import android.text.InputType
 import java.io.File
 
-/** User-initiated pairing and capability checks; no telemetry or background work. */
+/** User-initiated pairing, capability checks and reports with optional battery, resources and network data; no background work. */
 internal class LauncherSyncCenter(private val activity: Activity) {
     private val identity = AtomicFile(File(activity.noBackupFilesDir, "al-sync-installation-id"))
     private var dialog: AlertDialog? = null
@@ -104,6 +104,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         }
         val pair = Button(activity).apply { text = "Autorizar pareamento" }
         val checkServer = Button(activity).apply { text = "Verificar conexão autenticada" }
+        val sendReport = Button(activity).apply { text = "Enviar relatório" }
         val forget = Button(activity).apply { text = "Esquecer vínculo local" }
         var status = "Nenhuma consulta nesta abertura."
         var running = false
@@ -118,6 +119,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             addView(invite)
             addView(pair)
             addView(checkServer)
+            addView(sendReport)
             addView(forget)
         }
         val scroll = ScrollView(activity).apply { addView(layout) }
@@ -135,7 +137,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                     else -> "Servidor: ${server.getOrNull()} (não verificado)"
                 })
                 val link = runCatching { LauncherSyncClient.read(activity) }
-                appendLine("Sincronização: desativada (sem envio de relatórios)")
+                appendLine("Sincronização: envio manual; sem coleta automática")
                 appendLine(when {
                     link.isFailure -> "Vínculo: credencial local indisponível"
                     link.getOrNull() == null -> "Vínculo: não pareado"
@@ -156,7 +158,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                     appendLine("Esquema local: ${data.schema}")
                 }
                 appendLine()
-                append("O pareamento só envia o convite e o consentimento ao endereço salvo. A consulta autenticada não transmite telemetria. Não há coleta automática, localização ou execução remota.")
+                append("O pareamento só envia o convite e o consentimento ao endereço salvo. A consulta autenticada não transmite telemetria. O relatório manual envia versão, sequência e estado inativo com contadores zerados. Você pode autorizar bateria básica, detalhes de bateria, recursos e rede separadamente a cada envio. Não há coleta automática, localização ou execução remota.")
             }
             val link = runCatching { LauncherSyncClient.read(activity) }
             val origin = runCatching { serverOrigin() }.getOrNull()
@@ -167,6 +169,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             invite.isEnabled = !running && origin != null && link.isSuccess && linked == null
             pair.isEnabled = invite.isEnabled
             checkServer.isEnabled = !running && origin != null && linked?.origin == origin
+            sendReport.isEnabled = checkServer.isEnabled
             forget.isEnabled = !running && (linked != null || link.isFailure)
             sheet.getButton(AlertDialog.BUTTON_NEGATIVE)?.isEnabled = !running && result.isSuccess && data == null
         }
@@ -174,7 +177,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         sheet.setOnDismissListener { if (dialog === sheet) dialog = null }
         sheet.show()
         sheet.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { render() }
-        fun execute(action: () -> String) {
+        fun execute(reportAction: Boolean = false, action: () -> String) {
             if (!LauncherSyncClient.begin()) {
                 Toast.makeText(activity, "Outra operação em andamento", Toast.LENGTH_SHORT).show()
                 return
@@ -184,9 +187,16 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             render()
             Thread {
                 val message = try { action() } catch (e: LauncherSyncClient.HttpFailure) {
-                    "Servidor respondeu HTTP ${e.status}; confira o convite ou vínculo."
+                    if (!reportAction) "Servidor respondeu HTTP ${e.status}; confira o convite ou vínculo." else when (e.status) {
+                        409 -> "Conflito de sequência. Relatório preservado; verifique o vínculo no painel."
+                        401 -> "Credencial inválida ou revogada; confira o vínculo no painel."
+                        429, 503 -> "Servidor temporariamente indisponível; aguarde antes de tentar novamente."
+                        else -> "Relatório não confirmado (HTTP ${e.status})."
+                    }
+                } catch (_: LauncherSyncClient.PendingScopeMismatch) {
+                    "Há um relatório pendente com outra seleção de dados. Para reenviar, escolha os mesmos campos; para cancelar definitivamente, revogue o vínculo no painel e esqueça-o aqui."
                 } catch (_: Exception) {
-                    "Operação não confirmada. Se o convite foi consumido, revogue no painel e gere outro."
+                    if (reportAction) "Envio não confirmado. Tente novamente manualmente; o relatório pendente será reutilizado." else "Operação não confirmada. Se o convite foi consumido, revogue no painel e gere outro."
                 } finally { LauncherSyncClient.end() }
                 activity.runOnUiThread {
                     running = false
@@ -214,6 +224,30 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         checkServer.setOnClickListener {
             val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
             execute { val count = LauncherSyncClient.capabilities(activity.applicationContext, origin); "Conexão autenticada confirmada · protocolo 1 · $count extensões anunciadas." }
+        }
+        sendReport.setOnClickListener {
+            val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
+            val selected = booleanArrayOf(false, false, false, false)
+            AlertDialog.Builder(activity).setTitle("Enviar relatório a $origin?")
+                .setMultiChoiceItems(arrayOf(
+                    "Bateria básica: nível, temperatura e carregamento",
+                    "Bateria avançada: tensão, corrente, carga restante, saúde, fonte, estado e tecnologia",
+                    "Recursos: RAM, armazenamento interno e processador",
+                    "Rede: tipo, internet validada, rede tarifada, sinal Wi-Fi e banda estimada"
+                ), selected) { _, which, checked -> selected[which] = checked }
+                .setNegativeButton("Cancelar", null).setPositiveButton("Enviar") { _, _ ->
+                    AlertDialog.Builder(activity).setTitle("Confirmar envio?")
+                        .setMessage("O relatório contém versão, sequência e contadores zerados, além das categorias selecionadas. Um relatório pendente só será repetido com a mesma seleção. O servidor remove categorias omitidas em um novo relatório. Sem histórico ou envio automático.")
+                        .setNegativeButton("Cancelar", null).setPositiveButton("Confirmar") { _, _ ->
+                    execute(reportAction = true) {
+                        check(serverOrigin() == origin)
+                        val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
+                        val receipt = LauncherSyncClient.report(activity.applicationContext, origin, version, selected[0], selected[1], selected[2], selected[3])
+                        if (receipt.duplicate) "Relatório ${receipt.sequence} já aceito anteriormente; confirmação recuperada."
+                        else "Relatório ${receipt.sequence} aceito pelo servidor."
+                    }
+                        }.show()
+                }.show()
         }
         forget.setOnClickListener {
             AlertDialog.Builder(activity).setTitle("Esquecer vínculo local?")

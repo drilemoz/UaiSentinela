@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.455', build: 455);
+      AppBuildVersion(version: '1.0.459', build: 459);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.455', build: 455),
+      version: AppBuildVersion(version: '1.0.459', build: 459),
       changes: <String>[
-        'Pareamento manual com AL Sistemas 3.0.87 via convite de uso único.',
-        'Credencial individual protegida pelo Android Keystore e vinculada ao endereço HTTPS.',
-        'Consulta autenticada de capacidades; sem envio de telemetria ou tarefas em segundo plano.',
+        'Compartilhamento manual e opcional de conectividade com AL Sistemas.',
+        'Tipo de rede, validação da internet, rede tarifada e banda estimada pelo Android.',
+        'Sinal Wi-Fi quando disponível; sem teste de velocidade ou identificadores.',
       ],
     ),
   ]);

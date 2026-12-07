@@ -57,6 +57,8 @@ object BatteryReader {
             put("estimateMinutes", estimate?.minutes)
             put("levelPercent", percent)
             put("state", BatteryTelemetry.state(status))
+            put("healthCode", intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)?.takeIf { it in 1..7 })
+            put("technology", intent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY))
             put("statusCode", if (status in 1..5) status else null)
             put("powerSource", BatteryTelemetry.powerSource(plugged))
             put("pluggedCode", if (plugged >= 0) plugged else null)
