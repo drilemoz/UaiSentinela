@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release455 = _ReleaseCard(
+          version: '1.0.455',
+          current: true,
+          changes: [
+            'Pareamento manual com AL Sistemas 3.0.87 via convite de uso único.',
+            'Credencial individual protegida pelo Android Keystore e vinculada ao endereço HTTPS.',
+            'Consulta autenticada de capacidades; sem envio de telemetria ou tarefas em segundo plano.',
+          ],
+        );
+
+const _release454 = _ReleaseCard(
+          version: '1.0.454',
+          current: false,
+          changes: [
+            'Gerenciamento de páginas com prévia textual, quantidade de atalhos e identificação da página atual.',
+            'Reordenação de páginas secundárias e exclusão segura de qualquer página secundária vazia.',
+            'Rolagem circular opcional da HOME, incluída no backup do launcher.',
+          ],
+        );
+
 const _release453 = _ReleaseCard(
           version: '1.0.453',
-          current: true,
+          current: false,
           changes: [
             'Corrigida a referência ao adaptador da HOME no clique de célula vazia.',
             'Utilizada a chamada nativa setStackFromBottom para manter a grade junto ao dock.',

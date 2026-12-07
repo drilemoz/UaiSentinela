@@ -16,7 +16,7 @@ import android.widget.Toast
 import android.text.InputType
 import java.io.File
 
-/** No network I/O, account credentials, background tracking or data upload. */
+/** User-initiated pairing and capability checks; no telemetry or background work. */
 internal class LauncherSyncCenter(private val activity: Activity) {
     private val identity = AtomicFile(File(activity.noBackupFilesDir, "al-sync-installation-id"))
     private var dialog: AlertDialog? = null
@@ -95,6 +95,18 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         }
         val save = Button(activity).apply { text = "Salvar endereço" }
         val clear = Button(activity).apply { text = "Remover endereço" }
+        val invite = EditText(activity).apply {
+            hint = "Convite de uso único do painel"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
+            isSaveEnabled = false
+        }
+        val pair = Button(activity).apply { text = "Autorizar pareamento" }
+        val checkServer = Button(activity).apply { text = "Verificar conexão autenticada" }
+        val forget = Button(activity).apply { text = "Esquecer vínculo local" }
+        var status = "Nenhuma consulta nesta abertura."
+        var running = false
         val layout = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             val padding = LauncherDesign.dp(activity, 12)
@@ -103,6 +115,10 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             addView(serverInput)
             addView(save)
             addView(clear)
+            addView(invite)
+            addView(pair)
+            addView(checkServer)
+            addView(forget)
         }
         val scroll = ScrollView(activity).apply { addView(layout) }
         val sheet = AlertDialog.Builder(activity).setTitle("AL Sistemas · Sincronização")
@@ -118,7 +134,15 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                     server.getOrNull() == null -> "Servidor: não configurado"
                     else -> "Servidor: ${server.getOrNull()} (não verificado)"
                 })
-                appendLine("Sincronização: desativada")
+                val link = runCatching { LauncherSyncClient.read(activity) }
+                appendLine("Sincronização: desativada (sem envio de relatórios)")
+                appendLine(when {
+                    link.isFailure -> "Vínculo: credencial local indisponível"
+                    link.getOrNull() == null -> "Vínculo: não pareado"
+                    link.getOrNull()?.origin != server.getOrNull() -> "Vínculo: endereço divergente"
+                    else -> "Vínculo salvo · ID ${link.getOrNull()?.deviceId} · validade ${link.getOrNull()?.expiresAt}"
+                })
+                appendLine(status)
                 appendLine("Rede: ${network().label}")
                 appendLine("A rede não confirma acesso ao servidor.")
                 appendLine()
@@ -132,15 +156,80 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                     appendLine("Esquema local: ${data.schema}")
                 }
                 appendLine()
-                append("Preparação local; sem envio de localização, câmeras, telemetria, arquivos ou credenciais. A API do servidor ainda precisa ser validada.")
+                append("O pareamento só envia o convite e o consentimento ao endereço salvo. A consulta autenticada não transmite telemetria. Não há coleta automática, localização ou execução remota.")
             }
-            sheet.getButton(AlertDialog.BUTTON_NEGATIVE)?.isEnabled = result.isSuccess && data == null
+            val link = runCatching { LauncherSyncClient.read(activity) }
+            val origin = runCatching { serverOrigin() }.getOrNull()
+            val linked = link.getOrNull()
+            save.isEnabled = !running && link.isSuccess && linked == null
+            clear.isEnabled = save.isEnabled
+            serverInput.isEnabled = save.isEnabled
+            invite.isEnabled = !running && origin != null && link.isSuccess && linked == null
+            pair.isEnabled = invite.isEnabled
+            checkServer.isEnabled = !running && origin != null && linked?.origin == origin
+            forget.isEnabled = !running && (linked != null || link.isFailure)
+            sheet.getButton(AlertDialog.BUTTON_NEGATIVE)?.isEnabled = !running && result.isSuccess && data == null
         }
         dialog = sheet
         sheet.setOnDismissListener { if (dialog === sheet) dialog = null }
         sheet.show()
         sheet.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { render() }
+        fun execute(action: () -> String) {
+            if (!LauncherSyncClient.begin()) {
+                Toast.makeText(activity, "Outra operação em andamento", Toast.LENGTH_SHORT).show()
+                return
+            }
+            running = true
+            status = "Consultando servidor…"
+            render()
+            Thread {
+                val message = try { action() } catch (e: LauncherSyncClient.HttpFailure) {
+                    "Servidor respondeu HTTP ${e.status}; confira o convite ou vínculo."
+                } catch (_: Exception) {
+                    "Operação não confirmada. Se o convite foi consumido, revogue no painel e gere outro."
+                } finally { LauncherSyncClient.end() }
+                activity.runOnUiThread {
+                    running = false
+                    if (dialog === sheet && sheet.isShowing && !activity.isDestroyed) {
+                        status = message
+                        render()
+                    }
+                }
+            }.start()
+        }
+        pair.setOnClickListener {
+            val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
+            val code = invite.text.toString().trim()
+            if (!LauncherSyncClient.validCode(code)) {
+                invite.error = "Convite inválido"
+                return@setOnClickListener
+            }
+            AlertDialog.Builder(activity).setTitle("Autorizar vínculo?")
+                .setMessage("Enviar o convite ao servidor $origin e guardar uma credencial deste aparelho? Nenhum dado de monitoramento será enviado.")
+                .setNegativeButton("Cancelar", null).setPositiveButton("Autorizar") { _, _ ->
+                    invite.text.clear()
+                    execute { check(serverOrigin() == origin); LauncherSyncClient.pair(activity.applicationContext, origin, code); "Pareamento aceito pelo servidor." }
+                }.show()
+        }
+        checkServer.setOnClickListener {
+            val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
+            execute { val count = LauncherSyncClient.capabilities(activity.applicationContext, origin); "Conexão autenticada confirmada · protocolo 1 · $count extensões anunciadas." }
+        }
+        forget.setOnClickListener {
+            AlertDialog.Builder(activity).setTitle("Esquecer vínculo local?")
+                .setMessage("Revogue também o vínculo no painel AL Sistemas. Remover a credencial daqui não revoga a credencial no servidor.")
+                .setNegativeButton("Cancelar", null).setPositiveButton("Esquecer") { _, _ ->
+                    if (LauncherSyncClient.begin()) {
+                        try { status = if (runCatching { LauncherSyncClient.forget(activity) }.isSuccess) "Credencial local removida." else "Não foi possível remover a credencial." }
+                        finally { LauncherSyncClient.end() }
+                        render()
+                    }
+                }.show()
+        }
         save.setOnClickListener {
+            if (!LauncherSyncClient.begin()) return@setOnClickListener
+            try {
+            if (runCatching { LauncherSyncClient.read(activity) }.getOrElse { return@setOnClickListener } != null) return@setOnClickListener
             val value = serverInput.text.toString()
             if (value.isBlank() || LauncherSyncPolicy.serverOrigin(value) == null) {
                 serverInput.error = "Informe somente o endereço HTTPS, sem caminhos, chaves ou credenciais."
@@ -149,12 +238,17 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                 render()
                 Toast.makeText(activity, "Endereço salvo localmente", Toast.LENGTH_SHORT).show()
             } else Toast.makeText(activity, "Não foi possível salvar o endereço", Toast.LENGTH_SHORT).show()
+            } finally { LauncherSyncClient.end() }
         }
         clear.setOnClickListener {
+            if (!LauncherSyncClient.begin()) return@setOnClickListener
+            try {
+            if (runCatching { LauncherSyncClient.read(activity) }.getOrElse { return@setOnClickListener } != null) return@setOnClickListener
             if (runCatching { saveServer("") }.isSuccess) {
                 serverInput.setText("")
                 render()
             } else Toast.makeText(activity, "Não foi possível remover o endereço", Toast.LENGTH_SHORT).show()
+            } finally { LauncherSyncClient.end() }
         }
         sheet.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
             val created = runCatching { createId() }

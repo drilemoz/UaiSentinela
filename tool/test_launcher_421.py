@@ -16,7 +16,7 @@ class Launcher421(unittest.TestCase):
             self.assertIn(marker,s)
     def test_navigation_and_isolation(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('installPageGesture(pageIndicator)', 'stepPage(-1)', 'stepPage(1)', 'if (drawer || localDrag != null || !favorites.selectPage(index)) return', 'pageBar.visibility = if (drawer || (appearance.desktop && count == 1 && !organizing)) View.GONE else View.VISIBLE', 'grid.setSelection(0)', '12 -> managePages()', 'favorites.transfer(app.component, pages[which], move)', 'if (pinned) actions.add("Mover para outra página"', 'Remover última página vazia'):
+        for marker in ('installPageGesture(pageIndicator)', 'stepPage(-1)', 'stepPage(1)', 'if (drawer || localDrag != null || !favorites.selectPage(index)) return', 'pageBar.visibility = if (drawer || (appearance.desktop && count == 1 && !organizing)) View.GONE else View.VISIBLE', 'grid.setSelection(0)', '12 -> managePages()', 'favorites.transfer(app.component, pages[which], move)', 'if (pinned) actions.add("Mover para outra página"', 'Excluir página vazia'):
             self.assertIn(marker,s)
         self.assertNotIn('installPageGesture(grid)',s)
     def test_mirrors(self):

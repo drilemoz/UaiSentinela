@@ -1127,8 +1127,9 @@ class LauncherActivity : Activity() {
         val count = favorites.pageCount()
         val current = favorites.page()
         pageBar.visibility = if (drawer || (appearance.desktop && count == 1 && !organizing)) View.GONE else View.VISIBLE
-        previousPage.isEnabled = current > 0 && localDrag == null
-        nextPage.isEnabled = current < count - 1 && localDrag == null
+        val loop = favorites.loopPages() && count > 1
+        previousPage.isEnabled = (current > 0 || loop) && localDrag == null
+        nextPage.isEnabled = (current < count - 1 || loop) && localDrag == null
         pageIndicator.text = (if (appearance.desktop) "" else "Página ${current + 1}/$count · ") + (1..count).joinToString(" ") { if (it == current + 1) "●" else "○" }
         pageIndicator.contentDescription = "Página ${current + 1} de $count; gerenciar páginas; deslize lateralmente"
     }
@@ -1144,7 +1145,7 @@ class LauncherActivity : Activity() {
         if (horizontalDrawer()) {
             val next = (drawerPage + delta).coerceIn(0, LauncherGridPolicy.pageCount(adapter.drawerResults.size, drawerPageSize) - 1)
             if (next != drawerPage) { drawerPage = next; filterDrawer(); renderPages(); grid.setSelection(0); fadeDrawerContent() }
-        } else selectPage(LauncherPagePolicy.adjacent(favorites.page(), favorites.pageCount(), delta))
+        } else selectPage(LauncherPagePolicy.step(favorites.page(), favorites.pageCount(), delta, favorites.loopPages()))
     }
 
     /** Horizontal swipe only on the page indicator: no interception of app/widget gestures. */
@@ -1186,21 +1187,53 @@ class LauncherActivity : Activity() {
     }
 
     private fun managePages() {
-        if (localDrag != null) return
+        if (localDrag != null || clockDrag != null || isDestroyed) return
         if (drawer) showDrawer(false)
         val count = favorites.pageCount()
         val actions = mutableListOf<Pair<String, () -> Unit>>()
-        for (index in 0 until count) actions.add("Página ${index + 1}${if (index == favorites.page()) " (atual)" else ""}" to { selectPage(index) })
+        for (index in 0 until count) {
+            val apps = favorites.components(index)
+            val preview = apps.take(3).joinToString(", ") { appsByComponent[it]?.label ?: it.packageName }
+            val detail = if (apps.isEmpty()) "Sem atalhos" else "${apps.size} atalhos · $preview${if (apps.size > 3) "…" else ""}"
+            val state = (if (index == favorites.page()) " · atual" else "") + (if (index == 0) " · principal" else "")
+            actions.add("Página ${index + 1}$state\n$detail" to { managePage(index) })
+        }
         if (count < LauncherPagePolicy.MAX_PAGES) actions.add("+ Criar página" to {
             if (favorites.addPage()) { filterApps(); selectGridStart() }
         })
-        if (count > 1) actions.add("Remover última página vazia" to {
-            if (favorites.removeLastPage()) { filterApps(); selectGridStart() }
-            else Toast.makeText(this, "A última página deve estar vazia. Mova ou remova seus atalhos primeiro.", Toast.LENGTH_LONG).show()
+        actions.add("Rolagem circular: ${if (favorites.loopPages()) "ativada" else "desativada"}" to {
+            favorites.setLoopPages(!favorites.loopPages()); renderPages(); managePages()
         })
-        AlertDialog.Builder(this).setTitle("Páginas da tela inicial")
+        AlertDialog.Builder(this).setTitle("Páginas da tela inicial ($count/${LauncherPagePolicy.MAX_PAGES})")
             .setItems(actions.map { it.first }.toTypedArray()) { _, index -> actions[index].second() }
             .setNegativeButton("Fechar", null).show()
+    }
+
+    private fun managePage(index: Int) {
+        if (localDrag != null || clockDrag != null || index !in 0 until favorites.pageCount()) return
+        val count = favorites.pageCount()
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        actions.add("Abrir página" to { selectPage(index) })
+        if (index > 1) actions.add("Mover para a esquerda" to { changePageOrder { favorites.movePage(index, index - 1) } })
+        if (index in 1 until count - 1) actions.add("Mover para a direita" to { changePageOrder { favorites.movePage(index, index + 1) } })
+        if (index > 0 && favorites.isPageEmpty(index)) actions.add("Excluir página vazia" to {
+            AlertDialog.Builder(this).setTitle("Excluir página ${index + 1}?")
+                .setMessage("As outras páginas e seus atalhos serão preservados.")
+                .setPositiveButton("Excluir") { _, _ -> changePageOrder { favorites.removePage(index) } }
+                .setNegativeButton("Cancelar") { _, _ -> managePages() }.show()
+        })
+        if (index == 0) actions.add("Página principal fixa (relógio)" to { managePages() })
+        else if (!favorites.isPageEmpty(index)) actions.add("Para excluir, retire os atalhos primeiro" to { managePage(index) })
+        AlertDialog.Builder(this).setTitle("Página ${index + 1}")
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+            .setNegativeButton("Voltar") { _, _ -> managePages() }.show()
+    }
+
+    private fun changePageOrder(change: () -> Boolean) {
+        if (localDrag != null || clockDrag != null || drawer) return
+        if (change()) { filterApps(); selectGridStart() }
+        else Toast.makeText(this, "Não foi possível alterar a página.", Toast.LENGTH_SHORT).show()
+        managePages()
     }
 
     private fun transferToPage(app: LauncherApp, move: Boolean) {

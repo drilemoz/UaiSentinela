@@ -68,6 +68,7 @@ python3 -m unittest -q tool/test_build269_navigation_timers_321.py || { echo 'Bu
 python3 -m unittest -q tool/test_build268_flutter_analyze_320.py || { echo 'Build 268: Flutter Analyze voltou a apontar os dois lints.' >&2; exit 1; }
 python3 -m unittest -q tool/test_ui_diagnostics_319.py || { echo "Trilha diagnóstica de UI 319 regrediu." >&2; exit 1; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+python3 -m unittest -q tool/test_launcher_sync_455.py || { echo "Contrato AL Sistemas 455 divergente." >&2; exit 1; }
 # Single authoritative release source. Never embed release numbers in this guard.
 release_full="$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$/\1+\2/p' "$ROOT/pubspec.yaml")"
 [[ -n "$release_full" ]] || { echo 'ERRO: pubspec sem versão válida' >&2; exit 1; }

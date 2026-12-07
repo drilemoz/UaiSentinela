@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.453', build: 453);
+      AppBuildVersion(version: '1.0.455', build: 455);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.453', build: 453),
+      version: AppBuildVersion(version: '1.0.455', build: 455),
       changes: <String>[
-        'Corrigida a referência ao adaptador da HOME no clique de célula vazia.',
-        'Utilizada a chamada nativa setStackFromBottom para manter a grade junto ao dock.',
-        'Preservadas as opções de personalização e a integração existente.',
+        'Pareamento manual com AL Sistemas 3.0.87 via convite de uso único.',
+        'Credencial individual protegida pelo Android Keystore e vinculada ao endereço HTTPS.',
+        'Consulta autenticada de capacidades; sem envio de telemetria ou tarefas em segundo plano.',
       ],
     ),
   ]);

@@ -1,4 +1,26 @@
-# Arquitetura — Uai Sentinela 1.0.453+453
+# Arquitetura — Uai Sentinela 1.0.455+455
+
+## 1.0.455+455 — Pareamento AL Sistemas
+
+- Pareamento manual com AL Sistemas 3.0.87 via convite de uso único.
+- Credencial individual protegida pelo Android Keystore e vinculada ao endereço HTTPS.
+- Consulta autenticada de capacidades; sem envio de telemetria ou tarefas em segundo plano.
+
+Base: ZIP 1.0.454+454 fornecido nesta conversa e contrato APARELHOS-3.0.87.md do ZIP AL Sistemas 3.0.87. Sem alterações remotas, novas permissões, dependências, workflow ou assinatura. Relatórios, consentimentos de telemetria e homologação real continuam pendentes. Esquecer localmente não revoga o vínculo no servidor.
+
+[Notas](RELEASE-1.0.455.md) · [Validação](VALIDATION-1.0.455.md)
+
+## 1.0.454+454 — Gerenciamento de páginas da HOME
+
+- Gerenciamento de páginas com prévia textual, quantidade de atalhos e identificação da página atual.
+- Reordenação de páginas secundárias e exclusão segura de qualquer página secundária vazia.
+- Rolagem circular opcional da HOME, incluída no backup do launcher.
+
+A primeira página permanece fixa por causa do relógio nativo. A reordenação das demais preserva as listas e células persistidas, remapeia a seleção e grava tudo em uma única edição de preferências. A exclusão exige página secundária vazia, inclusive no registro de células; não exclui aplicativos do dispositivo. A rolagem circular não altera a gaveta. O limite de cinco páginas e 24 posições por página permanece; não há prévia gráfica ou arraste de páginas nesta versão. Backups anteriores continuam aceitos; a opção circular tem padrão desativado. Sem alterações em permissões, telemetria, workflow, assinatura ou dependências.
+
+Base: ZIP local e GitHub main 1.0.453+453 confirmados; busca Drive Primary sem resultados. Nenhuma alteração remota.
+
+[Notas](RELEASE-1.0.454.md) · [Validação](VALIDATION-1.0.454.md)
 
 ## 1.0.453+453 — Correção de compilação Kotlin do APK 34
 

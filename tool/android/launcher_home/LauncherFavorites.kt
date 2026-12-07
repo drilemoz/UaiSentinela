@@ -61,12 +61,53 @@ internal class LauncherFavorites(context: Context) {
         val count = pageCount()
         if (count <= 1) return false
         val key = LauncherPagePolicy.key(count - 1)
-        val empty = runCatching { JSONArray(prefs.getString(key, "[]") ?: "[]").length() == 0 }.getOrDefault(false)
+        val empty = isPageEmpty(count - 1)
         if (!LauncherPagePolicy.canRemoveLast(count, empty)) return false
         prefs.edit().remove(key).remove(cellsKey(count - 1)).putInt("page_count", count - 1)
             .putInt("selected_page", LauncherPagePolicy.selected(page(), count - 1)).apply()
         return true
     }
+    fun loopPages(): Boolean = runCatching { prefs.getBoolean("loop_pages", false) }.getOrDefault(false)
+    fun setLoopPages(enabled: Boolean) { prefs.edit().putBoolean("loop_pages", enabled).apply() }
+
+    /** Reject malformed data as well as non-empty pages; never silently delete shortcuts. */
+    fun isPageEmpty(index: Int): Boolean = runCatching {
+        val members = JSONArray(prefs.getString(LauncherPagePolicy.key(index), "[]") ?: "[]")
+        val cells = JSONArray(prefs.getString(cellsKey(index), "[]") ?: "[]")
+        members.length() == 0 && (0 until cells.length()).all { cells.isNull(it) }
+    }.getOrDefault(false)
+
+    fun removePage(index: Int): Boolean {
+        val count = pageCount()
+        if (!LauncherPagePolicy.canRemove(index, count, isPageEmpty(index))) return false
+        val order = LauncherPagePolicy.removeOrder(count, index) ?: return false
+        return applyPageOrder(order)
+    }
+
+    fun movePage(from: Int, to: Int): Boolean {
+        val order = LauncherPagePolicy.moveOrder(pageCount(), from, to) ?: return false
+        return applyPageOrder(order)
+    }
+
+    /** Snapshot both preference keys before touching any index, including holes and legacy lists. */
+    private fun applyPageOrder(order: List<Int>): Boolean {
+        val oldCount = pageCount()
+        val selected = page()
+        val snapshot = runCatching {
+            order.map { index -> prefs.getString(LauncherPagePolicy.key(index), null) to prefs.getString(cellsKey(index), null) }
+        }.getOrNull() ?: return false
+        val edit = prefs.edit()
+        for (index in 1 until oldCount) edit.remove(LauncherPagePolicy.key(index)).remove(cellsKey(index))
+        for (index in 1 until order.size) {
+            val (members, cells) = snapshot[index]
+            if (members != null) edit.putString(LauncherPagePolicy.key(index), members)
+            if (cells != null) edit.putString(cellsKey(index), cells)
+        }
+        edit.putInt("page_count", order.size)
+            .putInt("selected_page", LauncherPagePolicy.remapSelection(order, selected)).apply()
+        return true
+    }
+
     fun transfer(component: ComponentName, target: Int, move: Boolean): Boolean {
         val source = page()
         if (target !in 0 until pageCount() || target == source) return false

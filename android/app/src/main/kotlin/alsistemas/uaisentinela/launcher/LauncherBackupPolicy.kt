@@ -10,7 +10,7 @@ internal object LauncherBackupPolicy {
     private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows", "dockIconSize", "homeGap", "drawerGap", "dockGap", "homeLabelSize", "drawerLabelSize", "dockLabelSize")
     private val stringAppearance = setOf("theme", "layoutStyle", "drawerMode", "iconPack", "drawerTransition")
     fun allowed(section: String, key: String): Boolean = when(section) {
-        "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders") || pageKey.matches(key)
+        "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders", "loop_pages") || pageKey.matches(key)
         "launcher_names" -> key in setOf("clock_visible", "clock_x", "clock_y", "clock_size") || (key.startsWith("name:") && component(key.removePrefix("name:")))
         "launcher_appearance" -> key in boolAppearance || key in intAppearance || key in stringAppearance
         "launcher_widgets" -> key in setOf("widget", "shortcuts")
@@ -25,6 +25,7 @@ internal object LauncherBackupPolicy {
             "launcher_home" -> when(key) {
                 "page_count" -> value is Int && value in 1..5
                 "selected_page" -> value is Int && value in 0..4
+                "loop_pages" -> value is Boolean
                 else -> value is String && value.length <= MAX_BYTES
             }
             "launcher_names" -> when(key) {
