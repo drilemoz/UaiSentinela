@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release425 = _ReleaseCard(
+          version: '1.0.425',
+          current: true,
+          changes: [
+            'Gaveta com pesquisa compacta, retorno à tela inicial e limpeza da busca.',
+            'Pesquisa local por nome ou pacote, sem distinção de maiúsculas e acentos, mantendo a ordem alfabética.',
+            'Índice A–Z, contagem de resultados e rolagem rápida; atualização da busca sem reconstruir o dock ou as pastas.',
+          ],
+        );
+
 const _release424 = _ReleaseCard(
           version: '1.0.424',
-          current: true,
+          current: false,
           changes: [
             'Papel de parede do Android na área de trabalho, sem copiar imagens para o aplicativo.',
             'Escurecimento configurável, nomes dos aplicativos legíveis e dock translúcido.',

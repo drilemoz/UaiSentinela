@@ -66,6 +66,10 @@ class LauncherActivity : Activity() {
     private lateinit var battery: TextView
     private lateinit var role: Button
     private lateinit var search: EditText
+    private lateinit var searchRow: LinearLayout
+    private lateinit var clearSearch: Button
+    private lateinit var drawerIndex: Button
+    private var drawerEntries = emptyList<LauncherDrawerPolicy.Entry<LauncherApp>>()
     private lateinit var adapter: AppsAdapter
     private lateinit var empty: TextView
     private lateinit var desktopEmpty: LinearLayout
@@ -421,18 +425,35 @@ class LauncherActivity : Activity() {
             textSize = 15f
             setTextColor(design.text)
             setHintTextColor(design.muted)
-            background = design.shape(this@LauncherActivity)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = design.shape(this@LauncherActivity, design.surface, radius = 24, outlined = false)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
             minHeight = dp(48)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setText(query)
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                    getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+                    clearFocus()
+                    root.requestFocus()
+                    true
+                } else false
+            }
         }
-        add(search, gap())
+        searchRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        searchRow.addView(desktopButton("‹", "Voltar à tela inicial") { showDrawer(false) }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        searchRow.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
+        clearSearch = desktopButton("×", "Limpar pesquisa") { search.text.clear(); search.requestFocus() }
+        searchRow.addView(clearSearch, LinearLayout.LayoutParams(dp(48), dp(48)))
+        add(searchRow)
         sectionTitle = label("Favoritos", 15f, design.muted, true)
         sectionRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         sectionRow.addView(sectionTitle, LinearLayout.LayoutParams(0, -2, 1f))
         organizeButton = button("Organizar") { setOrganizing(!organizing) }
         sectionRow.addView(organizeButton, LinearLayout.LayoutParams(-2, -2))
-        add(sectionRow, gap())
+        drawerIndex = desktopButton("A–Z", "Índice alfabético de aplicativos") { showDrawerIndex() }.apply { textSize = 13f }
+        sectionRow.addView(drawerIndex, LinearLayout.LayoutParams(dp(56), dp(48)))
+        add(sectionRow, 2)
         empty = label("Carregando aplicativos…", 14f, design.muted)
         add(empty, 6)
         adapter = AppsAdapter()
@@ -548,7 +569,9 @@ class LauncherActivity : Activity() {
         installDrawerGesture(clock)
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { filterApps() }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                if (drawer) { filterDrawer(); grid.setSelection(0) }
+            }
             override fun afterTextChanged(s: Editable?) = Unit
         })
         renderMode()
@@ -569,6 +592,7 @@ class LauncherActivity : Activity() {
                 result.onSuccess {
                     val changed = appsDirty || apps != it || !packagesRegistered
                     apps = it
+                    if (changed) drawerEntries = LauncherDrawerPolicy.index(it, { app -> app.label }, { app -> app.component.packageName })
                     appsByComponent = it.associateBy { app -> app.component }
                     loaded = true
                     appsDirty = false
@@ -609,10 +633,12 @@ class LauncherActivity : Activity() {
 
     private fun renderMode() {
         renderWallpaper()
-        heading.visibility = if (appearance.desktop && !drawer) View.GONE else View.VISIBLE
+        heading.visibility = if (appearance.desktop || drawer) View.GONE else View.VISIBLE
         sectionRow.visibility = if (appearance.desktop && !drawer && !organizing) View.GONE else View.VISIBLE
         homePanel.visibility = if (drawer) View.GONE else View.VISIBLE
+        searchRow.visibility = if (drawer) View.VISIBLE else View.GONE
         search.visibility = if (drawer) View.VISIBLE else View.GONE
+        drawerIndex.visibility = if (drawer) View.VISIBLE else View.GONE
         modeButton.text = if (drawer) "← Início" else "Aplicativos"
         sectionTitle.text = if (drawer) "Todos os aplicativos" else if (organizing) "Segure e arraste" else "Favoritos"
         organizeButton.visibility = if (drawer) View.GONE else View.VISIBLE
@@ -620,12 +646,17 @@ class LauncherActivity : Activity() {
         dockPanel.visibility = if (drawer || !appearance.showDock) View.GONE else View.VISIBLE
         updateGridColumns()
         desktopAdd.visibility = if (appearance.desktop && !drawer) View.VISIBLE else View.GONE
+        desktopSettings.visibility = if (drawer) View.GONE else View.VISIBLE
+        grid.isFastScrollEnabled = drawer
+        grid.isVerticalScrollBarEnabled = drawer
+        grid.verticalSpacing = dp(if (drawer || compact) 4 else 8)
         gestureHandle.text = if (drawer) "⌄" else if (appearance.desktop) "▦" else "⌃  Todos os aplicativos"
         gestureHandle.contentDescription = if (drawer) "Voltar ao início; deslize para baixo" else "Abrir aplicativos; deslize para cima"
         updateBackCallback(true)
         widgetStrip.render(widgetConfig, drawer)
         externalWidget.setDrawer(drawer)
         filterApps()
+        grid.setSelection(0)
     }
 
     private fun tileWidth() = dp(maxOf(76, appearance.iconSize + 16))
@@ -666,22 +697,51 @@ class LauncherActivity : Activity() {
         }
     }
 
-    private fun filterApps() {
+    private fun filterDrawer() {
         val query = search.text.toString().trim()
-        adapter.items = if (drawer) apps.filter { it.label.contains(query, ignoreCase = true) }
-            else favorites.components().mapNotNull { key -> appsByComponent[key] }
+        adapter.items = LauncherDrawerPolicy.filter(drawerEntries, query)
         adapter.notifyDataSetChanged()
+        clearSearch.isEnabled = query.isNotEmpty()
+        drawerIndex.isEnabled = adapter.items.isNotEmpty()
+        sectionTitle.text = if (!loaded) "Aplicativos" else "${adapter.count} ${if (adapter.count == 1) "aplicativo" else "aplicativos"}"
+        empty.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
+        empty.text = when {
+            !loaded -> "Carregando aplicativos…"
+            query.isBlank() -> "Nenhum aplicativo disponível"
+            else -> "Nenhum resultado"
+        }
+    }
+
+    private fun showDrawerIndex() {
+        if (!drawer) return
+        val keys = LauncherDrawerPolicy.sections(adapter.items.map { it.label }).keys.toList()
+        if (keys.isEmpty()) return
+        AlertDialog.Builder(this).setTitle("Ir para a letra")
+            .setItems(keys.toTypedArray()) { _, which ->
+                if (drawer) {
+                    val position = LauncherDrawerPolicy.sections(adapter.items.map { it.label })[keys[which]]
+                    if (position != null) {
+                        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
+                        search.clearFocus()
+                        root.requestFocus()
+                        grid.setSelection(position)
+                    }
+                }
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun filterApps() {
+        if (drawer) filterDrawer() else {
+            adapter.items = favorites.components().mapNotNull { key -> appsByComponent[key] }
+            adapter.notifyDataSetChanged()
+        }
         renderPages()
         renderDock()
         renderFolders()
         empty.visibility = if (adapter.items.isEmpty() && (!appearance.desktop || drawer || organizing)) View.VISIBLE else View.GONE
         renderDesktopEmpty()
-        empty.text = when {
-            !loaded -> "Carregando aplicativos…"
-            !drawer -> "Página ${favorites.page() + 1} vazia. Abra Aplicativos e mantenha um ícone pressionado para fixá-lo."
-            query.isBlank() -> "Nenhum aplicativo disponível"
-            else -> "Nenhum resultado"
-        }
+        if (!drawer) empty.text = if (!loaded) "Carregando aplicativos…"
+            else "Página ${favorites.page() + 1} vazia. Abra Aplicativos e mantenha um ícone pressionado para fixá-lo."
     }
 
     private fun renderDesktopEmpty() {
