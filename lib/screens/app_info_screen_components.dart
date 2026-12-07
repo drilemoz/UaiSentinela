@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release434 = _ReleaseCard(
+          version: '1.0.434',
+          current: true,
+          changes: [
+            'Gaveta de aplicativos fixa no centro do dock, com quatro posições para atalhos.',
+            'Dock transparente por padrão, com espaçamentos uniformes e sem segunda barra na HOME.',
+            'Preservação dos atalhos existentes, gestos, personalização e acesso à gaveta com dock oculto.',
+          ],
+        );
+
 const _release433 = _ReleaseCard(
           version: '1.0.433',
-          current: true,
+          current: false,
           changes: [
             'Abertura de aplicativos pela API oficial do launcher Android.',
             'Proteção contra toques duplicados e reconstruções redundantes ao retornar à HOME.',

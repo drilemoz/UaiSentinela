@@ -86,6 +86,7 @@ class LauncherActivity : Activity() {
     private lateinit var dockPanel: LinearLayout
     private lateinit var dockRow: LinearLayout
     private lateinit var gestureHandle: TextView
+    private val DOCK_DRAWER_TAG = Any()
     private lateinit var homePanel: LinearLayout
     private lateinit var modeButton: Button
     private lateinit var sectionTitle: TextView
@@ -597,7 +598,7 @@ class LauncherActivity : Activity() {
         workspace.addView(pageBar, LinearLayout.LayoutParams(-1, -2))
         dockPanel = vertical().apply {
             background = if (appearance.dockBackground) design.shape(this@LauncherActivity, radius = 24, outlined = !appearance.desktop) else null
-            setPadding(dp(6), dp(if (compact) 3 else 7), dp(6), dp(if (compact) 3 else 7))
+            setPadding(dp(2), dp(if (compact) 2 else 4), dp(2), dp(if (compact) 2 else 4))
         }
         dockRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
         dockRow.setOnDragListener { _, event -> handleOrganizationDrop(event, Area.DOCK) }
@@ -709,6 +710,8 @@ class LauncherActivity : Activity() {
         organizeButton.visibility = if (drawer) View.GONE else View.VISIBLE
         organizeButton.text = if (organizing) "Concluir" else "Organizar"
         dockPanel.visibility = if (drawer || !appearance.showDock) View.GONE else View.VISIBLE
+        // The bottom handle is only a fallback when the dock is hidden or the drawer is open.
+        gestureHandle.visibility = if (drawer || !appearance.showDock) View.VISIBLE else View.GONE
         updateGridColumns()
         desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
         grid.isFastScrollEnabled = drawer
@@ -1077,44 +1080,74 @@ class LauncherActivity : Activity() {
     private fun renderDock() {
         if (!::dockRow.isInitialized || drawer || !appearance.showDock) return
         dockRow.removeAllViews()
-        val visible = dock.components().mapNotNull { key -> appsByComponent[key] }
-        visible.forEach { app ->
+        val stored = dock.components()
+        // Keep five equally weighted slots, even when shortcuts are missing or removed.
+        val slots = LauncherDockLayout.slots(stored)
+        val iconHeight = dp(appearance.iconSize.coerceAtMost(48))
+        val canAdd = (!appearance.desktop || organizing) && stored.size < LauncherDock.MAX_DOCK
+        var addShown = false
+        slots.forEachIndexed { index, key ->
+            val app = key?.let { appsByComponent[key] }
             val tile = vertical().apply {
                 gravity = Gravity.CENTER
                 minimumHeight = dp(56)
-                background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, radius = 14, outlined = false)
-                isFocusable = true
-                contentDescription = app.label
-                addView(ImageView(this@LauncherActivity).apply {
-                    icons.bind(this, app.component)
+                setPadding(dp(2), dp(3), dp(2), dp(3))
+                if (index == LauncherDockLayout.CENTER) {
+                    tag = DOCK_DRAWER_TAG
+                    background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 14, outlined = false)
+                    contentDescription = "Abrir aplicativos; deslize para cima"
+                    isFocusable = true
+                    addView(label("▦", 30f, design.text).apply {
+                        gravity = Gravity.CENTER
+                        wallpaperLabel(this, design.text)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, LinearLayout.LayoutParams(-1, iconHeight))
+                    if (appearance.dockLabels) addView(dockCaption("Aplicativos"), LinearLayout.LayoutParams(-1, -2))
+                    setOnClickListener { showDrawer(true) }
+                    installDrawerGesture(this)
+                } else if (app != null) {
+                    background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 14, outlined = false)
+                    isFocusable = true
+                    contentDescription = app.label
+                    addView(ImageView(this@LauncherActivity).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        icons.bind(this, app.component)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, LinearLayout.LayoutParams(-1, iconHeight))
+                    if (appearance.dockLabels) addView(dockCaption(app.label), LinearLayout.LayoutParams(-1, -2))
+                    tag = app.component
+                    setOnClickListener { if (organizing) showAppActions(app) else launchApp(app) }
+                    setOnLongClickListener {
+                        if (organizing) beginOrganizationDrag(this, app, Area.DOCK) else showAppActions(app, this)
+                        true
+                    }
+                } else if (key == null && canAdd && !addShown) {
+                    addShown = true
+                    isFocusable = true
+                    background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 14, outlined = false)
+                    contentDescription = "Adicionar aplicativo ao dock"
+                    addView(label("+", 26f, design.text).apply {
+                        gravity = Gravity.CENTER; wallpaperLabel(this, design.text)
+                    }, LinearLayout.LayoutParams(-1, iconHeight))
+                    if (appearance.dockLabels) addView(dockCaption("Adicionar"), LinearLayout.LayoutParams(-1, -2))
+                    setOnClickListener { chooseDockApp() }
+                } else {
+                    // Empty visual slot; do not delete unavailable stored shortcuts.
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(dp(appearance.iconSize.coerceAtMost(48)), dp(appearance.iconSize.coerceAtMost(48))))
-                if (appearance.dockLabels) addView(label(app.label, 11f).apply {
-                    wallpaperLabel(this, design.text)
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(-1, -2))
-                tag = app.component
-                setOnClickListener {
-                    if (organizing) showAppActions(app) else launchApp(app)
-                }
-                setOnLongClickListener {
-                    if (organizing) beginOrganizationDrag(this, app, Area.DOCK) else showAppActions(app, this)
-                    true
+                    addView(View(this@LauncherActivity), LinearLayout.LayoutParams(-1, iconHeight))
+                    if (appearance.dockLabels) addView(dockCaption(""), LinearLayout.LayoutParams(-1, -2))
                 }
             }
             dockRow.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        dockPanel.visibility = if (appearance.desktop && visible.isEmpty() && !organizing) View.GONE else View.VISIBLE
-        if ((!appearance.desktop || organizing) && dock.components().size < LauncherDock.MAX_DOCK) {
-            dockRow.addView(button(if (visible.isEmpty()) "+ Adicionar ao dock" else "+") {
-                chooseDockApp()
-            }.apply { contentDescription = "Adicionar aplicativo ao dock" }, LinearLayout.LayoutParams(0, -2, 1f))
-        } else if (visible.isEmpty()) {
-            dockRow.addView(label("Dock indisponível · limpe nas configurações", 12f, design.muted), LinearLayout.LayoutParams(-1, -2))
-        }
+    }
+
+    private fun dockCaption(text: String) = label(text, 11f).apply {
+        wallpaperLabel(this, design.text)
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     private fun chooseDockApp() {
@@ -1200,9 +1233,10 @@ class LauncherActivity : Activity() {
                 val anchor = if (area == Area.FAVORITES) {
                     adapter.getItem(grid.pointToPosition(event.x.toInt(), event.y.toInt()))?.component
                 } else {
-                    (0 until dockRow.childCount).map { dockRow.getChildAt(it) }
+                    val slot = (0 until dockRow.childCount).map { dockRow.getChildAt(it) }
                         .firstOrNull { event.x >= it.left && event.x < it.right && event.y >= it.top && event.y < it.bottom }
-                        ?.tag as? ComponentName
+                    if (slot?.tag == DOCK_DRAWER_TAG) return false
+                    slot?.tag as? ComponentName
                 }
                 val accepted = if (area == Area.FAVORITES && appearance.desktop) {
                     favorites.placeAt(drag.component, grid.pointToPosition(event.x.toInt(), event.y.toInt()))

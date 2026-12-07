@@ -11,7 +11,7 @@ internal data class LauncherAppearance(
     val showLabels: Boolean = true,
     val showDock: Boolean = true,
     val dockLabels: Boolean = true,
-    val dockBackground: Boolean = true,
+    val dockBackground: Boolean = false,
     val showBattery: Boolean = true,
     val layoutStyle: String = "panel",
     val desktop: Boolean = true,
@@ -37,6 +37,12 @@ internal data class LauncherAppearance(
 
         fun read(context: Context): LauncherAppearance {
             val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            // Apply the requested transparent dock once to existing installations.
+            // Future explicit choices (including restored preferences) remain respected.
+            if (!prefs.contains("dock_transparency_v434")) {
+                prefs.edit().putBoolean("dockBackground", false)
+                    .putBoolean("dock_transparency_v434", true).apply()
+            }
             return LauncherAppearance(
                 theme = runCatching { prefs.getString("theme", "inherit") }.getOrNull()
                     ?.takeIf { it in themes } ?: "inherit",
@@ -49,7 +55,7 @@ internal data class LauncherAppearance(
                 showLabels = runCatching { prefs.getBoolean("showLabels", true) }.getOrDefault(true),
                 showDock = runCatching { prefs.getBoolean("showDock", true) }.getOrDefault(true),
                 dockLabels = runCatching { prefs.getBoolean("dockLabels", true) }.getOrDefault(true),
-                dockBackground = runCatching { prefs.getBoolean("dockBackground", true) }.getOrDefault(true),
+                dockBackground = runCatching { prefs.getBoolean("dockBackground", false) }.getOrDefault(false),
                 showBattery = runCatching { prefs.getBoolean("showBattery", true) }.getOrDefault(true),
                 desktop = runCatching { prefs.getBoolean("desktop", true) }.getOrDefault(true),
                 systemWallpaper = runCatching { prefs.getBoolean("systemWallpaper", true) }.getOrDefault(true),
