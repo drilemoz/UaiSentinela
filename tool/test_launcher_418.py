@@ -18,7 +18,7 @@ class Launcher418(unittest.TestCase):
             self.assertIn(marker, s)
     def test_visual_feedback_and_accessibility(self):
         s = (L/'LauncherActivity.kt').read_text()
-        for marker in ('design.backdrop()', 'design.interactive', 'minimumHeight = dp(48)', 'clock.contentDescription = "${clock.text}; abrir aplicativos"', 'installDrawerGesture(clock)'):
+        for marker in ('design.backdrop()', 'design.interactive', 'minimumHeight = dp(48)', 'clock.contentDescription = "$timeText; abrir aplicativos"', 'installDrawerGesture(clock)'):
             self.assertIn(marker, s)
         self.assertIn('RippleDrawable', (L/'LauncherDesign.kt').read_text())
     def test_no_changes_to_android_manifest_or_permissions_by_new_policy(self):

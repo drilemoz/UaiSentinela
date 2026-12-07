@@ -1,5 +1,6 @@
 package alsistemas.uaisentinela.launcher
 
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -17,10 +18,14 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Only visible tiles request rasterized icons. No Activity or View is retained by the cache. */
 internal class LauncherIcons(context: Context, private val pixels: Int) {
     private val pm = context.applicationContext.packageManager
+    private val manager = context.getSystemService(ActivityManager::class.java)
+    private val budget = LauncherMemoryPolicy.iconBudget(manager?.memoryClass ?: 0, manager?.isLowRamDevice == true)
+    @Volatile private var suspended = false
+    @Volatile private var destroyed = false
     private val main = Handler(Looper.getMainLooper())
     private val epoch = AtomicInteger()
     private val lock = Any()
-    private val cache = object : LruCache<ComponentName, Bitmap>(4 * 1024 * 1024) {
+    private val cache = object : LruCache<ComponentName, Bitmap>(budget) {
         override fun sizeOf(key: ComponentName, value: Bitmap) = value.allocationByteCount
     }
     private val executor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
@@ -34,12 +39,16 @@ internal class LauncherIcons(context: Context, private val pixels: Int) {
             view.setImageResource(android.R.drawable.ic_menu_preferences)
             return
         }
+        if (suspended || destroyed) {
+            view.setImageResource(android.R.drawable.sym_def_app_icon)
+            return
+        }
         val ticket = epoch.get()
         synchronized(lock) { cache.get(component) }?.let { view.setImageBitmap(it); return }
         view.setImageResource(android.R.drawable.sym_def_app_icon)
         val target = WeakReference(view)
         executor.execute {
-            if (ticket != epoch.get()) return@execute
+            if (ticket != epoch.get() || suspended || destroyed || target.get() == null) return@execute
             val bitmap = synchronized(lock) { cache.get(component) } ?: runCatching {
                 val drawable = pm.getActivityIcon(component)
                 Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also {
@@ -48,24 +57,48 @@ internal class LauncherIcons(context: Context, private val pixels: Int) {
                 }
             }.getOrNull() ?: return@execute
             synchronized(lock) {
-                if (ticket != epoch.get()) return@execute
+                if (ticket != epoch.get() || suspended || destroyed) return@execute
                 cache.put(component, bitmap)
-            }
-            main.post {
-                if (ticket == epoch.get()) target.get()?.takeIf { it.tag === token }?.setImageBitmap(bitmap)
+                // Serialize posting with invalidation, so stop cannot leave a late callback queued.
+                main.post {
+                    if (ticket == epoch.get() && !suspended && !destroyed)
+                        target.get()?.takeIf { it.tag === token }?.setImageBitmap(bitmap)
+                }
             }
         }
     }
 
-    fun trim() = synchronized(lock) { cache.evictAll() }
+    // All lifecycle methods are called on main. Visible bitmaps are never recycled here.
+    fun trim(level: Int) = synchronized(lock) {
+        LauncherMemoryPolicy.pressureBudget(budget, level)?.let { limit ->
+            cache.resize(minOf(cache.maxSize(), limit))
+            if (level >= LauncherMemoryPolicy.RUNNING_CRITICAL) cache.evictAll()
+        }
+    }
+
+    fun suspend() {
+        suspended = true
+        clear()
+    }
+
+    /** True only after a stop; refresh placeholders once on return. */
+    fun resume(): Boolean {
+        if (!suspended || destroyed) return false
+        synchronized(lock) { cache.resize(budget); suspended = false }
+        return true
+    }
 
     fun clear() {
-        synchronized(lock) { epoch.incrementAndGet(); cache.evictAll() }
-        executor.queue.clear()
-        main.removeCallbacksAndMessages(null)
+        synchronized(lock) {
+            epoch.incrementAndGet()
+            cache.evictAll()
+            executor.queue.clear()
+            main.removeCallbacksAndMessages(null)
+        }
     }
 
     fun destroy() {
+        destroyed = true
         clear()
         executor.shutdownNow()
     }

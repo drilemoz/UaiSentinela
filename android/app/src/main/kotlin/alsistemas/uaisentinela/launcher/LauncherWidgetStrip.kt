@@ -27,6 +27,7 @@ internal class LauncherWidgetStrip(
     private var config = LauncherWidgetConfig()
     private var widgetText: TextView? = null
     private var rendered = false
+    private var lastRefresh: Long? = null
     private val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
     val view = HorizontalScrollView(activity).apply {
         isHorizontalScrollBarEnabled = false
@@ -37,6 +38,7 @@ internal class LauncherWidgetStrip(
     fun render(next: LauncherWidgetConfig, drawer: Boolean) {
         if (!rendered || config != next) {
             config = next
+            lastRefresh = null
             rendered = true
             row.removeAllViews()
             widgetText = null
@@ -49,8 +51,9 @@ internal class LauncherWidgetStrip(
                 addTile(tile)
             }
         }
+        val wasVisible = view.visibility == View.VISIBLE
         view.visibility = if (drawer || !config.visible) View.GONE else View.VISIBLE
-        refresh()
+        if (!wasVisible || view.visibility != View.VISIBLE) lastRefresh = null
     }
 
     private fun tile(value: String, clickable: Boolean) = TextView(activity).apply {
@@ -72,15 +75,30 @@ internal class LauncherWidgetStrip(
         })
     }
 
+    private fun refreshInterval(): Long? = if (view.visibility != View.VISIBLE || widgetText == null) null else when (config.widget) {
+        HomeWidget.DEVICE -> LauncherRefreshPolicy.DEVICE_MS
+        HomeWidget.UPTIME -> LauncherRefreshPolicy.UPTIME_MS
+        HomeWidget.NONE -> null
+    }
+
+    fun refreshDelay(): Long? = refreshInterval()?.let {
+        LauncherRefreshPolicy.remaining(lastRefresh, SystemClock.elapsedRealtime(), it)
+    }
+
     /** Called only by the existing foreground cycle or a deliberate UI refresh. */
     fun refresh() {
         if (view.visibility != View.VISIBLE) return
         val target = widgetText ?: return
-        target.text = when (config.widget) {
+        val interval = refreshInterval() ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (!LauncherRefreshPolicy.due(lastRefresh, now, interval)) return
+        lastRefresh = now
+        val value = when (config.widget) {
             HomeWidget.DEVICE -> deviceText()
             HomeWidget.UPTIME -> "Tempo ligado\n${LauncherWidgetPolicy.uptimeLabel(SystemClock.elapsedRealtime())}"
             HomeWidget.NONE -> ""
         }
+        if (target.text.toString() != value) target.text = value
     }
 
     private fun deviceText(): String {

@@ -26,7 +26,7 @@ class Launcher415(unittest.TestCase):
         tick = activity.split('private val tick =')[1].split('override fun onCreate')[0]
         self.assertLess(tick.index('if (!active) return'), tick.index('refreshTelemetry()'))
         self.assertLess(tick.index('if (!active) return'), tick.index('widgetStrip.refresh()'))
-        self.assertIn('handler.postDelayed(this, 15_000)', tick)
+        self.assertIn('handler.postDelayed(this, it)', tick)
         self.assertIn('if (drawer || !config.visible) View.GONE else View.VISIBLE', strip)
         self.assertIn('if (view.visibility != View.VISIBLE) return', strip)
         for forbidden in ('Handler(', 'postDelayed(', 'startService(', 'FlutterActivity', 'BatteryReader.snapshot', 'Executors.'):

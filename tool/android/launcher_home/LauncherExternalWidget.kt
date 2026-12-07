@@ -35,6 +35,8 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
     private var shownId = Policy.NONE
     private var lastWidth = 0
     private var lastHeight = 0
+    private var pickerDialog: AlertDialog? = null
+    private var pickerAdapter: LauncherWidgetPickerAdapter? = null
     val view = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
 
     private fun read(): Policy.State = runCatching {
@@ -75,10 +77,12 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         }
     }
     fun onStop() {
+        pickerDialog?.dismiss()
         started = false
         if (listening) runCatching { host.stopListening() }
         listening = false
     }
+    fun trimPreviews(level: Int) { pickerAdapter?.trim(level) }
     fun destroy() { onStop(); view.removeAllViews(); shown = null }
     fun setDrawer(drawer: Boolean) { view.visibility = if (!drawer && state.active > 0) View.VISIBLE else View.GONE }
 
@@ -152,16 +156,32 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             }.show()
     }
     private fun pick() {
+        if (pickerDialog?.isShowing == true || activity.isFinishing || activity.isDestroyed) return
         val providers = runCatching { manager.installedProviders.filter {
             it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0
-        }.map { it to it.loadLabel(activity.packageManager).orEmpty() }.sortedBy { it.second.lowercase() } }.getOrElse {
+        }.map { provider ->
+            val name = runCatching { provider.loadLabel(activity.packageManager) }.getOrNull()
+            provider to LauncherWidgetPreviewPolicy.label(name)
+        }.sortedBy { it.second.lowercase() } }.getOrElse {
             message("Não foi possível listar widgets"); return
         }
         if (providers.isEmpty()) { message("Nenhum widget disponível neste perfil"); return }
-        val names = providers.map { (p, name) -> "${name.ifBlank { p.provider.shortClassName }}\n${p.provider.packageName}" }
-        AlertDialog.Builder(activity).setTitle("Adicionar widget externo")
-            .setItems(names.toTypedArray()) { _, index -> add(providers[index].first) }
-            .setNegativeButton("Cancelar", null).show()
+        val adapter = LauncherWidgetPickerAdapter(activity, design, providers)
+        val dialog = AlertDialog.Builder(activity).setTitle("Adicionar widget externo")
+            .setAdapter(adapter) { selectedDialog, index ->
+                selectedDialog.dismiss()
+                providers.getOrNull(index)?.first?.let(::add)
+            }.setNegativeButton("Cancelar", null).create()
+        pickerDialog = dialog
+        pickerAdapter = adapter
+        dialog.setOnDismissListener {
+            adapter.close()
+            if (pickerDialog === dialog) { pickerDialog = null; pickerAdapter = null }
+        }
+        try { dialog.show() } catch (_: Exception) {
+            adapter.close(); pickerDialog = null; pickerAdapter = null
+            message("Não foi possível abrir o seletor de widgets")
+        }
     }
     private fun add(provider: AppWidgetProviderInfo) {
         if (state.active > 0 || state.pending > 0) return

@@ -53,7 +53,7 @@ internal object AppDiagnostics {
     private val crashing = AtomicBoolean(false)
     @Volatile private var lastLauncherStage = "none"
     @Volatile private var launcherStageAt = 0L
-    private val activityStates = mutableMapOf<String, String>() // main thread only
+    private val activityStates = java.util.IdentityHashMap<Activity, String>() // main thread only
     @Volatile private var activitySnapshot = "none"
 
     fun launcherStage(stage: String) {
@@ -71,8 +71,9 @@ internal object AppDiagnostics {
     private fun activityState(activity: Activity, state: String) {
         val name = activity.javaClass.simpleName
         if (name != "LauncherActivity" && name != "MainActivity") return
-        activityStates[name] = state
-        activitySnapshot = activityStates.entries.joinToString(", ") { "${it.key}=${it.value}" }
+        if (state == "destroyed") activityStates.remove(activity) else activityStates[activity] = state
+        activitySnapshot = activityStates.entries.map { "${it.key.javaClass.simpleName}=${it.value}" }
+            .sorted().joinToString(", ").ifEmpty { "none" }
         event("launcher-lifecycle", "$name:$state")
     }
     private val prefs get() = app.getSharedPreferences("automatic_diagnostics_v314", Context.MODE_PRIVATE)
@@ -238,10 +239,11 @@ internal object AppDiagnostics {
     }
 
     fun event(source: String, detail: String, isUnhandled: Boolean = false, urgent: Boolean = false) {
+        val observedAt = System.currentTimeMillis()
         if (queuedEvents.incrementAndGet() > 64) { queuedEvents.decrementAndGet(); return }
         worker.execute { try { runCatching {
             if (isUnhandled) unhandled = true
-            events.addLast(JSONObject().put("at", System.currentTimeMillis())
+            events.addLast(JSONObject().put("at", observedAt)
                 .put("source", DiagnosticPolicy.safe(source, 100)).put("detail", DiagnosticPolicy.safe(detail, 2400)))
             while (events.size > 120) events.removeFirst()
             if (isUnhandled || urgent || SystemClock.uptimeMillis() - lastPersistAt >= 2000) persist()

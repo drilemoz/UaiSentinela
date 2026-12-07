@@ -49,7 +49,7 @@ import alsistemas.uaisentinela.meucelular.BatteryReader
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledThreadPoolExecutor
 
 /** HOME nativo independente da Activity Flutter. A escolha de launcher é sempre do usuário. */
 class LauncherActivity : Activity() {
@@ -129,25 +129,43 @@ class LauncherActivity : Activity() {
             cancelOrganizationDrag()
             if (draggingFromDrawer) setOrganizing(false)
             appsDirty = true
-            icons.clear()
-            if (active) loadApps(force = true)
+            // A replacement may emit several broadcasts; discard stale work once and
+            // coalesce the expensive catalog/icon refresh at the end of the burst.
+            generation++
+            appLoad?.cancel(true)
+            appLoad = null
+            handler.removeCallbacks(packageReload)
+            if (active) handler.postDelayed(packageReload, LauncherRefreshPolicy.PACKAGE_DELAY_MS)
         }
     }
     private var backCallback: (() -> Unit)? = null
     private val handler = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = ScheduledThreadPoolExecutor(1).apply { removeOnCancelPolicy = true }
     private var active = false
     private var homeIntentSeen = false
     private var lastExternalLaunchAt: Long? = null
     private var lastWindowFocus: Boolean? = null
     private var generation = 0
+    private val packageReload = Runnable { if (active && appsDirty) loadApps(force = true) }
+    private fun dashboardClockVisible() = !drawer && !appearance.desktop
+    private fun batteryVisible() = !drawer && !appearance.desktop && appearance.showBattery
+    private fun telemetryDelay(): Long? = LauncherRefreshPolicy.nextDelay(
+        active, dashboardClockVisible(), batteryVisible() || energyDialog != null,
+        widgetStrip.refreshDelay(), System.currentTimeMillis())
+
+    private fun restartTelemetry() {
+        handler.removeCallbacks(tick)
+        if (active && telemetryDelay() != null) handler.post(tick)
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             if (!active) return
-            AppDiagnostics.launcherStage("tick")
-            try { refreshTelemetry(); widgetStrip.refresh() }
+            try { refreshTelemetry() }
             catch (error: Exception) { AppDiagnostics.launcherFailure("tick", error) }
-            handler.postDelayed(this, 15_000)
+            try { widgetStrip.refresh() }
+            catch (error: Exception) { AppDiagnostics.launcherFailure("widgetTick", error) }
+            telemetryDelay()?.let { handler.postDelayed(this, it) }
         }
     }
 
@@ -198,6 +216,8 @@ class LauncherActivity : Activity() {
     override fun onStop() {
         AppDiagnostics.launcherStage("stop")
         externalWidget.onStop()
+        icons.suspend()
+        AppDiagnostics.launcherStage("iconCacheSuspended")
         super.onStop()
     }
 
@@ -222,7 +242,12 @@ class LauncherActivity : Activity() {
             return
         }
         refreshRole()
+        val refreshIcons = icons.resume()
         if (workspaceRefreshPending) filterApps()
+        else if (refreshIcons) {
+            adapter.notifyDataSetChanged()
+            renderDock()
+        }
         externalWidget.render()
         externalWidget.setDrawer(drawer)
         val nextWidgets = LauncherWidgetSettings.read(this)
@@ -230,8 +255,7 @@ class LauncherActivity : Activity() {
             widgetConfig = nextWidgets
             widgetStrip.render(widgetConfig, drawer)
         }
-        handler.removeCallbacks(tick)
-        handler.post(tick)
+        restartTelemetry()
         loadApps()
         updates.onResume()
         AppDiagnostics.launcherStage("resumed")
@@ -240,6 +264,7 @@ class LauncherActivity : Activity() {
     override fun onPause() {
         AppDiagnostics.launcherStage("pause")
         active = false
+        diagnostics.onPause()
         cancelClockDrag()
         cancelOrganizationDrag()
         if (organizing) setOrganizing(false)
@@ -251,6 +276,7 @@ class LauncherActivity : Activity() {
         appLoad?.cancel(true)
         appLoad = null
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(packageReload)
         super.onPause()
     }
 
@@ -703,11 +729,19 @@ class LauncherActivity : Activity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (::icons.isInitialized && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+        if (level >= LauncherMemoryPolicy.RUNNING_LOW) {
             AppDiagnostics.launcherStage("trimMemory:$level")
-            icons.trim()
-            // Displayed and pending bitmaps stay valid.
+            if (::icons.isInitialized) icons.trim(level)
+            if (::externalWidget.isInitialized) externalWidget.trimPreviews(level)
+            // Displayed bitmaps stay valid; in-flight loads respect the reduced budget.
         }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        AppDiagnostics.launcherStage("launcherLowMemory")
+        if (::icons.isInitialized) icons.trim(LauncherMemoryPolicy.RUNNING_CRITICAL)
+        if (::externalWidget.isInitialized) externalWidget.trimPreviews(LauncherMemoryPolicy.RUNNING_CRITICAL)
     }
 
     private fun showDrawer(open: Boolean) {
@@ -752,6 +786,7 @@ class LauncherActivity : Activity() {
         externalWidget.setDrawer(drawer)
         filterApps()
         grid.setSelection(0)
+        restartTelemetry()
     }
 
     private fun tileWidth() = dp(maxOf(76, appearance.iconSize + 16))
@@ -1680,6 +1715,7 @@ class LauncherActivity : Activity() {
                     LauncherWidgetSettings.save(this, next)
                     widgetConfig = next
                     widgetStrip.render(widgetConfig, drawer)
+                    restartTelemetry()
                 }
                 9 -> showModules()
                 10 -> syncCenter.show()
@@ -1798,17 +1834,25 @@ class LauncherActivity : Activity() {
     }
 
     private fun refreshTelemetry() {
-        val now = Date()
-        clock.text = android.text.format.DateFormat.getTimeFormat(this).format(now)
-        clock.contentDescription = "${clock.text}; abrir aplicativos"
-        date.text = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
-        if (energyDialog == null && (!appearance.showBattery || drawer || appearance.desktop)) return
+        if (dashboardClockVisible()) {
+            val now = Date()
+            val timeText = android.text.format.DateFormat.getTimeFormat(this).format(now)
+            if (clock.text.toString() != timeText) {
+                clock.text = timeText
+                clock.contentDescription = "$timeText; abrir aplicativos"
+            }
+            val dateText = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
+            if (date.text.toString() != dateText) date.text = dateText
+        }
+        if (energyDialog == null && !batteryVisible()) return
         val snapshot = runCatching { BatteryReader.snapshot(this) }.getOrNull()
         val reading = LauncherEnergyReading(snapshot)
         energyDialog?.render(reading, (snapshot?.get("updatedMs") as? Number)?.toLong())
-        if (!appearance.showBattery) return
-        battery.text = "Bateria · ${reading.summary}\n${reading.estimate} · Detalhes ›"
-        battery.setTextColor(if ((reading.current ?: 0.0) > 0) design.green else design.text)
+        if (!batteryVisible()) return
+        val text = "Bateria · ${reading.summary}\n${reading.estimate} · Detalhes ›"
+        if (battery.text.toString() != text) battery.text = text
+        val color = if ((reading.current ?: 0.0) > 0) design.green else design.text
+        if (battery.currentTextColor != color) battery.setTextColor(color)
     }
 
     private fun showEnergy() {
@@ -1817,9 +1861,11 @@ class LauncherActivity : Activity() {
             launchSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), "Configurações de energia indisponíveis")
         })
         energyDialog = panel
-        panel.dialog.setOnDismissListener { if (energyDialog === panel) energyDialog = null }
+        panel.dialog.setOnDismissListener {
+            if (energyDialog === panel) { energyDialog = null; restartTelemetry() }
+        }
         panel.show()
-        refreshTelemetry()
+        restartTelemetry()
     }
 
     private inner class AppsAdapter : BaseAdapter() {

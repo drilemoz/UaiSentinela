@@ -1,6 +1,46 @@
-**Versão atual:** `1.0.436+436`
+**Versão atual:** `1.0.440+440`
 
 # Uai Sentinela
+
+## 1.0.440+440 — Revisão de estabilidade
+
+- Relatórios do launcher não aparecem após minimizar a HOME.
+- Diagnóstico distingue instâncias simultâneas e registra o horário real dos eventos.
+- Revisão de regressões e roteiro de teste de aplicativos recentes no Android 12.
+
+A revisão mantém a API LauncherApps, a afinidade da HOME, os limites de cache e a temporização sob demanda. O diálogo de diagnóstico invalida pedidos visuais ao pausar, sem cancelar exportação explícita de TXT; os registros de ciclo de vida distinguem instâncias por identidade e removem instâncias destruídas. Os eventos guardam o horário de entrada na fila, não o de processamento. A causa do desaparecimento do ChatGPT não foi comprovada; o aplicativo só tem acesso a seus próprios dados de diagnóstico. Sem mudanças de SDK, permissões ou dependências.
+
+[Notas](RELEASE-1.0.440.md) · [Validação](VALIDATION-1.0.440.md)
+
+## 1.0.439+439 — Desempenho e consumo energético
+
+- Atualizações da HOME sob demanda, sem temporizador periódico quando não há telemetria visível.
+- Menos consultas de memória e armazenamento, textos atualizados apenas quando mudam.
+- Agrupamento de eventos de pacote para reduzir reconstruções do catálogo.
+
+A política `LauncherRefreshPolicy` mantém um único agendamento da HOME em primeiro plano. Sem painel de energia, relógio do painel clássico ou widget interno de dados visíveis, não há tick periódico próprio da HOME. O relógio desktop usa o TextClock do Android; o relógio clássico acompanha a virada do minuto. A energia continua com intervalo máximo nominal de 15 s e atualização manual, a memória/armazenamento a cada 30 s e tempo ligado a cada 60 s (intervalos de consulta independentes para os widgets internos). Eventos de pacotes são agrupados com 350 ms de espera, invalidando resultados obsoletos e preservando a atualização na retomada. Sem novas permissões, serviços, alterações no SDK, dependências ou atualizador.
+
+[Notas](RELEASE-1.0.439.md) · [Validação](VALIDATION-1.0.439.md)
+
+## 1.0.438+438 — Memória do launcher
+
+- Cache de ícones adaptado à classe de memória e à pressão de RAM.
+- Liberação de cache e cancelamento de carregamentos de ícones quando a HOME fica oculta.
+- Redução de cache das prévias de widgets sob pressão e descarte de tarefas canceladas do catálogo.
+
+O orçamento do cache de ícones varia entre 1, 2 e 4 MiB conforme memoryClass/isLowRamDevice. Em pressão baixa (10), crítica (15) ou UI oculta (20+), o teto diminui para até 1 MiB, 512 KiB ou 256 KiB, sem voltar a crescer até a retomada após onStop. Em onStop, a fila e callbacks de ícones são invalidados, o cache é esvaziado e novas cargas suspensas; onResume reativa e atualiza a grade/dock uma vez. O cache de prévias segue o teto de pressão. Tarefas canceladas do catálogo são retiradas da fila. Bitmaps visíveis não são reciclados à força; não há limite global de RAM nem encerramento de apps de terceiros. Sem mudanças de permissões, SDK ou dependências.
+
+[Notas](RELEASE-1.0.438.md) · [Validação](VALIDATION-1.0.438.md)
+
+## 1.0.437+437 — Seletor visual de widgets externos
+
+- Seletor de widgets externos com nome e prévia visual, sem identificadores técnicos.
+- Prévia estática sob demanda, cache limitado e ícone de reserva quando indisponível.
+- Encerramento do carregamento ao fechar o seletor; vínculo e configuração Android preservados.
+
+O seletor mantém todos os widgets HOME do perfil disponível, ordenados por nome, inclusive nomes iguais. A prévia estática vem de AppWidgetProviderInfo.loadPreviewImage; quando ausente, exibe o ícone do provedor ou uma indicação Sem prévia. Não renderiza previewLayout, prévias dinâmicas ou RemoteViews de terceiros no seletor. Os recursos são carregados sob demanda em uma thread, fila de 24, raster até 256 px e cache de 2 MiB; esses limites não incluem a decodificação temporária dos recursos nem imagens já visíveis. O diálogo é fechado ao sair da HOME. Mantém um widget externo ativo, fluxo de autorização e configuração, journal e redimensionamento existentes. Sem novas dependências, permissões ou alterações no workflow.
+
+[Notas](RELEASE-1.0.437.md) · [Validação](VALIDATION-1.0.437.md)
 
 ## 1.0.436+436 — Relógio independente da área de trabalho
 

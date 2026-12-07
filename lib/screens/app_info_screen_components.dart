@@ -80,9 +80,49 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release440 = _ReleaseCard(
+          version: '1.0.440',
+          current: true,
+          changes: [
+            'Relatórios do launcher não aparecem após minimizar a HOME.',
+            'Diagnóstico distingue instâncias simultâneas e registra o horário real dos eventos.',
+            'Revisão de regressões e roteiro de teste de aplicativos recentes no Android 12.',
+          ],
+        );
+
+const _release439 = _ReleaseCard(
+          version: '1.0.439',
+          current: false,
+          changes: [
+            'Atualizações da HOME sob demanda, sem temporizador periódico quando não há telemetria visível.',
+            'Menos consultas de memória e armazenamento, textos atualizados apenas quando mudam.',
+            'Agrupamento de eventos de pacote para reduzir reconstruções do catálogo.',
+          ],
+        );
+
+const _release438 = _ReleaseCard(
+          version: '1.0.438',
+          current: false,
+          changes: [
+            'Cache de ícones adaptado à classe de memória e à pressão de RAM.',
+            'Liberação de cache e cancelamento de carregamentos de ícones quando a HOME fica oculta.',
+            'Redução de cache das prévias de widgets sob pressão e descarte de tarefas canceladas do catálogo.',
+          ],
+        );
+
+const _release437 = _ReleaseCard(
+          version: '1.0.437',
+          current: false,
+          changes: [
+            'Seletor de widgets externos com nome e prévia visual, sem identificadores técnicos.',
+            'Prévia estática sob demanda, cache limitado e ícone de reserva quando indisponível.',
+            'Encerramento do carregamento ao fechar o seletor; vínculo e configuração Android preservados.',
+          ],
+        );
+
 const _release436 = _ReleaseCard(
           version: '1.0.436',
-          current: true,
+          current: false,
           changes: [
             'Relógio interno maior, móvel por arraste e com ajuste de tamanho e posição.',
             'Remoção e restauração do relógio com preferências persistentes e backup local.',

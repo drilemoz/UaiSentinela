@@ -6,7 +6,7 @@ NATIVE = ROOT / 'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Launcher409(unittest.TestCase):
     def test_entry_and_shared_tick(self):
         s = (NATIVE/'LauncherActivity.kt').read_text()
-        for marker in ('setOnClickListener { showEnergy() }', '5 -> showEnergy()', 'energyDialog?.render(reading', 'handler.postDelayed(this, 15_000)', 'energyDialog == null && (!appearance.showBattery || drawer || appearance.desktop)', 'energyDialog?.dialog?.dismiss()', 'setOnDismissListener'):
+        for marker in ('setOnClickListener { showEnergy() }', '5 -> showEnergy()', 'energyDialog?.render(reading', 'handler.postDelayed(this, it)', 'energyDialog == null && !batteryVisible()', 'energyDialog?.dialog?.dismiss()', 'setOnDismissListener'):
             self.assertIn(marker, s)
         self.assertEqual(s.count('BatteryReader.snapshot(this)'), 1)
     def test_no_extra_timer_or_flutter(self):

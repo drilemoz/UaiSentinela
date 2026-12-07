@@ -17,19 +17,27 @@ internal class LauncherDiagnostics(private val activity: Activity) {
     private val worker = Executors.newSingleThreadExecutor()
     private var closed = false
     private var showing = false
+    private var displayGeneration = 0L
     private var dialog: AlertDialog? = null
     private var role: Boolean? = null
     private var resolvedSelf = false
     private var resolvedKnown = false
-    fun close() { closed = true; dialog?.dismiss(); dialog = null; worker.shutdown() }
+    fun onPause() {
+        displayGeneration++
+        showing = false
+        dialog?.dismiss()
+        dialog = null
+    }
+    fun close() { closed = true; onPause(); worker.shutdown() }
     private fun live() = !closed && !activity.isFinishing && !activity.isDestroyed
     private fun toast(text: String) { if (live()) Toast.makeText(activity, text, Toast.LENGTH_LONG).show() }
     fun show(roleHeld: Boolean?, isDefault: Boolean, known: Boolean, settings: () -> Unit) {
         if (!live() || showing) return
         role = roleHeld; resolvedSelf = isDefault; resolvedKnown = known
         showing = true
+        val ticket = ++displayGeneration
         report { text ->
-            if (!live()) return@report
+            if (!live() || ticket != displayGeneration) return@report
             val label = TextView(activity).apply {
                 this.text = text; textSize = 13f; setTextIsSelectable(true)
                 val pad = LauncherDesign.dp(activity, 16); setPadding(pad, pad, pad, pad)
@@ -40,7 +48,10 @@ internal class LauncherDiagnostics(private val activity: Activity) {
                 .setNeutralButton("Ajustes de início") { _, _ -> settings() }
                 .setNegativeButton("Fechar", null).create().also {
                     dialog = it
-                    it.setOnDismissListener { showing = false; dialog = null }; it.show()
+                    it.setOnDismissListener {
+                        if (ticket == displayGeneration) { showing = false; dialog = null }
+                    }
+                    it.show()
                 }
         }
     }
