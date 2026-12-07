@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release451 = _ReleaseCard(
+          version: '1.0.451',
+          current: true,
+          changes: [
+            'Gaveta com grade vertical, horizontal por páginas e lista vertical.',
+            'Personalização de tamanho dos ícones, linhas, colunas e pacotes de ícones instalados.',
+            'Grade da HOME começa junto ao dock; posições lógicas e backups preservados.',
+          ],
+        );
+
 const _release450 = _ReleaseCard(
           version: '1.0.450',
-          current: true,
+          current: false,
           changes: [
             'Remove a interface antiga de backup da HOME, preservando o motor e a leitura de arquivos legados.',
             'Remove o download nativo desativado e a entrada de instalação antiga, mantendo o atualizador geral e suas verificações.',

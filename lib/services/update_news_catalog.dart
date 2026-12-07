@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.450', build: 450);
+      AppBuildVersion(version: '1.0.451', build: 451);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.450', build: 450),
+      version: AppBuildVersion(version: '1.0.451', build: 451),
       changes: <String>[
-        'Remove a interface antiga de backup da HOME, preservando o motor e a leitura de arquivos legados.',
-        'Remove o download nativo desativado e a entrada de instalação antiga, mantendo o atualizador geral e suas verificações.',
-        'Preserva navegação, telemetria, monitoramento de bateria e configurações existentes.',
+        'Gaveta com grade vertical, horizontal por páginas e lista vertical.',
+        'Personalização de tamanho dos ícones, linhas, colunas e pacotes de ícones instalados.',
+        'Grade da HOME começa junto ao dock; posições lógicas e backups preservados.',
       ],
     ),
   ]);

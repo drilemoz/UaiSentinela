@@ -16,7 +16,21 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Only visible tiles request rasterized icons. No Activity or View is retained by the cache. */
-internal class LauncherIcons(context: Context, private val pixels: Int) {
+internal class LauncherIcons(context: Context, private val pixels: Int, private val iconPack: String = "") {
+    private val appContext = context.applicationContext
+    private val packRevision = AtomicInteger()
+    // Worker-confined; do not parse the package again on every normal resume.
+    private var loadedPackRevision = -1
+    private var pack: LauncherIconPack? = null
+    fun invalidatePack() { packRevision.incrementAndGet() }
+    private fun currentPack(): LauncherIconPack {
+        val revision = packRevision.get()
+        if (loadedPackRevision != revision || pack == null) {
+            pack = LauncherIconPack(appContext, iconPack)
+            loadedPackRevision = revision
+        }
+        return checkNotNull(pack)
+    }
     private val pm = context.applicationContext.packageManager
     private val manager = context.getSystemService(ActivityManager::class.java)
     private val budget = LauncherMemoryPolicy.iconBudget(manager?.memoryClass ?: 0, manager?.isLowRamDevice == true)
@@ -50,11 +64,14 @@ internal class LauncherIcons(context: Context, private val pixels: Int) {
         executor.execute {
             if (ticket != epoch.get() || suspended || destroyed || target.get() == null) return@execute
             val bitmap = synchronized(lock) { cache.get(component) } ?: runCatching {
-                val drawable = pm.getActivityIcon(component)
-                Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also {
-                    drawable.setBounds(0, 0, pixels, pixels)
-                    drawable.draw(Canvas(it))
-                }
+                fun raster(drawable: android.graphics.drawable.Drawable): Bitmap =
+                    Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also {
+                        drawable.setBounds(0, 0, pixels, pixels)
+                        drawable.draw(Canvas(it))
+                    }
+                val pack = currentPack()
+                val drawable = pack.drawable(component) ?: pm.getActivityIcon(component)
+                runCatching { raster(drawable) }.getOrElse { raster(pm.getActivityIcon(component)) }
             }.getOrNull() ?: return@execute
             synchronized(lock) {
                 if (ticket != epoch.get() || suspended || destroyed) return@execute

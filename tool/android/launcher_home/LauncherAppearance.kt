@@ -17,6 +17,11 @@ internal data class LauncherAppearance(
     val desktop: Boolean = true,
     val systemWallpaper: Boolean = true,
     val wallpaperShade: Int = LauncherWallpaperPolicy.DEFAULT_SHADE,
+    val drawerMode: String = "vertical",
+    val drawerIconSize: Int = 44,
+    val homeRows: Int = 0,
+    val drawerRows: Int = 0,
+    val iconPack: String = "",
 ) {
     fun save(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -26,13 +31,15 @@ internal data class LauncherAppearance(
             .putBoolean("dockLabels", dockLabels).putBoolean("dockBackground", dockBackground)
             .putBoolean("showBattery", showBattery).putString("layoutStyle", layoutStyle)
             .putBoolean("desktop", desktop).putBoolean("systemWallpaper", systemWallpaper)
-            .putInt("wallpaperShade", wallpaperShade).apply()
+            .putInt("wallpaperShade", wallpaperShade).putString("drawerMode", drawerMode)
+            .putInt("drawerIconSize", drawerIconSize).putInt("homeRows", homeRows)
+            .putInt("drawerRows", drawerRows).putString("iconPack", iconPack).apply()
     }
 
     companion object {
         private const val FILE = "launcher_appearance"
         val themes = listOf("inherit", "system", "light", "dark")
-        val sizes = listOf(36, 44, 52, 56)
+        val sizes = LauncherGridPolicy.sizes
         val columns = listOf(0, 3, 4, 5, 6)
 
         fun read(context: Context): LauncherAppearance {
@@ -60,15 +67,14 @@ internal data class LauncherAppearance(
                 desktop = runCatching { prefs.getBoolean("desktop", true) }.getOrDefault(true),
                 systemWallpaper = runCatching { prefs.getBoolean("systemWallpaper", true) }.getOrDefault(true),
                 wallpaperShade = LauncherWallpaperPolicy.normalize(runCatching { prefs.getInt("wallpaperShade", LauncherWallpaperPolicy.DEFAULT_SHADE) }.getOrNull()),
+                drawerMode = runCatching { prefs.getString("drawerMode", "vertical") }.getOrNull()?.takeIf { it in LauncherGridPolicy.modes } ?: "vertical",
+                drawerIconSize = runCatching { prefs.getInt("drawerIconSize", prefs.getInt("iconSize", 44)) }.getOrDefault(44).takeIf { it in sizes } ?: 44,
+                homeRows = runCatching { prefs.getInt("homeRows", 0) }.getOrDefault(0).takeIf { it in LauncherGridPolicy.rows } ?: 0,
+                drawerRows = runCatching { prefs.getInt("drawerRows", 0) }.getOrDefault(0).takeIf { it in LauncherGridPolicy.rows } ?: 0,
+                iconPack = runCatching { prefs.getString("iconPack", "") }.getOrNull()?.takeIf(LauncherGridPolicy::validPack).orEmpty(),
                 layoutStyle = LauncherLayoutPolicy.normalize(runCatching { prefs.getString("layoutStyle", "panel") }.getOrNull()),
             )
         }
 
-        /** Preserve a usable tile width even in landscape, split screen or large icon mode. */
-        fun effectiveColumns(requested: Int, width: Int, tileWidth: Int, spacing: Int): Int {
-            if (requested == 0 || width <= 0) return 0
-            val capacity = ((width + spacing) / (tileWidth + spacing).coerceAtLeast(1)).coerceAtLeast(1)
-            return requested.coerceIn(1, capacity)
-        }
     }
 }

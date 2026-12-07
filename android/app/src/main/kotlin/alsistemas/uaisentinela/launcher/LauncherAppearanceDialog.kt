@@ -46,10 +46,18 @@ internal object LauncherAppearanceDialog {
         })
         val styles = LauncherLayoutPolicy.styles
         val style = choice("Estilo da tela inicial", listOf("Painel", "Compacto"), styles.indexOf(current.layoutStyle))
-        val icons = choice("Tamanho dos ícones", sizes.map { "$it dp" }, sizes.indexOf(current.iconSize))
+        val icons = choice("Tamanho dos ícones da HOME", sizes.map { "$it dp" }, sizes.indexOf(current.iconSize))
         val columnLabels = columns.map { if (it == 0) "Automático" else "$it colunas (até)" }
         val home = choice("Colunas dos favoritos", columnLabels, columns.indexOf(current.homeColumns))
         val drawer = choice("Colunas da gaveta", columnLabels, columns.indexOf(current.drawerColumns))
+        val drawerIcons = choice("Tamanho dos ícones da gaveta", sizes.map { "$it dp" }, sizes.indexOf(current.drawerIconSize))
+        val mode = choice("Organização da gaveta", listOf("Grade vertical", "Grade horizontal por páginas", "Lista vertical"), LauncherGridPolicy.modes.indexOf(current.drawerMode))
+        val rowLabels = LauncherGridPolicy.rows.map { if (it == 0) "Automático" else "$it linhas (até)" }
+        val homeRows = choice("Linhas da HOME", rowLabels, LauncherGridPolicy.rows.indexOf(current.homeRows))
+        val drawerRows = choice("Linhas da gaveta", rowLabels, LauncherGridPolicy.rows.indexOf(current.drawerRows))
+        val packs = LauncherIconPack.installed(activity).toMutableList()
+        if (current.iconPack.isNotEmpty() && packs.none { it.first == current.iconPack }) packs.add(current.iconPack to "Pacote indisponível (${current.iconPack})")
+        val pack = choice("Pacote de ícones", listOf("Ícones do Android") + packs.map { it.second }, packs.indexOfFirst { it.first == current.iconPack } + 1)
         val labels = toggle("Mostrar nomes dos favoritos", current.showLabels)
         val dock = toggle("Mostrar dock", current.showDock)
         val dockLabels = toggle("Mostrar nomes no dock", current.dockLabels)
@@ -66,7 +74,10 @@ internal object LauncherAppearanceDialog {
                 onSave(LauncherAppearance(current.theme, sizes[icons.selectedItemPosition],
                     columns[home.selectedItemPosition], columns[drawer.selectedItemPosition], labels.isChecked,
                     dock.isChecked, dockLabels.isChecked, dockBackground.isChecked, battery.isChecked, styles[style.selectedItemPosition], desktop.isChecked,
-                    wallpaper.isChecked, shades[shade.selectedItemPosition]))
+                    wallpaper.isChecked, shades[shade.selectedItemPosition],
+                    LauncherGridPolicy.modes[mode.selectedItemPosition], sizes[drawerIcons.selectedItemPosition],
+                    LauncherGridPolicy.rows[homeRows.selectedItemPosition], LauncherGridPolicy.rows[drawerRows.selectedItemPosition],
+                    packs.getOrNull(pack.selectedItemPosition - 1)?.first.orEmpty()))
             }
             .setNeutralButton("Restaurar") { _, _ ->
                 AlertDialog.Builder(activity).setTitle("Restaurar aparência?")

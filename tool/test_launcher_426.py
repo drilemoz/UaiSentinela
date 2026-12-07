@@ -18,7 +18,7 @@ class Launcher426(unittest.TestCase):
             self.assertIn(marker,s)
     def test_only_desktop_uses_cells(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('private val sparse: Boolean get() = appearance.desktop && !drawer','if (sparse) cells.size else items.size','if (sparse) cells.getOrNull(position) else items.getOrNull(position)', 'favorites.placeAt(drag.component, grid.pointToPosition', 'chooseCellApp(position)', 'favorites.slots().getOrNull(position) == null'):
+        for marker in ('private val sparse: Boolean get() = appearance.desktop && !drawer','if (sparse) LauncherGridPolicy.paddedCount(cells.size, gridColumns) else items.size','if (sparse) cells.getOrNull(logicalPosition(position)) else items.getOrNull(position)', 'favorites.placeAt(drag.component, workspaceDropPosition', 'chooseCellApp(adapter.logicalPosition(position))', 'favorites.slots().getOrNull(position) == null'):
             self.assertIn(marker,s)
     def test_recycled_icons_invalidated(self):
         s=(L/'LauncherActivity.kt').read_text()

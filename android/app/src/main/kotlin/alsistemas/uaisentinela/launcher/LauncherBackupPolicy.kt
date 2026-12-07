@@ -7,8 +7,8 @@ internal object LauncherBackupPolicy {
     val sections = listOf("launcher_home", "launcher_names", "launcher_appearance", "launcher_widgets", "launcher_gestures")
     private val pageKey = Regex("favorites(?:_page_[1-4])?(?:_cells_v1)?")
     private val boolAppearance = setOf("showLabels", "showDock", "dockLabels", "dockBackground", "showBattery", "desktop", "systemWallpaper")
-    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade")
-    private val stringAppearance = setOf("theme", "layoutStyle")
+    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows")
+    private val stringAppearance = setOf("theme", "layoutStyle", "drawerMode", "iconPack")
     fun allowed(section: String, key: String): Boolean = when(section) {
         "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders") || pageKey.matches(key)
         "launcher_names" -> key in setOf("clock_visible", "clock_x", "clock_y", "clock_size") || (key.startsWith("name:") && component(key.removePrefix("name:")))
@@ -37,7 +37,10 @@ internal object LauncherBackupPolicy {
                 in boolAppearance -> value is Boolean
                 "theme" -> value in listOf("inherit", "system", "light", "dark")
                 "layoutStyle" -> value in listOf("panel", "compact")
-                "iconSize" -> value in listOf(36,44,52,56)
+                "iconSize", "drawerIconSize" -> value in LauncherGridPolicy.sizes
+                "homeRows", "drawerRows" -> value in LauncherGridPolicy.rows
+                "drawerMode" -> value in LauncherGridPolicy.modes
+                "iconPack" -> value is String && LauncherGridPolicy.validPack(value)
                 "homeColumns", "drawerColumns" -> value in listOf(0,3,4,5,6)
                 "wallpaperShade" -> value in listOf(0,20,35,55,70)
                 else -> false

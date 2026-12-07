@@ -6,7 +6,7 @@ NATIVE = ROOT / 'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Launcher408(unittest.TestCase):
     def test_preferences_separate_and_validated(self):
         s = (NATIVE/'LauncherAppearance.kt').read_text()
-        for marker in ('"launcher_appearance"', 'Context.MODE_PRIVATE', 'listOf(36, 44, 52, 56)', 'listOf(0, 3, 4, 5, 6)', 'it in sizes', 'it in columns', 'it in themes', 'requested.coerceIn(1, capacity)'):
+        for marker in ('"launcher_appearance"', 'Context.MODE_PRIVATE', 'LauncherGridPolicy.sizes', 'listOf(0, 3, 4, 5, 6)', 'it in sizes', 'it in columns', 'it in themes'):
             self.assertIn(marker, s)
         self.assertNotIn('"launcher_home"', s)
         self.assertNotIn('.clear()', s)
@@ -23,7 +23,7 @@ class Launcher408(unittest.TestCase):
         self.assertNotIn('favorites.clear()', s)
     def test_applied_to_home_and_drawer(self):
         s = (NATIVE/'LauncherActivity.kt').read_text()
-        for marker in ('if (drawer) appearance.drawerColumns else appearance.homeColumns', 'LauncherAppearance.effectiveColumns', 'grid.addOnLayoutChangeListener', 'dp(appearance.iconSize)', 'appearance.iconSize.coerceAtMost(48)', 'drawer || appearance.showLabels', 'tile.contentDescription = app.label', 'appearance.dockLabels', 'appearance.dockBackground', 'drawer || !appearance.showDock', 'if (!batteryVisible()) return', 'next.save(this); recreate()', 'nextAppearance != appearance'):
+        for marker in ('if (drawer) appearance.drawerColumns else appearance.homeColumns', 'LauncherGridPolicy.columns', 'grid.addOnLayoutChangeListener', 'dp(tileIconSize())', 'appearance.iconSize.coerceAtMost(48)', 'drawer || appearance.showLabels', 'tile.contentDescription = app.label', 'appearance.dockLabels', 'appearance.dockBackground', 'drawer || !appearance.showDock', 'if (!batteryVisible()) return', 'next.save(this); recreate()', 'nextAppearance != appearance'):
             self.assertIn(marker, s)
     def test_mirrors(self):
         for f in NATIVE.glob('*.kt'):

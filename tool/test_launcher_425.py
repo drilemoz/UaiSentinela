@@ -11,14 +11,14 @@ class Drawer425(unittest.TestCase):
     def test_cached_local_search(self):
         s=(L/'LauncherActivity.kt').read_text()
         self.assertIn('if (changed) refreshAppNames()',s)
-        self.assertIn('if (drawer) { filterDrawer(); grid.setSelection(0) }',s)
+        self.assertIn('if (drawer) { drawerPage = 0; filterDrawer(); renderPages(); grid.setSelection(0) }',s)
         part=s.split('private fun filterDrawer()')[1].split('private fun showDrawerIndex()')[0]
         self.assertIn('LauncherDrawerPolicy.filter(drawerEntries, query)',part)
         for marker in ('renderDock()', 'renderFolders()', 'renderPages()', 'loadApps('):
             self.assertNotIn(marker,part)
     def test_index_uses_current_results(self):
         s=(L/'LauncherActivity.kt').read_text()
-        self.assertEqual(s.count('LauncherDrawerPolicy.sections(adapter.items.map { it.label })'),2)
+        self.assertEqual(s.count('LauncherDrawerPolicy.sections(adapter.drawerResults.map { it.label })'),2)
         self.assertIn('grid.setSelection(position)',s)
         self.assertIn('drawerIndex.isEnabled = adapter.items.isNotEmpty()',s)
         self.assertIn('grid.isFastScrollEnabled = drawer',s)
