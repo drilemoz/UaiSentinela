@@ -20,7 +20,7 @@ class LauncherSync456(unittest.TestCase):
         s=(T/'LauncherSyncClient.kt').read_text(); c=(T/'LauncherSyncCenter.kt').read_text()
         self.assertIn('saved.getString("deviceId") == link.deviceId && saved.getString("origin") == link.origin',s)
         self.assertIn('reportFile(context).delete()',s)
-        self.assertIn('setTitle("Enviar relatório a $origin?")',c)
+        self.assertIn('setTitle("O que deseja enviar?")',c)
         self.assertIn('setPositiveButton("Enviar")',c)
         self.assertIn('409 -> "Conflito de sequência.',c)
         self.assertNotIn('postDelayed(',c)

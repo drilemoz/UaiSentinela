@@ -43,7 +43,7 @@ internal class LauncherPeriodicSync(private val activity: Activity, private val 
         disabledInMemory = false
         reviewRequired = false
         generation++
-        nextAt = 0L
+        nextAt = SystemClock.elapsedRealtime()
         status = "Sincronização periódica autorizada."
         schedule()
         changed?.invoke()
@@ -59,6 +59,10 @@ internal class LauncherPeriodicSync(private val activity: Activity, private val 
         status = "Sincronização periódica desativada."
         changed?.invoke()
     }
+    fun nextEstimatedAt(): Long? = if (active && !reviewRequired && options() != null && nextAt > 0L)
+        System.currentTimeMillis() + (nextAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L) else null
+    fun canSyncNow() = active && !reviewRequired && options() != null
+    fun syncNow() { if (canSyncNow()) attempt() }
     fun resume() { active = true; schedule() }
     fun pause() { active = false; generation++; handler.removeCallbacks(tick) }
     private fun schedule() {

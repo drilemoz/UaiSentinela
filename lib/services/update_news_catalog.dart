@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.468', build: 468);
+      AppBuildVersion(version: '1.0.469', build: 469);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.468', build: 468),
+      version: AppBuildVersion(version: '1.0.469', build: 469),
       changes: <String>[
-        'Botões explícitos para abrir painel, colar e limpar convite.',
-        'Instruções separam convite temporário de credencial técnica.',
-        'Abertura direta da central de sincronização no painel.',
+        'Central AL Sistemas compacta, com ajuda contextual e ações lado a lado.',
+        'Aplicativos com ícones, busca, filtros e revisão antes do envio.',
+        'Sincronização imediata autorizada e intervalos de 5 e 10 minutos quando aceitos pelo painel.',
       ],
     ),
   ]);

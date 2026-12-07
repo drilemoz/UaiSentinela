@@ -7,7 +7,8 @@ import java.util.Locale
 /** Local preparation only. This descriptor is not a negotiated server protocol. */
 internal object LauncherSyncPolicy {
     const val DEFAULT_ORIGIN = "https://painel.iguatama.online"
-    val intervals = listOf(15, 30, 60, 120, 240, 480, 1440)
+    val legacyIntervals = listOf(15, 30, 60, 120, 240, 480, 1440)
+    val intervals = listOf(5, 10) + legacyIntervals
     const val SCHEMA = 1
     const val APP_ID = "alsistemas.uaisentinela"
 

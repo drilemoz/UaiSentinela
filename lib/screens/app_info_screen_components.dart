@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release469 = _ReleaseCard(
+          version: '1.0.469',
+          current: true,
+          changes: [
+            'Central AL Sistemas compacta, com ajuda contextual e ações lado a lado.',
+            'Aplicativos com ícones, busca, filtros e revisão antes do envio.',
+            'Sincronização imediata autorizada e intervalos de 5 e 10 minutos quando aceitos pelo painel.',
+          ],
+        );
+
 const _release468 = _ReleaseCard(
           version: '1.0.468',
-          current: true,
+          current: false,
           changes: [
             'Botões explícitos para abrir painel, colar e limpar convite.',
             'Instruções separam convite temporário de credencial técnica.',

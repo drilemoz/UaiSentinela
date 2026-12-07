@@ -365,7 +365,7 @@ internal object LauncherSyncClient {
         save(context, link)
         return link
     }
-    fun capabilities(context: Context, origin: String): Int {
+    fun capabilities(context: Context, origin: String, onIntervals: (List<Int>) -> Unit = {}): Int {
         val link = checkNotNull(read(context))
         require(link.origin == origin)
         requireCurrent(link)
@@ -374,6 +374,10 @@ internal object LauncherSyncClient {
         require(result.getString("appId") == SERVER_APP_ID && result.getInt("protocol") == 1)
         val operations = result.getJSONArray("operations")
         require((0 until operations.length()).any { operations.optString(it) == "report" })
+        val announced = result.optJSONArray("reportIntervals")
+        val supported = if (announced == null) LauncherSyncPolicy.legacyIntervals else
+            LauncherSyncPolicy.intervals.filter { interval -> (0 until announced.length()).any { announced.opt(it) == interval } }
+        onIntervals(supported)
         return result.getJSONArray("reportExtensions").length()
     }
 }

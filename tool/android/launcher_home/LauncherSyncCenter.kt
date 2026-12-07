@@ -16,6 +16,14 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.widget.CheckBox
+import android.widget.ImageView
+import android.widget.ListView
+import android.widget.BaseAdapter
+import android.view.ViewGroup
+import android.view.Gravity
+import android.text.TextWatcher
+import android.text.Editable
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.graphics.Color
@@ -109,12 +117,49 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             parent.addView(child, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
         fun action(value: String, primary: Boolean = false) = Button(ui).apply {
-            text = value; textSize = 14f; isAllCaps = false; minimumHeight = dp(48)
+            text = value; textSize = 13f; isAllCaps = false; minimumHeight = dp(48); elevation = 0f; stateListAnimator = null; setPadding(dp(8), dp(4), dp(8), dp(4))
             backgroundTintList = null
             background = design.interactive(ui, if (primary) design.primary else design.raised, 12, !primary)
             val foreground = if (primary) (if (design.dark) Color.BLACK else Color.WHITE) else design.text
             setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(design.muted, foreground)))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        }
+        fun row(vararg views: View) = LinearLayout(ui).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            views.forEachIndexed { index, view ->
+                addView(view, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    if (index > 0) marginStart = dp(8)
+                })
+            }
+        }
+        fun styleDialog(d: AlertDialog) {
+            d.window?.setBackgroundDrawable(design.shape(ui, design.surface, 20, false))
+            for (which in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
+                d.getButton(which)?.apply { isAllCaps = false; setTextColor(design.primary); minimumHeight = dp(48) }
+            }
+        }
+        fun AlertDialog.Builder.showStyled(): AlertDialog = create().also { d -> d.show(); styleDialog(d) }
+        fun info(title: String, message: String) = action("?").apply {
+            contentDescription = "Ajuda: $title"
+            setOnClickListener { AlertDialog.Builder(ui).setTitle(title).setMessage(message).setPositiveButton("Entendi", null).showStyled() }
+        }
+        fun section(title: String, helpButton: View) = LinearLayout(ui).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label(title, 16f).apply { setTypeface(null, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(helpButton, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }
+        fun choices(names: Array<String>, descriptions: Array<String>, picks: BooleanArray): ScrollView {
+            val list = column().apply { setPadding(dp(16), dp(4), dp(16), dp(4)) }
+            names.forEachIndexed { index, name ->
+                val check = CheckBox(ui).apply {
+                    text = name; textSize = 14f; setTextColor(design.text); isChecked = picks[index]
+                    minimumHeight = dp(44); buttonTintList = ColorStateList.valueOf(design.primary)
+                    setOnCheckedChangeListener { _, value -> picks[index] = value }
+                }
+                list.addView(check)
+                list.addView(label(descriptions[index], 12f, design.muted).apply { setPadding(dp(36), 0, 0, dp(8)) })
+            }
+            return ScrollView(ui).apply { addView(list) }
         }
         fun field(hintText: String, secret: Boolean = false) = EditText(ui).apply {
             hint = hintText; textSize = 14f; setSingleLine(true)
@@ -126,7 +171,6 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
         }
         val content = label("", 14f)
-        val heading = label("AL Sistemas", 22f).apply { setTypeface(null, Typeface.BOLD) }
         val connection = label("", 18f).apply { setTypeface(null, Typeface.BOLD) }
         val serverInput = field("Endereço HTTPS do servidor").apply {
             setText(runCatching { serverOrigin() }.getOrNull() ?: LauncherSyncPolicy.DEFAULT_ORIGIN)
@@ -137,50 +181,57 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO; isSaveEnabled = false
             if (scannedCode != null && LauncherSyncClient.validCode(scannedCode)) setText(scannedCode)
         }
-        val scanQr = action("Ler QR Code do convite")
-        val pasteInvite = action("Colar código do convite")
+        val scanQr = action("Ler QR Code")
+        val pasteInvite = action("Colar código")
         val clearInvite = action("Limpar código")
         val pair = action("Conectar ao AL Sistemas", true)
         val openPanel = action("1. Abrir painel e gerar convite")
-        val checkServer = action("Verificar conexão autenticada")
-        val sendReport = action("Enviar relatório", true)
-        val diagnose = action("Diagnóstico da sincronização")
+        val checkServer = action("Verificar")
+        val sendReport = action("Escolher dados")
+        val diagnose = action("Diagnóstico")
+        val syncNow = action("Sincronizar agora", true)
+        val lastSync = label("", 13f, design.muted)
         val periodicSummary = label("", 13f, design.muted)
-        val configurePeriodic = action("Configurar sincronização periódica")
-        val stopPeriodic = action("Desativar sincronização periódica")
+        val configurePeriodic = action("Configurar")
+        val stopPeriodic = action("Desativar")
         val forget = action("Esquecer vínculo local")
-        val help = action("?  Como conectar e compartilhar")
-        val advanced = action("Configurações avançadas")
+        val help = action("?").apply { contentDescription = "Como conectar e compartilhar" }
+        val advanced = action("Avançado ▾")
         val technical = label("", 13f, design.muted).apply { setTextIsSelectable(true) }
         val closeButton = action("Fechar")
         var status = "Nenhuma consulta nesta abertura."
         var running = false
+        var authenticated = false
+        val supportedIntervals = java.util.concurrent.atomic.AtomicReference(LauncherSyncPolicy.legacyIntervals)
         var expanded = false
         val setup = card().apply {
             addView(label("Vincular aparelho", 17f))
             addView(label("Gere um convite temporário (10 min). Não use a credencial técnica de 90 dias.", 13f, design.muted))
             addView(openPanel)
             addView(label("2. No mesmo celular, copie o convite no painel e toque em Colar. Em outro aparelho, leia o QR.", 13f, design.muted))
-            addView(scanQr); addView(pasteInvite); addView(invite); addView(clearInvite)
+            addView(row(scanQr, pasteInvite)); addView(invite); addView(clearInvite)
             addView(label("3. Confirme o vínculo", 13f, design.muted)); addView(pair)
         }
         val reports = card().apply {
-            addView(label("Sincronização", 17f))
-            addView(label("Escolha os dados antes de cada envio. Aplicativos exigem seleção individual.", 13f, design.muted))
-            addView(sendReport); addView(checkServer); addView(diagnose)
-            addView(periodicSummary); addView(configurePeriodic); addView(stopPeriodic)
+            addView(section("Enviar agora", info("Envio manual", "Escolha as categorias e confirme. Localização e aplicativos exigem revisão a cada envio. Um relatório novo remove as categorias omitidas no servidor.")))
+            addView(lastSync)
+            addView(syncNow)
+            addView(sendReport)
+            addView(row(checkServer, diagnose))
+            addView(section("Sincronização automática", info("Sincronização automática", "Somente dados técnicos autorizados, com launcher visível e internet validada. Localização e aplicativos são sempre manuais. Omitir dados ou histórico em um novo relatório remove os registros correspondentes do servidor.")))
+            addView(periodicSummary); addView(row(configurePeriodic, stopPeriodic))
         }
         val advancedContent = column().apply {
-            addView(serverInput); addView(save); addView(clear); addView(technical); addView(forget)
+            addView(serverInput); addView(row(save, clear)); addView(technical); addView(forget)
             visibility = View.GONE
         }
         val layout = column().apply {
             background = design.shape(ui, design.background, 20, false)
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            addView(heading); addView(label("Central de sincronização", 13f, design.muted))
+            addView(section("AL Sistemas", help)); addView(label("Central de sincronização", 13f, design.muted))
             addCard(this, card().apply { addView(connection); addView(content) })
             addCard(this, setup); addCard(this, reports)
-            addCard(this, card().apply { addView(advanced); addView(advancedContent); addView(help) })
+            addCard(this, card().apply { addView(advanced); addView(advancedContent) })
             addView(closeButton)
         }
         val scroll = ScrollView(ui).apply { addView(layout); isFillViewport = true }
@@ -198,13 +249,13 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                 running -> "Conectando…"
                 link.isFailure || saved.isFailure -> "Configuração indisponível"
                 connected && expired -> "Vínculo vencido"
-                connected && (status.startsWith("Conexão autenticada confirmada") || status.startsWith("Vínculo confirmado")) -> "Conectado"
+                connected && authenticated -> "Conectado"
                 connected -> "Vínculo local salvo"
                 linked != null -> "Endereço divergente"
                 else -> "Não vinculado"
             }
             connection.setTextColor(if (connection.text == "Conectado") design.green else design.text)
-            content.text = "Servidor: ${origin ?: LauncherSyncPolicy.DEFAULT_ORIGIN}\n$status\n${network().label}"
+            content.text = "Servidor: ${origin ?: LauncherSyncPolicy.DEFAULT_ORIGIN}\n${if (authenticated && status.startsWith("Conexão autenticada confirmada")) "Conexão autenticada" else status}\n${network().label}"
             technical.text = buildString {
                 appendLine(if (periodic.options() == null) "Sincronização: envio manual; sem coleta automática" else "Sincronização periódica em primeiro plano")
                 appendLine(if (saved.isFailure) "Endereço indisponível" else "Servidor configurado: ${origin ?: "não verificado"}")
@@ -227,7 +278,18 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             sendReport.isEnabled = checkServer.isEnabled
             diagnose.isEnabled = !running && connected
             val config = periodic.options()
-            periodicSummary.text = if (config == null) "Periódica: desativada" else "Periódica: a cada ${config.minutes} min, somente com launcher visível.\nHistórico: ${if (config.history) "autorizado" else "desativado"}.\n${periodic.status}"
+            periodicSummary.text = if (config == null) "Desativada" else "A cada ${config.minutes} min · launcher visível\nHistórico: ${if (config.history) "autorizado" else "desativado"}\n${periodic.status}"
+            val receipt = if (!running && connected && origin != null) runCatching { LauncherSyncClient.deliveryStatus(activity, origin) }.getOrNull() else null
+            val confirmed = receipt?.confirmedAt?.let { raw -> runCatching {
+                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date.from(java.time.Instant.parse(raw)))
+            }.getOrNull() }
+            lastSync.text = "Último envio confirmado: ${confirmed ?: "ainda não registrado"}" + if (receipt?.pendingSequence != null) " · pendente" else ""
+            periodic.nextEstimatedAt()?.let { time ->
+                lastSync.append("\nPróxima tentativa prevista: " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(time)))
+            }
+            syncNow.visibility = if (config != null) View.VISIBLE else View.GONE
+            sendReport.text = if (config == null) "Enviar relatório" else "Escolher dados"
+            syncNow.isEnabled = !running && connected && !expired && periodic.canSyncNow()
             configurePeriodic.isEnabled = !running && connected && !expired
             stopPeriodic.visibility = if (config != null) View.VISIBLE else View.GONE
             forget.visibility = if (linked != null || link.isFailure) View.VISIBLE else View.GONE
@@ -243,12 +305,12 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         advanced.setOnClickListener {
             expanded = !expanded
             advancedContent.visibility = if (expanded) View.VISIBLE else View.GONE
-            advanced.text = if (expanded) "Ocultar configurações avançadas" else "Configurações avançadas"
+            advanced.text = if (expanded) "Avançado ▴" else "Avançado ▾"
         }
         help.setOnClickListener {
             AlertDialog.Builder(ui).setTitle("Como conectar")
                 .setMessage("No painel AL Sistemas 3.0.89, escolha Uai Sentinela em Gerar convite / QR Code. Copie o convite temporário e toque em Colar código neste celular, ou leia o QR exibido em outro aparelho. Não use a credencial técnica de 90 dias. Confirme o vínculo. O endereço padrão pode ser alterado nas configurações avançadas. O primeiro relatório não contém telemetria. Depois, escolha os dados a cada envio ou autorize relatórios técnicos periódicos enquanto o launcher estiver visível. Localização e aplicativos são sempre manuais. Não há execução remota.")
-                .setPositiveButton("Entendi", null).show()
+                .setPositiveButton("Entendi", null).showStyled()
         }
         fun execute(reportAction: Boolean = false, action: () -> String) {
             if (!LauncherSyncClient.begin()) {
@@ -282,6 +344,8 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                 activity.runOnUiThread {
                     running = false
                     if (dialog === sheet && sheet.isShowing && !activity.isDestroyed) {
+                        if (message.startsWith("Conexão autenticada confirmada") || message.startsWith("Vínculo confirmado")) authenticated = true
+                        if (message.contains("HTTP 401") || message.contains("Credencial inválida") || message.contains("Acesso recusado")) authenticated = false
                         status = message
                         render()
                     }
@@ -345,7 +409,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                         createId(); saveServer(origin)
                         LauncherSyncClient.pair(activity.applicationContext, origin, code)
                         try {
-                            LauncherSyncClient.capabilities(activity.applicationContext, origin)
+                            LauncherSyncClient.capabilities(activity.applicationContext, origin) { supportedIntervals.set(it) }
                             val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
                             val receipt = LauncherSyncClient.report(activity.applicationContext, origin, version, false, false, false, false)
                             "Vínculo confirmado · relatório inicial ${receipt.sequence} aceito."
@@ -353,11 +417,11 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                             "Vínculo salvo; verificação ou relatório inicial não confirmado. Use Verificar conexão ou Enviar relatório sem categorias para tentar novamente."
                         }
                     }
-                }.show()
+                }.showStyled()
         }
         checkServer.setOnClickListener {
             val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
-            execute { val count = LauncherSyncClient.capabilities(activity.applicationContext, origin); "Conexão autenticada confirmada · protocolo 1 · $count extensões anunciadas." }
+            execute { val count = LauncherSyncClient.capabilities(activity.applicationContext, origin) { supportedIntervals.set(it) }; "Conexão autenticada confirmada · protocolo 1 · $count extensões anunciadas." }
         }
         diagnose.setOnClickListener {
             val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
@@ -384,21 +448,15 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             AlertDialog.Builder(ui).setTitle("Diagnóstico da sincronização").setMessage(detail)
                 .setNegativeButton("Fechar", null).setPositiveButton("Verificar conexão") { _, _ ->
                     if (dialog === sheet && sheet.isShowing) checkServer.performClick()
-                }.show()
+                }.showStyled()
         }
+        syncNow.setOnClickListener { periodic.syncNow(); render() }
         sendReport.setOnClickListener {
             val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
             val selected = booleanArrayOf(false, false, false, false, false, false, false)
-            AlertDialog.Builder(ui).setTitle("Enviar relatório a $origin?")
-                .setMultiChoiceItems(arrayOf(
-                    "Bateria básica: nível, temperatura e carregamento",
-                    "Bateria avançada: tensão, corrente, carga restante, saúde, fonte, estado e tecnologia",
-                    "Recursos: RAM, armazenamento interno e processador",
-                    "Rede: tipo, internet validada, rede tarifada, sinal Wi-Fi e banda estimada",
-                    "Localização aproximada: amostra pontual com prévia",
-                    "Aplicativos: escolha individual e revisão",
-                    "Histórico técnico: bateria básica e/ou recursos por até 7 dias"
-                ), selected) { _, which, checked -> selected[which] = checked }
+            val names = arrayOf("Bateria básica", "Bateria avançada", "RAM, armazenamento e processador", "Rede e conectividade", "Localização aproximada", "Aplicativos", "Histórico técnico")
+            AlertDialog.Builder(ui).setTitle("O que deseja enviar?")
+                .setView(choices(names, arrayOf("Nível, temperatura e carregamento", "Tensão, corrente, carga, saúde, fonte, estado e tecnologia", "Memória e espaço disponíveis; modelo e núcleos da CPU", "Conexão, internet validada, tarifa, sinal Wi-Fi e banda estimada", "Amostra pontual com prévia", "Escolha individual e revisão", "Bateria e/ou recursos: até 50 amostras em 7 dias"), selected))
                 .setNegativeButton("Cancelar", null).setPositiveButton("Enviar") { _, _ ->
                     if (dialog !== sheet || !sheet.isShowing) return@setPositiveButton
                     if (selected[6] && !selected[0] && !selected[2]) {
@@ -409,7 +467,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                     if (selected[4] && location == null) {
                         AlertDialog.Builder(ui).setTitle("Localização indisponível")
                             .setMessage("Verifique a permissão de localização nas configurações do Android. É necessária uma amostra recente de rede já disponível. Nenhum relatório foi enviado. Se houver pendência incompatível ou expirada, revogue o vínculo no painel e esqueça-o aqui.")
-                            .setPositiveButton("Fechar", null).show()
+                            .setPositiveButton("Fechar", null).showStyled()
                         return@setPositiveButton
                     }
                     val preview = location?.let {
@@ -423,8 +481,20 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                             "${item.optString("label", "")} · ${item.getString("packageName")} · versão ${item.optString("versionName", "—")} (${item.optString("versionCode", "—")})"
                         }
                     }.orEmpty()
-                    AlertDialog.Builder(ui).setTitle("Confirmar envio?")
-                        .setMessage("O relatório contém versão, sequência e contadores zerados, além das categorias selecionadas. Um relatório pendente só será repetido com a mesma seleção. O servidor remove categorias omitidas em um novo relatório. Histórico somente se selecionado: até 50 amostras dos últimos 7 dias de bateria básica e/ou recursos. Omiti-lo em novo relatório remove o histórico do servidor. Se houver pendência periódica compatível, a confirmação também autoriza repetir o intervalo original.$preview$appPreview")
+                    val summary = names.filterIndexed { index, _ -> selected[index] }.joinToString("\n") { "✓ $it" }.ifEmpty { "Somente identificação técnica do relatório" }
+                    val details = "Versão, sequência e contadores zerados também são enviados. Reenvio exige a mesma seleção. Uma pendência periódica compatível mantém o intervalo original. Histórico: até 50 amostras em 7 dias.$appPreview"
+                    val confirmation = column().apply {
+                        setPadding(dp(20), dp(8), dp(20), dp(8))
+                        addView(label("Destino: $origin", 13f, design.muted))
+                        addView(card().apply { addView(label(summary)) })
+                        addView(label("Um novo relatório remove dados e histórico omitidos do servidor.", 13f))
+                        if (preview.isNotEmpty()) addView(label(preview.trim(), 13f))
+                        if (applications != null) addView(label(applications.getJSONArray("items").let { items -> (0 until items.length()).joinToString("\n") { items.getJSONObject(it).optString("label") } }, 13f))
+                        periodic.options()?.let { addView(label("Automática: ${it.minutes} min · somente launcher visível", 13f, design.muted)) }
+                        addView(section("Detalhes do relatório", info("Detalhes do relatório", details)))
+                    }
+                    AlertDialog.Builder(ui).setTitle("Enviar relatório agora?")
+                        .setView(ScrollView(ui).apply { addView(confirmation) })
                         .setNegativeButton("Cancelar", null).setPositiveButton("Confirmar") confirm@{ _, _ ->
                     if (dialog !== sheet || !sheet.isShowing) return@confirm
                     execute(reportAction = true) {
@@ -434,7 +504,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                         if (receipt.duplicate) "Relatório ${receipt.sequence} já aceito anteriormente; confirmação recuperada."
                         else "Relatório ${receipt.sequence} aceito pelo servidor."
                     }
-                        }.show()
+                        }.showStyled()
                     }
                     if (!selected[5]) { confirmReport(null); return@setPositiveButton }
                     val catalog = runCatching { LauncherApps.load(activity).distinctBy { it.component.packageName } }.getOrElse {
@@ -443,16 +513,75 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                     }
                     val packages = catalog.map { it.component.packageName }
                     val picks = BooleanArray(catalog.size)
-                    val picker = AlertDialog.Builder(ui).setTitle("Escolha até ${LauncherSyncClient.MAX_SELECTED_APPS} aplicativos")
-                        .setMultiChoiceItems(catalog.map { "${it.label} · ${it.component.packageName}" }.toTypedArray(), picks) { d, index, checked ->
-                            picks[index] = checked
-                            if (checked && picks.count { it } > LauncherSyncClient.MAX_SELECTED_APPS) {
-                                picks[index] = false
-                                (d as AlertDialog).listView.setItemChecked(index, false)
-                                Toast.makeText(activity, "Limite de seleção atingido", Toast.LENGTH_SHORT).show()
+                    val counter = label("0 de ${LauncherSyncClient.MAX_SELECTED_APPS} selecionados", 13f, design.muted)
+                    val search = field("Buscar aplicativo").apply { inputType = InputType.TYPE_CLASS_TEXT }
+                    var visible = catalog.indices.toList()
+                    val icons = mutableMapOf<Int, android.graphics.drawable.Drawable?>()
+                    val systemApps = catalog.map { app -> runCatching {
+                        val flags = activity.packageManager.getApplicationInfo(app.component.packageName, 0).flags
+                        flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                    }.getOrNull() }
+                    var filter = 0
+                    lateinit var adapter: BaseAdapter
+                    fun updateCount() { counter.text = "${picks.count { it }} de ${LauncherSyncClient.MAX_SELECTED_APPS} selecionados" }
+                    adapter = object : BaseAdapter() {
+                        override fun getCount() = visible.size
+                        override fun getItem(position: Int) = catalog[visible[position]]
+                        override fun getItemId(position: Int) = visible[position].toLong()
+                        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                            val index = visible[position]
+                            val app = catalog[index]
+                            return LinearLayout(ui).apply {
+                                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                                minimumHeight = dp(56); setPadding(dp(8), dp(4), dp(8), dp(4))
+                                val image = ImageView(ui).apply {
+                                    setImageDrawable(icons.getOrPut(index) { runCatching { activity.packageManager.getActivityIcon(app.component) }.getOrElse { activity.packageManager.defaultActivityIcon } })
+                                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                                }
+                                addView(image, LinearLayout.LayoutParams(dp(36), dp(36)))
+                                val check = CheckBox(ui).apply {
+                                    text = app.label; textSize = 14f; setTextColor(design.text); isChecked = picks[index]
+                                    buttonTintList = ColorStateList.valueOf(design.primary)
+                                    setOnCheckedChangeListener { button, checked ->
+                                        if (checked && !picks[index] && picks.count { it } >= LauncherSyncClient.MAX_SELECTED_APPS) {
+                                            button.isChecked = false
+                                            Toast.makeText(activity, "Limite de seleção atingido", Toast.LENGTH_SHORT).show()
+                                        } else { picks[index] = checked; updateCount() }
+                                    }
+                                }
+                                addView(check, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
                             }
-                        }.setNegativeButton("Cancelar", null).setPositiveButton("Revisar", null).create()
-                    picker.show()
+                        }
+                    }
+                    val list = ListView(ui).apply { this.adapter = adapter; dividerHeight = dp(1) }
+                    fun refreshList() {
+                        visible = catalog.indices.filter { i ->
+                            catalog[i].label.contains(search.text.toString(), ignoreCase = true) &&
+                                (filter == 0 || (filter == 1 && systemApps[i] == false) || (filter == 2 && systemApps[i] == true))
+                        }
+                        adapter.notifyDataSetChanged()
+                    }
+                    val filters = arrayOf(action("Todos"), action("Usuário"), action("Sistema"))
+                    fun renderFilters() { filters.forEachIndexed { i, b -> b.text = (if (filter == i) "✓ " else "") + arrayOf("Todos", "Usuário", "Sistema")[i] } }
+                    filters.forEachIndexed { i, b -> b.setOnClickListener { filter = i; renderFilters(); refreshList() } }
+                    renderFilters()
+                    search.addTextChangedListener(object : TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            refreshList()
+                        }
+                        override fun afterTextChanged(s: Editable?) = Unit
+                    })
+                    val pickerContent = column().apply {
+                        setPadding(dp(16), dp(4), dp(16), dp(4))
+                        addView(search)
+                        addView(row(*filters))
+                        addView(row(counter, action("Limpar").apply { setOnClickListener { picks.fill(false); updateCount(); adapter.notifyDataSetChanged() } }))
+                        addView(list, LinearLayout.LayoutParams(-1, dp(300).coerceAtMost(activity.resources.displayMetrics.heightPixels / 3)))
+                    }
+                    val picker = AlertDialog.Builder(ui).setTitle("Selecionar aplicativos")
+                        .setView(pickerContent).setNegativeButton("Cancelar", null).setPositiveButton("Revisar", null).create()
+                    picker.show(); styleDialog(picker)
                     picker.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         if (dialog !== sheet || !sheet.isShowing) { picker.dismiss(); return@setOnClickListener }
                         val chosen = packages.filterIndexed { i, _ -> picks[i] }
@@ -467,27 +596,42 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                         picker.dismiss()
                         confirmReport(sample)
                     }
-                }.show()
+                }.showStyled()
         }
         configurePeriodic.setOnClickListener {
             val link = runCatching { LauncherSyncClient.read(activity) }.getOrNull() ?: return@setOnClickListener
-            val intervals = LauncherSyncPolicy.intervals
+            val intervals = supportedIntervals.get()
+            if (intervals.isEmpty()) { Toast.makeText(activity, "Servidor não anuncia intervalos compatíveis", Toast.LENGTH_LONG).show(); return@setOnClickListener }
             val current = periodic.options()
-            var chosen = intervals.indexOf(current?.minutes ?: 30).coerceAtLeast(0)
+            var chosen = intervals.indexOf(current?.minutes ?: 15).let { if (it >= 0) it else intervals.indexOf(15).coerceAtLeast(0) }
+            val intervalGrid = column().apply { setPadding(dp(16), dp(8), dp(16), dp(8)) }
+            val intervalButtons = intervals.map { value -> action(if (value < 60) "$value min" else "${value / 60} h") }
+            fun renderIntervals() { intervalButtons.forEachIndexed { index, b ->
+                val value = intervals[index]
+                b.text = (if (index == chosen) "✓ " else "") + if (value < 60) "$value min" else "${value / 60} h"
+                b.contentDescription = (if (index == chosen) "Selecionado: " else "") + if (value < 60) "$value minutos" else if (value == 60) "1 hora" else "${value / 60} horas"
+            } }
+            intervalButtons.forEachIndexed { i, b -> b.setOnClickListener { chosen = i; renderIntervals() } }
+            intervalButtons.chunked(3).forEach { group -> intervalGrid.addView(row(*group.toTypedArray())) }
+            intervalGrid.addView(label("Somente com launcher visível. Menores intervalos aumentam o número de envios.", 13f, design.muted))
+            if (5 !in intervals || 10 !in intervals) intervalGrid.addView(label("5 e 10 min exigem painel 3.0.90 e conexão verificada.", 12f, design.muted))
+            renderIntervals()
             AlertDialog.Builder(ui).setTitle("Intervalo de sincronização")
-                .setSingleChoiceItems(intervals.map { if (it < 60) "$it minutos" else "${it / 60} horas" }.toTypedArray(), chosen) { _, index -> chosen = index }
+                .setView(intervalGrid)
                 .setNegativeButton("Cancelar", null).setPositiveButton("Continuar") interval@{ _, _ ->
                     if (dialog !== sheet || !sheet.isShowing) return@interval
                     val picks = BooleanArray(5) { if (it == 4) current?.history ?: false else current?.selected(it) ?: false }
                     AlertDialog.Builder(ui).setTitle("Dados técnicos periódicos")
-                        .setMultiChoiceItems(arrayOf("Bateria básica", "Bateria avançada", "RAM, armazenamento e processador", "Rede e conectividade", "Histórico técnico (até 7 dias)"), picks) { _, index, checked -> picks[index] = checked }
+                        .setView(choices(arrayOf("Bateria básica", "Bateria avançada", "RAM, armazenamento e processador", "Rede e conectividade", "Histórico técnico"), arrayOf("Carga e temperatura", "Tensão, corrente e saúde", "Memória, espaço e CPU", "Tipo, sinal Wi-Fi e banda estimada", "Até 50 amostras em 7 dias"), picks))
                         .setNegativeButton("Cancelar", null).setPositiveButton("Revisar") scope@{ _, _ ->
                             if (dialog !== sheet || !sheet.isShowing) return@scope
                             val mask = (0 until 4).filter { picks[it] }.fold(0) { a, i -> a or (1 shl i) }
                             if (picks[4] && !picks[0] && !picks[2]) { Toast.makeText(activity, "Histórico exige bateria básica ou recursos", Toast.LENGTH_LONG).show(); return@scope }
                             if (mask == 0) { Toast.makeText(activity, "Selecione ao menos uma categoria", Toast.LENGTH_SHORT).show(); return@scope }
                             AlertDialog.Builder(ui).setTitle("Autorizar sincronização periódica?")
-                                .setMessage("Enviar os dados técnicos selecionados a ${link.origin} a cada ${intervals[chosen]} minutos, somente enquanto o launcher estiver visível e a internet validada. Histórico: ${if (picks[4]) "autorizado (até 50 amostras dos últimos 7 dias de bateria básica e/ou recursos)" else "não autorizado"}. Localização e aplicativos nunca são enviados automaticamente. Um novo relatório remove as categorias e o histórico omitidos no servidor. Você pode desativar a qualquer momento; um envio já iniciado pode terminar.")
+                                .setMessage("Enviar agora e a cada ${intervals[chosen]} min para ${link.origin}, com launcher visível e internet validada.\n\n" +
+                                    arrayOf("Bateria básica", "Bateria avançada", "Recursos", "Rede", "Histórico (até 50 amostras em 7 dias)").filterIndexed { i, _ -> picks[i] }.joinToString("\n") { "✓ $it" } +
+                                    "\n\nLocalização e apps: somente manual. Dados omitidos são removidos do servidor. Pode desativar a qualquer momento; envio em curso pode terminar." + if (intervals[chosen] < 15) "\nRequer AL Sistemas 3.0.90 ou superior." else "")
                                 .setNegativeButton("Cancelar", null).setPositiveButton("Autorizar") { _, _ ->
                                     if (dialog === sheet && sheet.isShowing) {
                                         runCatching { periodic.configure(link, intervals[chosen], mask, picks[4]) }.onFailure {
@@ -495,9 +639,9 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                                         }
                                         render()
                                     }
-                                }.show()
-                        }.show()
-                }.show()
+                                }.showStyled()
+                        }.showStyled()
+                }.showStyled()
         }
         stopPeriodic.setOnClickListener {
             runCatching { periodic.disable() }.onFailure { Toast.makeText(activity, "Desativado nesta sessão; não foi possível remover a autorização salva.", Toast.LENGTH_LONG).show() }; render()
@@ -508,11 +652,11 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                 .setNegativeButton("Cancelar", null).setPositiveButton("Esquecer") { _, _ ->
                     if (dialog !== sheet || !sheet.isShowing) return@setPositiveButton
                     if (LauncherSyncClient.begin()) {
-                        try { status = if (runCatching { periodic.disable(); LauncherSyncClient.forget(activity) }.isSuccess) "Credencial local removida." else "Não foi possível remover a credencial." }
+                        try { authenticated = false; supportedIntervals.set(LauncherSyncPolicy.legacyIntervals); status = if (runCatching { periodic.disable(); LauncherSyncClient.forget(activity) }.isSuccess) "Credencial local removida." else "Não foi possível remover a credencial." }
                         finally { LauncherSyncClient.end() }
                         render()
                     }
-                }.show()
+                }.showStyled()
         }
         save.setOnClickListener {
             if (!LauncherSyncClient.begin()) return@setOnClickListener

@@ -13,7 +13,9 @@ class InventorySync463(unittest.TestCase):
         self.assertIn('packages.filterIndexed { i, _ -> picks[i] }',c)
         self.assertIn('confirmReport(sample)',c)
         self.assertIn('setPositiveButton("Confirmar")',c)
-        self.assertIn('$preview$appPreview',c)
+        self.assertIn('if (preview.isNotEmpty()) addView(label(preview.trim()',c)
+        self.assertIn('items.getJSONObject(it).optString("label")',c)
+        self.assertIn('$appPreview',c)
     def test_contract(self):
         s=(T/'LauncherSyncClient.kt').read_text().split('fun previewApplications(',1)[1].split('data class ReportReceipt',1)[0]
         self.assertEqual(set(re.findall(r'\.put\("(\w+)"',s)),{'packageName','label','versionName','versionCode','consent','items','truncated'})

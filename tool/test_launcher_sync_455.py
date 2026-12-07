@@ -14,7 +14,7 @@ class LauncherSync455(unittest.TestCase):
             self.assertIn(marker,s)
     def test_explicit_action(self):
         s=(T/'LauncherSyncCenter.kt').read_text()
-        for marker in ('Autorizar vínculo?', 'setPositiveButton("Autorizar")','Verificar conexão autenticada','Revogue também o vínculo no painel','envio manual; sem coleta automática','LauncherSyncClient.begin()'):
+        for marker in ('Autorizar vínculo?', 'setPositiveButton("Autorizar")','val checkServer = action("Verificar")','Revogue também o vínculo no painel','envio manual; sem coleta automática','LauncherSyncClient.begin()'):
             self.assertIn(marker,s)
         self.assertNotIn('startService(',s)
     def test_mirror(self):

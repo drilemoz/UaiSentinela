@@ -7,7 +7,7 @@ class BatterySync457(unittest.TestCase):
     def test_consent(self):
         c=(T/'LauncherSyncCenter.kt').read_text();s=(T/'LauncherSyncClient.kt').read_text()
         self.assertIn('booleanArrayOf(false, false, false, false, false, false, false)',c)
-        self.assertIn('setMultiChoiceItems',c)
+        self.assertIn('setView(choices(names',c)
         self.assertIn('setPositiveButton("Confirmar")',c)
         self.assertIn('if (basicBattery || advancedBattery)',s)
         self.assertIn('if (basicBattery) it.put("telemetry", batteryBasic(snapshot))',s)

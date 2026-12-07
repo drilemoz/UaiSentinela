@@ -7,7 +7,7 @@ class LocationSync460(unittest.TestCase):
     def test_preview_and_explicit_confirmation(self):
         c=(T/'LauncherSyncCenter.kt').read_text();s=(T/'LauncherSyncClient.kt').read_text()
         self.assertIn('booleanArrayOf(false, false, false, false, false, false, false)',c)
-        self.assertLess(c.index('LauncherSyncClient.previewLocation(activity, origin)'),c.index('setTitle("Confirmar envio?")'))
+        self.assertLess(c.index('LauncherSyncClient.previewLocation(activity, origin)'),c.index('setTitle("Enviar relatório agora?")'))
         self.assertIn('selected[4] && location == null',c)
         self.assertIn('selected[0], selected[1], selected[2], selected[3], location',c)
         self.assertIn('pending.has("location") != (location != null)',s)

@@ -29,7 +29,7 @@ class SyncCenter462(unittest.TestCase):
         self.assertIn('LauncherSyncClient.read(activity)?.origin == origin',s)
         self.assertIn('checkServer.performClick()',s)
         self.assertIn('booleanArrayOf(false, false, false, false, false, false, false)',s)
-        self.assertIn('setTitle("Confirmar envio?")',s)
+        self.assertIn('setTitle("Enviar relatório agora?")',s)
         self.assertNotIn('postDelayed(',s)
         self.assertNotIn('startService(',s)
         for name in ('LauncherSyncCenter.kt','LauncherSyncPolicy.kt','LauncherSyncClient.kt'):
