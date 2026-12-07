@@ -20,9 +20,9 @@ class SyncCenter462(unittest.TestCase):
         self.assertLess(part.index('LauncherSyncClient.capabilities'),part.index('LauncherSyncClient.report'))
         self.assertIn('https://painel.iguatama.online',(T/'LauncherSyncPolicy.kt').read_text())
     def test_panel_link(self):
-        s=(T/'LauncherSyncCenter.kt').read_text().split('openPanel.setOnClickListener',1)[1].split('pair.setOnClickListener',1)[0]
+        s=(T/'LauncherSyncCenter.kt').read_text().split('openPanel.setOnClickListener',1)[1].split('pasteInvite.setOnClickListener',1)[0]
         self.assertIn('LauncherSyncPolicy.serverOrigin(serverInput.text.toString())',s)
-        self.assertIn('Intent(Intent.ACTION_VIEW, Uri.parse(origin))',s)
+        self.assertIn('Intent(Intent.ACTION_VIEW, Uri.parse("$origin/#sync"))',s)
         self.assertNotIn('invite.text',s)
     def test_open_and_manual(self):
         s=(T/'LauncherSyncCenter.kt').read_text()

@@ -1,3 +1,7 @@
+# Validação Uai Sentinela 1.0.468+468
+
+Consulte VALIDATION-1.0.468.md.
+
 # Validação Uai Sentinela 1.0.467+467
 
 Consulte VALIDATION-1.0.467.md.

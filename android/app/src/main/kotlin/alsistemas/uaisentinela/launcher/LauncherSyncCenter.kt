@@ -3,6 +3,7 @@ package alsistemas.uaisentinela.launcher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.net.ConnectivityManager
@@ -137,8 +138,10 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             if (scannedCode != null && LauncherSyncClient.validCode(scannedCode)) setText(scannedCode)
         }
         val scanQr = action("Ler QR Code do convite")
+        val pasteInvite = action("Colar código do convite")
+        val clearInvite = action("Limpar código")
         val pair = action("Conectar ao AL Sistemas", true)
-        val openPanel = action("Abrir painel para gerar convite")
+        val openPanel = action("1. Abrir painel e gerar convite")
         val checkServer = action("Verificar conexão autenticada")
         val sendReport = action("Enviar relatório", true)
         val diagnose = action("Diagnóstico da sincronização")
@@ -155,8 +158,11 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         var expanded = false
         val setup = card().apply {
             addView(label("Vincular aparelho", 17f))
-            addView(label("Gere um convite no painel, leia o QR ou cole o código e conecte.", 13f, design.muted))
-            addView(scanQr); addView(invite); addView(pair); addView(openPanel)
+            addView(label("Gere um convite temporário (10 min). Não use a credencial técnica de 90 dias.", 13f, design.muted))
+            addView(openPanel)
+            addView(label("2. No mesmo celular, copie o convite no painel e toque em Colar. Em outro aparelho, leia o QR.", 13f, design.muted))
+            addView(scanQr); addView(pasteInvite); addView(invite); addView(clearInvite)
+            addView(label("3. Confirme o vínculo", 13f, design.muted)); addView(pair)
         }
         val reports = card().apply {
             addView(label("Sincronização", 17f))
@@ -214,6 +220,8 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             invite.isEnabled = !running && saved.isSuccess && link.isSuccess && linked == null
             pair.isEnabled = invite.isEnabled
             scanQr.isEnabled = invite.isEnabled
+            pasteInvite.isEnabled = invite.isEnabled
+            clearInvite.isEnabled = invite.isEnabled
             openPanel.isEnabled = !running && link.isSuccess && linked == null
             checkServer.isEnabled = !running && connected && !expired
             sendReport.isEnabled = checkServer.isEnabled
@@ -239,7 +247,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         }
         help.setOnClickListener {
             AlertDialog.Builder(ui).setTitle("Como conectar")
-                .setMessage("No painel AL Sistemas, gere um convite para este aparelho. Leia o QR ou cole o convite aqui e confirme o vínculo. O endereço padrão pode ser alterado nas configurações avançadas. O primeiro relatório não contém telemetria. Depois, escolha os dados a cada envio ou autorize relatórios técnicos periódicos enquanto o launcher estiver visível. Localização e aplicativos são sempre manuais. Não há execução remota.")
+                .setMessage("No painel AL Sistemas 3.0.89, escolha Uai Sentinela em Gerar convite / QR Code. Copie o convite temporário e toque em Colar código neste celular, ou leia o QR exibido em outro aparelho. Não use a credencial técnica de 90 dias. Confirme o vínculo. O endereço padrão pode ser alterado nas configurações avançadas. O primeiro relatório não contém telemetria. Depois, escolha os dados a cada envio ou autorize relatórios técnicos periódicos enquanto o launcher estiver visível. Localização e aplicativos são sempre manuais. Não há execução remota.")
                 .setPositiveButton("Entendi", null).show()
         }
         fun execute(reportAction: Boolean = false, action: () -> String) {
@@ -252,7 +260,11 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             render()
             Thread {
                 val message = try { action() } catch (e: LauncherSyncClient.HttpFailure) {
-                    if (!reportAction) "Servidor respondeu HTTP ${e.status}; confira o convite ou vínculo." else when (e.status) {
+                    if (!reportAction) when (e.status) {
+                        401, 403, 404, 410 -> "Convite não aceito ou vínculo inválido (HTTP ${e.status}). Gere um convite temporário de 10 min; não use credencial técnica de 90 dias. Confira a versão do painel."
+                        409 -> "Convite já usado ou vínculo em conflito. Consulte o painel antes de gerar outro."
+                        else -> "Servidor respondeu HTTP ${e.status}; confira o convite ou vínculo."
+                    } else when (e.status) {
                         409 -> "Conflito de sequência. Relatório preservado; verifique o vínculo no painel."
                         401 -> "Credencial inválida ou revogada; confira o vínculo no painel."
                         400, 413, 415 -> "Relatório rejeitado pelo formato ou tamanho. Pendência preservada; revise a versão do aplicativo e do painel."
@@ -281,7 +293,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             if (origin == null) {
                 expanded = true; advancedContent.visibility = View.VISIBLE
                 serverInput.error = "Informe um endereço HTTPS válido"
-            } else if (runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(origin))) }.isFailure) {
+            } else if (runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$origin/#sync"))) }.isFailure) {
                 Toast.makeText(activity, "Não foi possível abrir o navegador", Toast.LENGTH_SHORT).show()
             }
         }
@@ -296,6 +308,21 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                 Toast.makeText(activity, "Leitor indisponível. Cole o convite manualmente.", Toast.LENGTH_SHORT).show()
             }
         }
+        pasteInvite.setOnClickListener {
+            // Read clipboard only on explicit tap, while the dialog is visible.
+            val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val raw = runCatching { clipboard?.primaryClip?.let { clip ->
+                if (clip.itemCount == 1) clip.getItemAt(0).text?.toString()?.trim() else null
+            } }.getOrNull()
+            val code = raw?.takeIf(LauncherSyncClient::validCode) ?: raw?.let(LauncherSyncPolicy::invitationFromQr)
+            if (code == null) {
+                invite.error = "Copie o convite temporário no painel. Código ausente ou formato inválido."
+            } else {
+                invite.setText(code); invite.error = null
+                Toast.makeText(activity, "Código preenchido. Confirme o vínculo.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        clearInvite.setOnClickListener { invite.text.clear(); invite.error = null }
         pair.setOnClickListener {
             val origin = LauncherSyncPolicy.serverOrigin(serverInput.text.toString())
             if (origin == null) {
@@ -305,7 +332,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             }
             val code = invite.text.toString().trim()
             if (!LauncherSyncClient.validCode(code)) {
-                invite.error = "Convite inválido"
+                invite.error = "Formato inválido. Gere um convite de 10 minutos no painel."
                 return@setOnClickListener
             }
             AlertDialog.Builder(ui).setTitle("Autorizar vínculo?")

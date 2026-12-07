@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release468 = _ReleaseCard(
+          version: '1.0.468',
+          current: true,
+          changes: [
+            'Botões explícitos para abrir painel, colar e limpar convite.',
+            'Instruções separam convite temporário de credencial técnica.',
+            'Abertura direta da central de sincronização no painel.',
+          ],
+        );
+
 const _release467 = _ReleaseCard(
           version: '1.0.467',
-          current: true,
+          current: false,
           changes: [
             'Validade local do vínculo verificada antes das operações de sincronização.',
             'Pausa de tentativas periódicas diante de falhas que exigem revisão.',
