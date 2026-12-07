@@ -14,10 +14,13 @@ class Launcher423(unittest.TestCase):
             self.assertIn(marker,s)
     def test_explicit_selection(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun showAddApps()')[1].split('private fun renderPages()')[0]
-        for marker in ('apps.filter { it.component !in existing }','LauncherWorkspacePolicy.remaining','selected.size < capacity','setItemChecked(index, false)','setNegativeButton("Cancelar", null)','setPositiveButton("Adicionar")','if (page == favorites.page())','LauncherWorkspacePolicy.additions','favorites.place(it, null)'):
+        for marker in ('apps.filter { it.component !in existing }','LauncherWorkspacePolicy.remaining','LauncherAppNamesDialog.showMultiple','if (page == favorites.page() && !drawer)','LauncherWorkspacePolicy.additions','favorites.place(it, null)'):
             self.assertIn(marker,s)
         self.assertNotIn('favorites.toggle',s)
-        self.assertLess(s.index('setPositiveButton("Adicionar")'),s.index('favorites.place'))
+        self.assertLess(s.index('LauncherAppNamesDialog.showMultiple'),s.index('favorites.place'))
+        picker=(L/'LauncherAppNamesDialog.kt').read_text()
+        for marker in ('selected.size < capacity', 'setPositiveButton("Adicionar")', 'onConfirm(selected.values.toList())', '"Cancelar"'):
+            self.assertIn(marker,picker)
     def test_context_preserves_actions(self):
         s=(L/'LauncherActivity.kt').read_text()
         for marker in ('showDesktopActions()','externalWidget.manage()','folderNameDialog()','managePages()','showLauncherSettings()','setOrganizing(true)'):

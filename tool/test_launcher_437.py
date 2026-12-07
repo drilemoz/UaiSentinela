@@ -9,7 +9,7 @@ class Launcher437(unittest.TestCase):
         self.picker=(L/'LauncherWidgetPickerAdapter.kt').read_text()
     def test_names_and_selection(self):
         pick=self.host.split('private fun pick()')[1].split('private fun add(')[0]
-        for x in ('provider.loadLabel(activity.packageManager)','LauncherWidgetPreviewPolicy.label(name)','WIDGET_CATEGORY_HOME_SCREEN','sortedBy','setAdapter(adapter)','providers.getOrNull(index)?.first?.let(::add)'):
+        for x in ('provider.loadLabel(activity.packageManager)','LauncherWidgetPreviewPolicy.label(name)','WIDGET_CATEGORY_HOME_SCREEN','sortedBy','this.adapter = adapter','adapter.providerAt(index)','dialog.dismiss(); add(provider)'):
             self.assertIn(x,pick)
         for x in ('packageName','shortClassName','distinctBy','allocateAppWidgetId','setItems('):
             self.assertNotIn(x,pick)
@@ -21,7 +21,7 @@ class Launcher437(unittest.TestCase):
         for x in ('ThreadPoolExecutor(1, 1','PreviewPolicy.QUEUE_LIMIT','PreviewPolicy.CACHE_BYTES','allocationByteCount','executor.submit','WeakReference(row)','it.token === token','row.task?.cancel(true)','executor.purge()','main.post'):
             self.assertIn(x,self.picker)
     def test_close(self):
-        for x in ('pickerDialog?.dismiss()','setOnDismissListener','adapter.close()','selectedDialog.dismiss()'):
+        for x in ('pickerDialog?.dismiss()','setOnDismissListener','adapter.close()','dialog.dismiss(); add(provider)'):
             self.assertIn(x,self.host)
         for x in ('closed.compareAndSet','executor.shutdownNow()','main.removeCallbacksAndMessages(null)','cache.evictAll()'):
             self.assertIn(x,self.picker)

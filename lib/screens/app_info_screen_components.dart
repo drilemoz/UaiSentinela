@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release477 = _ReleaseCard(
+          version: '1.0.477',
+          current: true,
+          changes: [
+            'Seletor compartilhado de aplicativos com ícones, nomes, pesquisa e seleção múltipla na HOME.',
+            'Pastas com pesquisa e remoção por identificador interno, sem exibir nomes de pacote.',
+            'Widgets externos com pesquisa e contador; prévias associadas ao provedor original.',
+          ],
+        );
+
 const _release476 = _ReleaseCard(
           version: '1.0.476',
-          current: true,
+          current: false,
           changes: [
             'Diálogos da HOME, páginas, pastas e seleção de aplicativos com tema compartilhado.',
             'Menus de toque prolongado com ícones e tema claro ou escuro.',

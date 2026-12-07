@@ -45,9 +45,17 @@ internal class LauncherWidgetPickerAdapter(
         var token: Any? = null
         var task: Future<*>? = null
     }
-    override fun getCount() = providers.size
-    override fun getItem(position: Int) = providers[position].first
-    override fun getItemId(position: Int) = position.toLong()
+    private val indexed = LauncherDrawerPolicy.index(providers.indices.toList(), { providers[it].second }, { "" })
+    private var visible = providers.indices.toList()
+    fun filter(query: String) {
+        visible = LauncherDrawerPolicy.filter(indexed, query)
+        notifyDataSetChanged()
+    }
+    override fun getCount() = visible.size
+    override fun getItem(position: Int) = providers[visible[position]].first
+    fun providerAt(position: Int): AppWidgetProviderInfo? = visible.getOrNull(position)?.let { providers[it].first }
+    override fun getItemId(position: Int) = visible[position].toLong()
+    override fun hasStableIds() = true
     private fun dp(n: Int) = LauncherDesign.dp(context, n)
     private fun createRow(): Row {
         val root = LinearLayout(context).apply {
@@ -87,11 +95,12 @@ internal class LauncherWidgetPickerAdapter(
         executor.purge()
         val token = Any()
         row.token = token
-        row.name.text = providers[position].second
+        val sourceIndex = visible[position]
+        row.name.text = providers[sourceIndex].second
         row.image.setImageDrawable(null)
         row.status.text = "Carregando…"
         row.status.visibility = View.VISIBLE
-        cache.get(position)?.let { show(row, it); return row.root }
+        cache.get(sourceIndex)?.let { show(row, it); return row.root }
         val provider = getItem(position)
         val target = WeakReference(row)
         if (!closed.get()) try {
@@ -100,7 +109,7 @@ internal class LauncherWidgetPickerAdapter(
                 val result = load(provider)
                 if (!closed.get() && !Thread.currentThread().isInterrupted) main.post {
                     if (!closed.get()) {
-                        cache.put(position, result)
+                        cache.put(sourceIndex, result)
                         target.get()?.takeIf { it.token === token }?.let { show(it, result) }
                     }
                 }

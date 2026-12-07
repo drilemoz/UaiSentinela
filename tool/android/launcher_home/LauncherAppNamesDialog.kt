@@ -2,6 +2,7 @@ package alsistemas.uaisentinela.launcher
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ComponentName
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -13,20 +14,46 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 
+/** Shared local picker. Stable keys keep a draft selection independent of the visible filter. */
 internal object LauncherAppNamesDialog {
+    data class Item(val key: String, val label: String, val component: ComponentName?)
+    private fun item(app: LauncherApp) = Item(app.component.flattenToString(), app.label, app.component)
+
     fun show(activity: Activity, design: LauncherDesign, apps: List<LauncherApp>, title: String = "Nomes dos aplicativos", onSelect: (LauncherApp) -> Unit) {
+        val byKey = apps.associateBy { it.component.flattenToString() }
+        showItems(activity, design, apps.map(::item), title) { row -> byKey[row.key]?.let(onSelect) }
+    }
+
+    fun showMultiple(activity: Activity, design: LauncherDesign, apps: List<LauncherApp>, title: String,
+                     capacity: Int, onConfirm: (List<ComponentName>) -> Unit) {
+        showPicker(activity, design, apps.map(::item), title, capacity, null, null) { rows ->
+            onConfirm(rows.mapNotNull { it.component })
+        }
+    }
+
+    fun showItems(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
+                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onSelect: (Item) -> Unit) {
+        showPicker(activity, design, rows, title, null, extraLabel, extraAction) { selected ->
+            selected.firstOrNull()?.let(onSelect)
+        }
+    }
+
+    private fun showPicker(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
+                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onConfirm: (List<Item>) -> Unit) {
         val ui = LauncherSettingsUi(activity, design)
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
         }
         val search = ui.searchField().apply { hint = "Buscar aplicativo"; contentDescription = "Buscar aplicativo" }
         root.addView(search)
-        val count = ui.label("", 13f, true)
+        val count = ui.label("", 13f, true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         root.addView(count)
         val loader = LauncherIcons(activity, ui.dp(40).coerceIn(1, 256))
         val collator = java.text.Collator.getInstance()
-        val sorted = apps.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        val sorted = rows.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        val indexed = LauncherDrawerPolicy.index(sorted, { it.label }, { "" })
         var items = sorted
+        val selected = linkedMapOf<String, Item>()
         val list = ListView(ui.context).apply { divider = null }
         val adapter = object : BaseAdapter() {
             override fun getCount() = items.size
@@ -37,36 +64,62 @@ internal object LauncherAppNamesDialog {
                     gravity = Gravity.CENTER_VERTICAL; minimumHeight = ui.dp(56)
                     setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6))
                     background = design.interactive(ui.context, design.raised, 12, false)
-                    addView(ImageView(ui.context), LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
+                    addView(ImageView(ui.context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
                     addView(ui.label("", 15f).apply { maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ui.dp(12) })
-                    addView(ui.label("›", 22f, true))
+                    addView(ui.label("", 22f, true).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
                 }
                 val app = getItem(position)
+                val checked = app.key in selected
                 (row.getChildAt(1) as TextView).text = app.label
-                loader.bind(row.getChildAt(0) as ImageView, app.component)
+                val image = row.getChildAt(0) as ImageView
+                if (app.component != null) loader.bind(image, app.component) else {
+                    image.tag = null; image.setImageResource(android.R.drawable.sym_def_app_icon)
+                }
+                (row.getChildAt(2) as TextView).text = if (capacity == null) "›" else if (checked) "✓" else "○"
+                row.contentDescription = app.label + if (capacity == null) "" else if (checked) ", selecionado" else ", não selecionado"
                 return row
             }
         }
         list.adapter = adapter
         val height = (activity.resources.displayMetrics.heightPixels * 0.42f).toInt().coerceAtLeast(ui.dp(120))
         root.addView(list, LinearLayout.LayoutParams(-1, height))
+        fun refreshCount() {
+            val found = if (items.isEmpty()) "Nenhum aplicativo encontrado" else "${items.size} aplicativos"
+            count.text = if (capacity == null) found else "$found · ${selected.size}/$capacity selecionados"
+        }
         fun filter() {
-            val query = LauncherDrawerPolicy.normalize(search.text.toString().trim())
-            items = sorted.filter { LauncherDrawerPolicy.normalize(it.label).contains(query) }
-            count.text = if (items.isEmpty()) "Nenhum aplicativo encontrado" else "${items.size} aplicativos"
-            adapter.notifyDataSetChanged()
+            val query = LauncherDrawerPolicy.normalize(search.text.toString())
+            items = LauncherDrawerPolicy.filter(indexed, query)
+            refreshCount(); adapter.notifyDataSetChanged(); list.setSelection(0)
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = filter()
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        val dialog = AlertDialog.Builder(ui.context).setTitle(title).setView(root)
-            .setNegativeButton("Fechar", null).create()
+        val builder = AlertDialog.Builder(ui.context).setTitle(title).setView(root)
+            .setNegativeButton(if (capacity == null) "Fechar" else "Cancelar", null)
+        if (capacity != null) builder.setPositiveButton("Adicionar") { _, _ -> onConfirm(selected.values.toList()) }
+        if (extraLabel != null && extraAction != null) builder.setNeutralButton(extraLabel) { _, _ -> extraAction() }
+        val dialog = builder.create()
         list.setOnItemClickListener { _, _, position, _ ->
-            items.getOrNull(position)?.let { dialog.dismiss(); onSelect(it) }
+            val row = items.getOrNull(position) ?: return@setOnItemClickListener
+            if (capacity == null) { dialog.dismiss(); onConfirm(listOf(row)) }
+            else {
+                if (selected.containsKey(row.key)) selected.remove(row.key)
+                else if (selected.size < capacity) selected[row.key] = row
+                else android.widget.Toast.makeText(activity, "Limite de seleção atingido", android.widget.Toast.LENGTH_SHORT).show()
+                refreshCount(); adapter.notifyDataSetChanged()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = selected.isNotEmpty()
+            }
         }
         dialog.setOnDismissListener { loader.destroy() }
-        filter(); root.requestFocus(); dialog.show(); ui.style(dialog)
+        filter(); root.requestFocus()
+        try {
+            dialog.show(); ui.style(dialog)
+            if (capacity != null) dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+        } catch (error: RuntimeException) {
+            loader.destroy(); throw error
+        }
     }
 }

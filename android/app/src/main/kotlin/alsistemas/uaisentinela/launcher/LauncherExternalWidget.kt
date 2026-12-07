@@ -178,11 +178,35 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         if (providers.isEmpty()) { message("Nenhum widget disponível neste perfil"); return }
         val adapter = LauncherWidgetPickerAdapter(activity, design, providers)
         val ui = LauncherSettingsUi(activity, design)
+        val root = ui.column().apply {
+            setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
+        }
+        val search = ui.searchField().apply { hint = "Buscar widget"; contentDescription = "Buscar widget" }
+        root.addView(search)
+        val resultCount = ui.label("${adapter.getCount()} widgets", 13f, true).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        root.addView(resultCount)
+        val list = android.widget.ListView(ui.context).apply { this.adapter = adapter; divider = null }
+        val height = (activity.resources.displayMetrics.heightPixels * 0.42f).toInt().coerceAtLeast(ui.dp(120))
+        root.addView(list, LinearLayout.LayoutParams(-1, height))
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                adapter.filter(s?.toString().orEmpty())
+                countLabel(adapter.getCount())
+                list.setSelection(0)
+            }
+            private fun countLabel(total: Int) { resultCount.text = if (total == 0) "Nenhum widget encontrado" else "$total widgets" }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
         val dialog = AlertDialog.Builder(ui.context).setTitle("Adicionar widget externo")
-            .setAdapter(adapter) { selectedDialog, index ->
-                selectedDialog.dismiss()
-                providers.getOrNull(index)?.first?.let(::add)
-            }.setNegativeButton("Cancelar", null).create()
+            .setView(root).setNegativeButton("Cancelar", null).create()
+        list.setOnItemClickListener { _, _, index, _ ->
+            val provider = adapter.providerAt(index) ?: return@setOnItemClickListener
+            dialog.dismiss(); add(provider)
+        }
+        root.requestFocus()
         pickerDialog = dialog
         pickerAdapter = adapter
         dialog.setOnDismissListener {
