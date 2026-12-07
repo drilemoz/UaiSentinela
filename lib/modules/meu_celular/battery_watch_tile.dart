@@ -15,6 +15,7 @@ class BatteryWatchTile extends StatefulWidget {
 class _BatteryWatchTileState extends State<BatteryWatchTile> with WidgetsBindingObserver {
   static const _channel = MethodChannel('uaisentinela/native');
   bool? _active;
+  bool _requested = false, _testActive = false, _restricted = false, _notifications = true;
   bool _busy = false;
   String? _error;
   Timer? _timer;
@@ -44,22 +45,27 @@ class _BatteryWatchTileState extends State<BatteryWatchTile> with WidgetsBinding
   Future<void> _refresh() async {
     if (_busy) return;
     try {
-      final active = await _channel.invokeMethod<bool>('myPhoneWatchStatus');
-      if (mounted && !_busy) setState(() => _active = active);
+      final details = await _channel.invokeMapMethod<String, dynamic>('myPhoneWatchDetails');
+      if (mounted && !_busy) setState(() {
+        _active = details?['active'] as bool?;
+        _requested = details?['requested'] == true;
+        _testActive = details?['testActive'] == true;
+        _restricted = details?['restricted'] == true;
+        _notifications = details?['notifications'] == true;
+      });
     } catch (_) {
       if (mounted && !_busy) setState(() => _active = null);
     }
   }
 
-  Future<void> _toggle() async {
-    if (_busy || _active == null) return;
-    final starting = !_active!;
+  Future<void> _toggle(bool starting) async {
+    if (_busy || _active == null || _testActive) return;
     setState(() { _busy = true; _error = null; });
     try {
       if (starting) {
         final accepted = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
           title: const Text('Monitorar este aparelho?'),
-          content: const Text('O Android manterá uma notificação visível com percentual da bateria na barra de status, corrente, temperatura e previsão de autonomia. Você pode parar pela notificação ou aqui. As leituras serão guardadas no histórico privado e limitado do aparelho. Nenhum dado será compartilhado com outro aparelho.'),
+          content: const Text('O Android manterá uma notificação visível com percentual da bateria na barra de status, corrente, temperatura e previsão de autonomia, mesmo ao remover a tarefa dos recentes. O sistema poderá recriar o serviço após uma interrupção involuntária. Você pode parar pela notificação ou aqui. As leituras serão guardadas no histórico privado e limitado do aparelho. Nenhum dado será compartilhado com outro aparelho.'),
           actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Ativar'))],
         ));
         if (!mounted || accepted != true) return;
@@ -75,7 +81,7 @@ class _BatteryWatchTileState extends State<BatteryWatchTile> with WidgetsBinding
         final active = await _channel.invokeMethod<bool>('myPhoneWatchStatus');
         if (!mounted) return;
         if (active == starting) {
-          setState(() => _active = active);
+          setState(() { _active = active; _requested = starting; });
           return;
         }
         await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -103,9 +109,13 @@ class _BatteryWatchTileState extends State<BatteryWatchTile> with WidgetsBinding
     SwitchListTile(contentPadding: EdgeInsets.zero,
       secondary: const Icon(Icons.notifications_active_outlined),
       title: const Text('Monitoramento em segundo plano'),
-      subtitle: Text(_active == null ? 'Consultando serviço Android…' : _active! ? 'Ativo · notificação permanente' : 'Desativado · somente neste aparelho'),
-      value: _active ?? false,
-      onChanged: _busy || _active == null ? null : (_) => unawaited(_toggle())),
+      subtitle: Text(_active == null ? 'Consultando serviço Android…' : _testActive ? 'Laboratório em execução' : _active! ? 'Ativo · notificação permanente' : _requested ? 'Interrompido · retome manualmente se necessário' : 'Desativado · somente neste aparelho'),
+      value: (_active ?? false) || _requested,
+      onChanged: _busy || _active == null || _testActive ? null : (value) => unawaited(_toggle(value))),
+    if (_requested && _active == false && !_testActive)
+      TextButton.icon(onPressed: _busy ? null : () => unawaited(_toggle(true)), icon: const Icon(Icons.play_arrow), label: const Text('Retomar monitoramento')),
+    if (!_notifications && _active != null) const Text('Notificações bloqueadas. Confira as permissões e o canal Monitor de bateria local.'),
+    if (_restricted) const Text('O Android restringe a execução em segundo plano. Confira as configurações de bateria do aplicativo.'),
     const Text('Alertas configuráveis de bateria, temperatura e fonte desconectada. Registra histórico local. Para testes com a tela apagada, use o laboratório em segundo plano. O compartilhamento remoto é controlado em Outros aparelhos.'),
     TextButton.icon(onPressed: () => EnergyAlertSettings.edit(context), icon: const Icon(Icons.settings_outlined), label: const Text('Limites dos alertas')),
     if (_busy) const LinearProgressIndicator(),

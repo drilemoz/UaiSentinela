@@ -14,7 +14,7 @@ class WatchContracts(unittest.TestCase):
         root=ET.parse(ROOT/'tool/AndroidManifest.xml').getroot(); ns='{http://schemas.android.com/apk/res/android}'
         service=next(x for x in root.findall('application/service') if x.get(ns+'name')=='.meucelular.BatteryWatchService')
         self.assertEqual(service.get(ns+'exported'),'false')
-        self.assertEqual(service.get(ns+'stopWithTask'),'true')
+        self.assertEqual(service.get(ns+'stopWithTask'),'false')
         self.assertEqual(service.get(ns+'foregroundServiceType'),'specialUse')
     def test_service_visible_stop(self):
         s=(T/'BatteryWatchService.kt').read_text()

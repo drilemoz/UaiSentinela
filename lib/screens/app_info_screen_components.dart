@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release448 = _ReleaseCard(
+          version: '1.0.448',
+          current: true,
+          changes: [
+            'Corrige unnecessary_underscores da análise estática do APK 31 sem relaxar o workflow.',
+            'AL Sistemas usa o mesmo painel nativo nas configurações gerais e na HOME, com identidade local preservada.',
+            'Endereço HTTPS do servidor salvo localmente, sem transmissão ou autenticação automática.',
+          ],
+        );
+
+const _release447 = _ReleaseCard(
+          version: '1.0.447',
+          current: false,
+          changes: [
+            'Monitoramento local de bateria pode continuar após remover a tarefa dos recentes e ser recuperado pelo Android.',
+            'Painel de energia da HOME controla o mesmo serviço do Meu celular, com estado ativo ou interrompido.',
+            'Parada explícita revoga a autorização; testes temporários não reiniciam automaticamente.',
+          ],
+        );
+
 const _release446 = _ReleaseCard(
           version: '1.0.446',
-          current: true,
+          current: false,
           changes: [
             'Diagnóstico geral acessível pela HOME, com estado do launcher no relatório compartilhado.',
             'Registros de falhas e ações separados por sessão para proteger evidências durante a recuperação.',

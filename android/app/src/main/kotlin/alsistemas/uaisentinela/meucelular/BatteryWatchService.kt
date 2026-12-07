@@ -10,13 +10,16 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import alsistemas.uaisentinela.MainActivity
+import alsistemas.uaisentinela.AppDiagnostics
 import alsistemas.uaisentinela.R
 import java.util.Locale
 
-/** User-started, visible, local-only monitor. No boot receiver or persistent authorization. */
+/** User-started, visible, local-only monitor. Persistent opt-in for continuous monitoring only; no boot receiver or forced restart. */
 class BatteryWatchService : Service() {
     companion object {
         const val STOP = "alsistemas.uaisentinela.BATTERY_WATCH_STOP"
+        private const val START = "alsistemas.uaisentinela.BATTERY_WATCH_START"
+        private const val PREFS = "my_phone_watch_state"
         private const val CHANNEL = "my_phone_watch"
         private const val ALERTS = "my_phone_alerts"
         private const val ID = 39310
@@ -25,10 +28,46 @@ class BatteryWatchService : Service() {
             private set
         @Volatile var active = false
             private set
+        private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        fun requested(context: Context) = prefs(context).getBoolean("requested", false)
+        private fun setRequested(context: Context, value: Boolean) = prefs(context).edit().putBoolean("requested", value).commit()
+        private fun visible(context: Context): Boolean {
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return false
+            return nm.areNotificationsEnabled() && nm.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+        }
+        fun status(context: Context): Map<String, Any> = mapOf(
+            "active" to (active && activeTestId == null), "testActive" to (activeTestId != null),
+            "requested" to requested(context), "notifications" to visible(context),
+            "restricted" to (Build.VERSION.SDK_INT >= 28 && context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted == true),
+            "batteryExempt" to (context.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true)
+        )
+        /** Call only from an explicit action in a visible Activity. */
+        fun requestStart(context: Context): Boolean {
+            if (activeTestId != null || !visible(context)) return false
+            if (active) return true
+            if (!setRequested(context, true)) return false
+            return try {
+                context.startForegroundService(Intent(context, BatteryWatchService::class.java).setAction(START))
+                true
+            } catch (_: Exception) {
+                setRequested(context, false)
+                AppDiagnostics.event("battery-watch", "start-rejected")
+                false
+            }
+        }
+        fun requestStop(context: Context): Boolean {
+            val saved = setRequested(context, false)
+            return try {
+                val intent = Intent(context, BatteryWatchService::class.java)
+                if (active) context.startService(intent.setAction(STOP)) else context.stopService(intent)
+                saved
+            } catch (_: Exception) { context.stopService(Intent(context, BatteryWatchService::class.java)); false }
+        }
     }
     private val handler = Handler(Looper.getMainLooper())
     private val policy = BatteryAlertPolicy()
     private val statusIcon = BatteryStatusIcon()
+    private var continuous = false
     private var testKind: String? = null
     private var testDeadline = 0L
     private var testFirst = true
@@ -39,6 +78,9 @@ class BatteryWatchService : Service() {
         override fun run() {
             if (!active) return
             if (!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) {
+                endReason = "Interrompido: notificações desativadas"
+                if (continuous) setRequested(this@BatteryWatchService, false)
+                AppDiagnostics.event("battery-watch", "notifications-disabled")
                 stopSelf(); return
             }
             try {
@@ -75,7 +117,7 @@ class BatteryWatchService : Service() {
                     .setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle("Meu celular — alerta")
                     .setContentText(alerts.joinToString(" · ")).setStyle(Notification.BigTextStyle().bigText(alerts.joinToString("\n")))
                     .setContentIntent(openIntent()).setAutoCancel(true).build())
-            } catch (_: Exception) { manager.notify(ID, notification("Leitura indisponível")) }
+            } catch (_: Exception) { runCatching { manager.notify(ID, notification("Leitura indisponível")) } }
             if (activeTestId != null && SystemClock.elapsedRealtime() >= testDeadline) {
                 endReason = "Tempo atingido; última leitura indisponível"; stopSelf(); return
             }
@@ -96,31 +138,62 @@ class BatteryWatchService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null || intent.action == STOP) { endReason = "Finalizado manualmente"; stopSelf(); return START_NOT_STICKY }
-        if (active) return START_NOT_STICKY
+        val decision = BatteryWatchPolicy.decide(intent?.action == STOP, intent == null,
+            intent?.hasExtra("testKind") == true, requested(this), active)
+        if (decision == BatteryWatchPolicy.Start.STOP) {
+            setRequested(this, false)
+            endReason = "Finalizado manualmente"
+            AppDiagnostics.event("battery-watch", "user-stop")
+            stopSelf(); return START_NOT_STICKY
+        }
+        if (decision == BatteryWatchPolicy.Start.IGNORE) {
+            if (active) return if (BatteryWatchPolicy.sticky(continuous, requested(this), visible(this))) START_STICKY else START_NOT_STICKY
+            stopSelf(); return START_NOT_STICKY
+        }
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Monitor de bateria local", NotificationManager.IMPORTANCE_LOW))
         manager.createNotificationChannel(NotificationChannel(ALERTS, "Alertas de bateria", NotificationManager.IMPORTANCE_DEFAULT))
-        if (!manager.areNotificationsEnabled() || manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) {
+        continuous = decision == BatteryWatchPolicy.Start.CONTINUOUS
+        if (!visible(this)) {
+            if (continuous) setRequested(this, false)
+            AppDiagnostics.event("battery-watch", "notifications-disabled")
             stopSelf(); return START_NOT_STICKY
         }
         try {
             val initial = notification("Iniciando leitura…")
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID, initial, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(ID, initial)
-            val kind = intent.getStringExtra("testKind")
-            if (kind != null) {
-                val minutes = intent.getIntExtra("testMinutes", 0)
+            if (!continuous) {
+                val testIntent = requireNotNull(intent)
+                val kind = requireNotNull(testIntent.getStringExtra("testKind"))
+                val minutes = testIntent.getIntExtra("testMinutes", 0)
                 activeTestId = BatteryArchive.begin(this, kind, minutes)
                 testKind = kind
                 testDeadline = SystemClock.elapsedRealtime() + minutes * 60_000L
             }
             active = true
+            AppDiagnostics.event("battery-watch", if (intent == null) "system-recreated" else if (continuous) "monitor-start" else "test-start")
             handler.post(tick)
-        } catch (_: Exception) { stopSelf() }
-        return START_NOT_STICKY
+            return if (continuous) START_STICKY else START_NOT_STICKY
+        } catch (_: Exception) {
+            endReason = "Interrompido: falha ao iniciar"
+            if (continuous) setRequested(this, false)
+            AppDiagnostics.event("battery-watch", "start-failed")
+            stopSelf()
+            return START_NOT_STICKY
+        }
+    }
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Preserve the old finite-test behavior; continuous monitor owns its notification.
+        if (activeTestId != null) {
+            endReason = "Interrompido: tarefa removida"
+            stopSelf()
+        }
+        AppDiagnostics.event("battery-watch", if (continuous) "task-removed-monitor-retained" else "task-removed-test-stop")
+        super.onTaskRemoved(rootIntent)
     }
     override fun onDestroy() {
         activeTestId?.let { id -> try { BatteryArchive.end(this, id, endReason) } catch (_: Exception) {} }
+        AppDiagnostics.event("battery-watch", if (continuous) "monitor-destroyed" else "test-destroyed")
         activeTestId = null
         active = false
         handler.removeCallbacksAndMessages(null)

@@ -17,7 +17,7 @@ class BackgroundEnergyScreen extends StatefulWidget {
 class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with WidgetsBindingObserver {
   static const _channel = MethodChannel('uaisentinela/native');
   List<Map<String, dynamic>> _log = [], _tests = [];
-  bool _active = false, _busy = false, _loaded = false;
+  bool _active = false, _watchRequested = false, _busy = false, _loaded = false;
   String? _activeTest, _error;
   Timer? _timer;
   String _kind = 'Solar';
@@ -38,15 +38,16 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
     setState(() => _busy = true);
     try {
       final active = await _channel.invokeMethod<bool>('myPhoneWatchStatus') ?? false;
+      final watch = await _channel.invokeMapMethod<String, dynamic>('myPhoneWatchDetails');
       final test = await _channel.invokeMethod<String>('myPhoneTestStatus');
       final log = _rows(await _channel.invokeMethod<String>('myPhoneEnergyLog'));
       final tests = _rows(await _channel.invokeMethod<String>('myPhoneTestList'));
-      if (mounted) setState(() { _active = active; _activeTest = test; _log = log; _tests = tests; _error = null; _loaded = true; });
+      if (mounted) setState(() { _active = active; _watchRequested = watch?['requested'] == true; _activeTest = test; _log = log; _tests = tests; _error = null; _loaded = true; });
     } catch (_) { if (mounted) setState(() => _error = 'Não foi possível ler o histórico.'); }
     finally { if (mounted) setState(() => _busy = false); }
   }
   Future<void> _start() async {
-    if (_busy || !_loaded || _active) return;
+    if (_busy || !_loaded || _active || _watchRequested) return;
     final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Iniciar teste em segundo plano?'),
       content: Text('$_kind · $_minutes minutos. O Android mostrará uma notificação para parar. As leituras ficam neste aparelho; intervalos podem variar com a suspensão.'),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Iniciar'))]));
@@ -106,9 +107,9 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
       const Text('Somente dados locais. O monitor registra enquanto o serviço estiver ativo; não há garantia de intervalos durante a suspensão do Android.'),
       if (_busy) const LinearProgressIndicator(),
       if (_error != null) Text(_error!),
-      Text(_activeTest != null ? 'Teste em andamento' : _active ? 'Monitoramento contínuo ativo' : 'Serviço parado'),
-      if (_active) OutlinedButton.icon(onPressed: _busy ? null : () => unawaited(_stop()), icon: const Icon(Icons.stop), label: const Text('Parar serviço')),
-      if (!_active) Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      Text(_activeTest != null ? 'Teste em andamento' : _active ? 'Monitoramento contínuo ativo' : _watchRequested ? 'Monitoramento interrompido · desative antes de testar' : 'Serviço parado'),
+      if (_active || _watchRequested) OutlinedButton.icon(onPressed: _busy ? null : () => unawaited(_stop()), icon: const Icon(Icons.stop), label: const Text('Parar serviço')),
+      if (!_active && !_watchRequested) Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
         DropdownButton<String>(value: _kind, items: ['Solar','Elétrico','Descarga','Livre'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (x) { if (x != null) setState(() => _kind = x); }),
         DropdownButton<int>(value: _minutes, items: [5,6,8,10,15,20,25,30].map((x) => DropdownMenuItem(value: x, child: Text('$x min'))).toList(), onChanged: (x) { if (x != null) setState(() => _minutes = x); }),
         FilledButton(onPressed: !_loaded || _busy ? null : () => unawaited(_start()), child: const Text('Iniciar teste')),

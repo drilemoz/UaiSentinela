@@ -9,12 +9,38 @@ import android.os.Build
 import android.util.AtomicFile
 import android.widget.TextView
 import android.widget.ScrollView
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Toast
+import android.text.InputType
 import java.io.File
 
 /** No network I/O, account credentials, background tracking or data upload. */
 internal class LauncherSyncCenter(private val activity: Activity) {
     private val identity = AtomicFile(File(activity.noBackupFilesDir, "al-sync-installation-id"))
     private var dialog: AlertDialog? = null
+    private val serverFile = AtomicFile(File(activity.noBackupFilesDir, "al-sync-server-origin"))
+
+    private fun serverOrigin(): String? {
+        if (!serverFile.baseFile.exists() && !File(serverFile.baseFile.path + ".bak").exists()) return null
+        return serverFile.readFully().toString(Charsets.UTF_8).let {
+            if (it.isEmpty()) null else checkNotNull(LauncherSyncPolicy.serverOrigin(it))
+        }
+    }
+
+    private fun saveServer(value: String) {
+        val origin = if (value.isBlank()) "" else requireNotNull(LauncherSyncPolicy.serverOrigin(value))
+        val stream = serverFile.startWrite()
+        try {
+            stream.write(origin.toByteArray(Charsets.UTF_8))
+            serverFile.finishWrite(stream)
+        } catch (e: Exception) {
+            serverFile.failWrite(stream)
+            throw e
+        }
+        check(serverOrigin() == origin.ifEmpty { null })
+    }
 
     private fun readId(): String? {
         if (!identity.baseFile.exists() && !File(identity.baseFile.path + ".bak").exists()) return null
@@ -61,7 +87,24 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             setPadding(padding, padding, padding, padding)
             setTextIsSelectable(true)
         }
-        val scroll = ScrollView(activity).apply { addView(content) }
+        val serverInput = EditText(activity).apply {
+            hint = "Endereço HTTPS do servidor"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+            setText(runCatching { serverOrigin() }.getOrNull().orEmpty())
+        }
+        val save = Button(activity).apply { text = "Salvar endereço" }
+        val clear = Button(activity).apply { text = "Remover endereço" }
+        val layout = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = LauncherDesign.dp(activity, 12)
+            setPadding(padding, 0, padding, padding)
+            addView(content)
+            addView(serverInput)
+            addView(save)
+            addView(clear)
+        }
+        val scroll = ScrollView(activity).apply { addView(layout) }
         val sheet = AlertDialog.Builder(activity).setTitle("AL Sistemas · Sincronização")
             .setView(scroll).setPositiveButton("Fechar", null)
             .setNeutralButton("Atualizar", null).setNegativeButton("Criar ID", null).create()
@@ -69,7 +112,12 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             val result = runCatching { readId()?.let(::descriptor) }
             val data = result.getOrNull()
             content.text = buildString {
-                appendLine("Servidor: não configurado")
+                val server = runCatching { serverOrigin() }
+                appendLine(when {
+                    server.isFailure -> "Servidor: configuração indisponível"
+                    server.getOrNull() == null -> "Servidor: não configurado"
+                    else -> "Servidor: ${server.getOrNull()} (não verificado)"
+                })
                 appendLine("Sincronização: desativada")
                 appendLine("Rede: ${network().label}")
                 appendLine("A rede não confirma acesso ao servidor.")
@@ -92,6 +140,22 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         sheet.setOnDismissListener { if (dialog === sheet) dialog = null }
         sheet.show()
         sheet.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { render() }
+        save.setOnClickListener {
+            val value = serverInput.text.toString()
+            if (value.isBlank() || LauncherSyncPolicy.serverOrigin(value) == null) {
+                serverInput.error = "Informe somente o endereço HTTPS, sem caminhos, chaves ou credenciais."
+            } else if (runCatching { saveServer(value) }.isSuccess) {
+                serverInput.setText(serverOrigin().orEmpty())
+                render()
+                Toast.makeText(activity, "Endereço salvo localmente", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(activity, "Não foi possível salvar o endereço", Toast.LENGTH_SHORT).show()
+        }
+        clear.setOnClickListener {
+            if (runCatching { saveServer("") }.isSuccess) {
+                serverInput.setText("")
+                render()
+            } else Toast.makeText(activity, "Não foi possível remover o endereço", Toast.LENGTH_SHORT).show()
+        }
         sheet.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
             val created = runCatching { createId() }
             render()

@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.446', build: 446);
+      AppBuildVersion(version: '1.0.448', build: 448);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.446', build: 446),
+      version: AppBuildVersion(version: '1.0.448', build: 448),
       changes: <String>[
-        'Diagnóstico geral acessível pela HOME, com estado do launcher no relatório compartilhado.',
-        'Registros de falhas e ações separados por sessão para proteger evidências durante a recuperação.',
-        'Ciclo de vida registra raiz da tarefa, recriação e finalização sem identificar aplicativos externos.',
+        'Corrige unnecessary_underscores da análise estática do APK 31 sem relaxar o workflow.',
+        'AL Sistemas usa o mesmo painel nativo nas configurações gerais e na HOME, com identidade local preservada.',
+        'Endereço HTTPS do servidor salvo localmente, sem transmissão ou autenticação automática.',
       ],
     ),
   ]);

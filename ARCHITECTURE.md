@@ -1,3 +1,25 @@
+# Arquitetura — Uai Sentinela 1.0.448+448 — Correção APK 31 e AL Sistemas compartilhado
+
+- Corrige unnecessary_underscores da análise estática do APK 31 sem relaxar o workflow.
+- AL Sistemas usa o mesmo painel nativo nas configurações gerais e na HOME, com identidade local preservada.
+- Endereço HTTPS do servidor salvo localmente, sem transmissão ou autenticação automática.
+
+O log do APK 31 registra `unnecessary_underscores` em `lib/services/appearance_settings_service.dart:130:77`. Substituído o parâmetro ignorado `StackTrace __` por `StackTrace _`, conforme a regra de wildcards do SDK Dart. A serialização e o tratamento de erro continuam inalterados. Não foi alterado o comando `flutter analyze --fatal-infos --fatal-warnings`.
+
+O painel `LauncherSyncCenter` existente é aberto também por Configurações → AL Sistemas através do canal nativo `uaisentinela/launcher`, com fechamento ao pausar/destruir a Activity. O ID de instalação existente não é recriado. Endereço HTTPS opcional, salvo explicitamente no diretório privado excluído de backup, com escrita AtomicFile; aceita somente origem HTTPS sem usuário, senha, caminho, query ou fragmento. Remoção explícita disponível. A interface exibe endereço não verificado e sincronização desativada. Não há chamadas de rede ao servidor, credenciais, coleta adicional, envio automático, nova permissão ou serviço. O contrato da API remota, autenticação e consentimentos de compartilhamento permanecem pendentes. A telemetria de bateria da 447 foi preservada.
+
+Base: ZIP local 1.0.447+447, GitHub retornou 1.0.446+446; pasta Drive não localizada. Nenhuma alteração remota.
+
+# Arquitetura — Uai Sentinela 1.0.447+447 — Monitoramento local de bateria resiliente e compartilhado
+
+- Monitoramento local de bateria pode continuar após remover a tarefa dos recentes e ser recuperado pelo Android.
+- Painel de energia da HOME controla o mesmo serviço do Meu celular, com estado ativo ou interrompido.
+- Parada explícita revoga a autorização; testes temporários não reiniciam automaticamente.
+
+O serviço existente `BatteryWatchService` mantém notificação visível, histórico limitado e alertas locais. O monitor contínuo autorizado usa START_STICKY; a preferência `my_phone_watch_state` é salva antes do pedido de início e revogada ao parar ou detectar notificações bloqueadas. O laboratório não usa START_STICKY e termina ao remover tarefa. Não há receiver de boot, alarmes, wake lock, recuperação automática ao abrir HOME ou tentativa de contornar Parar/Forçar parada do sistema. Após interrupção sem recriação pelo Android, a HOME e Meu celular oferecem retomada manual mediante consentimento. O estado informa notificações e restrição em segundo plano. A HOME reutiliza a atualização já existente; nenhuma nova consulta periódica. Registros de início, parada, recriação e remoção de tarefa entram no AppDiagnostics. Intervalo nominal de 15 s permanece, sem garantia de cadência em suspensão. Compartilhamento remoto e câmera permanecem inalterados. A integração AL Sistemas foi adiada para a próxima etapa, priorizando a continuidade de bateria solicitada.
+
+Base local e GitHub: 1.0.446+446; Drive não localizado.
+
 # Arquitetura — Uai Sentinela 1.0.446+446 — Diagnóstico compartilhado e recuperação por sessão
 
 - Diagnóstico geral acessível pela HOME, com estado do launcher no relatório compartilhado.

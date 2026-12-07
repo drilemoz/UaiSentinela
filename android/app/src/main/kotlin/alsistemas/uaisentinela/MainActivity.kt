@@ -45,6 +45,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import alsistemas.uaisentinela.launcher.LauncherModuleRequest
+import alsistemas.uaisentinela.launcher.LauncherSyncCenter
 import alsistemas.uaisentinela.meucelular.BatteryReader
 import alsistemas.uaisentinela.meucelular.SharedDeviceResources
 import alsistemas.uaisentinela.meucelular.BatteryWatchService
@@ -93,6 +94,8 @@ class MainActivity : FlutterActivity() {
     private var media3RtspViews: Media3RtspPlatformViewFactory? = null
     private val compassChannelName = "uaisentinela/compass"
     private var launcherModulesChannel: MethodChannel? = null
+    private var alSystemsCenter: LauncherSyncCenter? = null
+    private var alSystemsUiResumed = false
     private var pendingNotificationPermission: MethodChannel.Result? = null
     private var pendingCameraPermission: MethodChannel.Result? = null
     private var pendingLocalNetworkPermission: MethodChannel.Result? = null
@@ -144,6 +147,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
+        alSystemsUiResumed = true
         launcherModulesChannel?.invokeMethod("available", null)
         media3RtspViews?.resumeAll()
         volumeControlStream = AudioManager.STREAM_MUSIC
@@ -151,11 +155,15 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onPause() {
+        alSystemsUiResumed = false
+        alSystemsCenter?.close()
         media3RtspViews?.pauseAll()
         super.onPause()
     }
 
     override fun onDestroy() {
+        alSystemsCenter?.close()
+        alSystemsCenter = null
         pendingSettingsBackupResult?.success(null)
         pendingSettingsBackupResult = null
         launcherModulesChannel?.setMethodCallHandler(null)
@@ -293,7 +301,16 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uaisentinela/launcher")
             .setMethodCallHandler { call, result ->
-                if (call.method != "openPreview") {
+                if (call.method == "openAlSystems") {
+                    try {
+                        check(alSystemsUiResumed && !isFinishing && !isDestroyed)
+                        val center = alSystemsCenter ?: LauncherSyncCenter(this).also { alSystemsCenter = it }
+                        center.show()
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.error("al_systems_unavailable", "Painel indisponível", null)
+                    }
+                } else if (call.method != "openPreview") {
                     result.notImplemented()
                 } else {
                     try {
@@ -895,13 +912,14 @@ class MainActivity : FlutterActivity() {
                 } catch (_: Exception) { result.success(false) }
             }
             "myPhoneWatchStatus" -> result.success(BatteryWatchService.active)
+            "myPhoneWatchDetails" -> result.success(BatteryWatchService.status(this))
             "myPhoneTestStatus" -> result.success(BatteryWatchService.activeTestId)
             "myPhoneTestStart" -> {
                 try {
                     val kind = call.argument<String>("kind")
                     val minutes = call.argument<Int>("minutes") ?: 0
                     val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                    if (BatteryWatchService.active || kind !in listOf("Solar", "Elétrico", "Descarga", "Livre") ||
+                    if (BatteryWatchService.active || BatteryWatchService.requested(this) || kind !in listOf("Solar", "Elétrico", "Descarga", "Livre") ||
                         minutes !in listOf(5,6,8,10,15,20,25,30) || !notifications.areNotificationsEnabled()) result.success(false)
                     else {
                         startForegroundService(Intent(this, BatteryWatchService::class.java).putExtra("testKind", kind).putExtra("testMinutes", minutes))
@@ -920,21 +938,8 @@ class MainActivity : FlutterActivity() {
                     }
                 } catch (_: Exception) { result.error("energy_archive", "Histórico indisponível", null) }
             }
-            "myPhoneWatchStart" -> {
-                try {
-                    val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                    if (!notifications.areNotificationsEnabled()) {
-                        result.success(false)
-                    } else {
-                        startForegroundService(Intent(this, BatteryWatchService::class.java))
-                        result.success(true)
-                    }
-                } catch (_: Exception) { result.success(false) }
-            }
-            "myPhoneWatchStop" -> {
-                if (BatteryWatchService.active) startService(Intent(this, BatteryWatchService::class.java).setAction(BatteryWatchService.STOP))
-                result.success(true)
-            }
+            "myPhoneWatchStart" -> result.success(BatteryWatchService.requestStart(this))
+            "myPhoneWatchStop" -> result.success(BatteryWatchService.requestStop(this))
             "myPhoneBattery" -> {
                 try { result.success(BatteryReader.snapshot(this)) }
                 catch (error: Exception) { result.error("battery_read", "Leitura da bateria indisponível", null) }

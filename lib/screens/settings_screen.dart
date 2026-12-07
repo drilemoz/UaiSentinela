@@ -79,6 +79,22 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _openAlSystems(BuildContext context) async {
+    try {
+      await const MethodChannel('uaisentinela/launcher').invokeMethod<bool>('openAlSystems');
+    } on PlatformException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir AL Sistemas.')),
+      );
+    } on MissingPluginException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('AL Sistemas disponível somente no Android.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final left = <Widget>[
@@ -92,6 +108,12 @@ class SettingsScreen extends StatelessWidget {
             title: 'Tela inicial do Android',
             subtitle: 'Experimente o launcher nativo e escolha se deseja torná-lo padrão.',
             onTap: () => _openLauncher(context),
+          ),
+          _SettingsTile(
+            icon: Icons.cloud_outlined,
+            title: 'AL Sistemas',
+            subtitle: 'Identificação local, endereço do servidor e estado da integração.',
+            onTap: () => _openAlSystems(context),
           ),
           _SettingsTile(
             icon: Icons.key_rounded,

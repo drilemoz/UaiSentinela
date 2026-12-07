@@ -127,7 +127,7 @@ class AppearanceSettingsService extends ChangeNotifier {
       await temp.writeAsString(snapshot, flush: true);
       await temp.rename(file.path);
     });
-    _writeQueue = pending.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _writeQueue = pending.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return pending;
   }
 }
