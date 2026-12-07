@@ -1,0 +1,8 @@
+# Validação Uai Sentinela 1.0.475+475
+
+- Base exclusiva: ZIP 1.0.474, pubspec confirmado; AGENTS, README, ARCHITECTURE, CHANGELOG e notas/validação 1.0.474 consultados. Nenhuma consulta nem alteração remota por solicitação de base exclusiva.
+- 304 testes estáticos do launcher aprovados, quatro novos; contrato da rota 18 atualizado devido ao novo título e estado da HOME recebido no editor. 46 verificações Kotlin/JVM aprovadas (motor, defaults, símbolos e 28 combinações direção/ação); não são testes Android.
+- check_version_sync.py, check_release_consistency.py e check_latest_baseline.py aprovados. verify_project.sh executado até limite de 25 s, exit 124; sem falhas observadas nas etapas concluídas. Flutter/Dart e SDK Android indisponíveis; analyze, flutter test, APK e aparelho não validados.
+- 1.920 arquivos da base inalterados, 28 modificados, três novos, nenhum excluído. Cópias Kotlin espelhadas, workflow, manifestos, SDK 36, dependências, integração AL Sistemas, permissões e protocolo preservados; User-Agent dos serviços de mapas apenas sincronizado com a versão.
+- A restauração agora é local ao rascunho até Salvar; não limpa preferências desconhecidas. Chaves e valores existentes permanecem. Não foram alterados limiares, prioridades de rolagem ou reconhecimento dos gestos. Não há novos gestos nem opção de sensibilidade. Menu alternativo das ações dos apps padronizado; PopupMenu ancorado ainda nativo. Testar temas, fontes ampliadas, cancelamento, restauração e navegação em aparelho.
+- Próxima etapa: diálogos nativos e Flutter; progresso estimado de implementação 65%, sem homologação.

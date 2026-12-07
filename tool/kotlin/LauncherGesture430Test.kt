@@ -13,5 +13,12 @@ fun main() {
     check(p.decode(HomeDirection.DOWN,"invalid")==HomeAction.NONE)
     check(p.decode(HomeDirection.LEFT,"ENERGY")==HomeAction.ENERGY)
     check(p.decode(HomeDirection.RIGHT,null)==HomeAction.PREVIOUS)
-    println("12 verificações Kotlin aprovadas")
+    val defaults = p.defaults()
+    check(defaults.size == 4)
+    HomeDirection.values().forEach { direction ->
+        check(defaults[direction] == p.default(direction))
+        HomeAction.values().forEach { action -> check(p.decode(direction, action.name) == action) }
+    }
+    check(HomeDirection.values().map { it.symbol }.distinct().size == 4)
+    println("46 verificações Kotlin aprovadas")
 }

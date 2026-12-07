@@ -1864,10 +1864,17 @@ class LauncherActivity : Activity() {
             }
             return
         }
-        AlertDialog.Builder(this).setTitle(app.label).setItems(actions.map { it.first }.toTypedArray()) { _, which ->
-            actions[which].second()
-            filterApps()
-        }.setNegativeButton("Cancelar", null).show()
+        val ui = LauncherSettingsUi(this, design)
+        val body = ui.column().apply { setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6)) }
+        val dialog = AlertDialog.Builder(ui.context).setTitle(app.label)
+            .setView(ScrollView(ui.context).apply { addView(body) })
+            .setNegativeButton("Cancelar", null).create()
+        actions.forEach { (label, action) ->
+            ui.append(body, ui.navigationRow("›", label) {
+                dialog.dismiss(); action(); filterApps()
+            })
+        }
+        dialog.show(); ui.style(dialog)
     }
 
     private fun showDrawerSettings() {
@@ -1881,7 +1888,7 @@ class LauncherActivity : Activity() {
         val actions = arrayOf("Grade, ícones e papel de parede da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Papel de parede do Android")
         val groups = listOf(
             "Ícones e aparência" to listOf(24, 25, 20), "Tela inicial" to listOf(0, 12, 13, 7, 15),
-            "Gaveta de aplicativos" to listOf(23), "Dock" to listOf(22, 17, 4), "Gestos" to listOf(18), "Widgets" to listOf(8, 11, 16),
+            "Gaveta de aplicativos" to listOf(23), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
             "Sistema e diagnóstico" to listOf(1, 2, 21, 14), "Sentinela" to listOf(3, 5, 6, 9, 10), "Backup e restauração geral" to listOf(19))
         fun dispatch(which: Int) {
             when (which) {
@@ -1909,7 +1916,7 @@ class LauncherActivity : Activity() {
                 15 -> openWallpaperPicker()
                 16 -> { showDrawer(false); showClockActions() }
                 17 -> { showDrawer(false); chooseDockApp() }
-                18 -> LauncherGestureSettings.show(this)
+                18 -> LauncherGestureSettings.show(this, appearance.desktop)
                 19 -> openModule(LauncherModule.BACKUP)
                 20 -> openModule(LauncherModule.APPEARANCE)
                 21 -> openModule(LauncherModule.DIAGNOSTICS)
@@ -1931,7 +1938,7 @@ class LauncherActivity : Activity() {
                 }
             }
         }
-        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos")
+        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 

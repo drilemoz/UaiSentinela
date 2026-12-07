@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.474', build: 474);
+      AppBuildVersion(version: '1.0.475', build: 475);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.474', build: 474),
+      version: AppBuildVersion(version: '1.0.475', build: 475),
       changes: <String>[
-        'Widgets internos com interruptores, contador e limite de quatro atalhos.',
-        'Relógio com controle de visibilidade, posição e tamanho em diálogos temáticos.',
-        'Dock com seleção pesquisável por ícone e nome; gestão de widgets externos com visual unificado.',
+        'Gestos com setas, ação atual e seletor de ações temático.',
+        'Restauração de gestos em rascunho, aplicada somente ao salvar.',
+        'Ajuda de comportamento e menu alternativo de ações dos aplicativos padronizado.',
       ],
     ),
   ]);

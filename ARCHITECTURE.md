@@ -1,4 +1,13 @@
-# Arquitetura — Uai Sentinela 1.0.474+474
+# Arquitetura — Uai Sentinela 1.0.475+475
+
+## 1.0.475+475 — Gestos e comportamento
+
+- Gestos com setas, ação atual e seletor de ações temático.
+- Restauração de gestos em rascunho, aplicada somente ao salvar.
+- Ajuda de comportamento e menu alternativo de ações dos aplicativos padronizado.
+- Base exclusiva 1.0.474; 26 rotas, motor de gestos e preferências preservados.
+
+[Notas](RELEASE-1.0.475.md) · [Validação](VALIDATION-1.0.475.md)
 
 ## 1.0.474+474 — Widgets, relógio e dock
 

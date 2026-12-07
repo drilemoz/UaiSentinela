@@ -9,7 +9,7 @@ class Launcher430(unittest.TestCase):
             self.assertIn(x,s)
     def test_settings(self):
         s=(L/'LauncherActivity.kt').read_text()
-        self.assertIn('18 -> LauncherGestureSettings.show(this)',s)
-        self.assertIn('"Gestos" to listOf(18)',s)
+        self.assertIn('18 -> LauncherGestureSettings.show(this, appearance.desktop)',s)
+        self.assertIn('"Gestos e comportamento" to listOf(18)',s)
     def test_mirror(self):
         for f in L.glob('*.kt'): self.assertEqual(f.read_bytes(),(R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'/f.name).read_bytes())

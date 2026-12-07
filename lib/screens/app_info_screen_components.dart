@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release475 = _ReleaseCard(
+          version: '1.0.475',
+          current: true,
+          changes: [
+            'Gestos com setas, ação atual e seletor de ações temático.',
+            'Restauração de gestos em rascunho, aplicada somente ao salvar.',
+            'Ajuda de comportamento e menu alternativo de ações dos aplicativos padronizado.',
+          ],
+        );
+
 const _release474 = _ReleaseCard(
           version: '1.0.474',
-          current: true,
+          current: false,
           changes: [
             'Widgets internos com interruptores, contador e limite de quatro atalhos.',
             'Relógio com controle de visibilidade, posição e tamanho em diálogos temáticos.',
