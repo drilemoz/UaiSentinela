@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.475', build: 475);
+      AppBuildVersion(version: '1.0.476', build: 476);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.475', build: 475),
+      version: AppBuildVersion(version: '1.0.476', build: 476),
       changes: <String>[
-        'Gestos com setas, ação atual e seletor de ações temático.',
-        'Restauração de gestos em rascunho, aplicada somente ao salvar.',
-        'Ajuda de comportamento e menu alternativo de ações dos aplicativos padronizado.',
+        'Diálogos da HOME, páginas, pastas e seleção de aplicativos com tema compartilhado.',
+        'Menus de toque prolongado com ícones e tema claro ou escuro.',
+        'Tema Flutter com diálogos e menus mais consistentes.',
       ],
     ),
   ]);

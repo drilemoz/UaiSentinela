@@ -38,12 +38,14 @@ internal class LauncherDiagnostics(private val activity: Activity) {
         val ticket = ++displayGeneration
         report { text ->
             if (!live() || ticket != displayGeneration) return@report
-            val label = TextView(activity).apply {
+            val ui = LauncherSettingsUi(activity, LauncherDesign.read(activity))
+            val label = TextView(ui.context).apply {
+                setTextColor(ui.design.text)
                 this.text = text; textSize = 13f; setTextIsSelectable(true)
                 val pad = LauncherDesign.dp(activity, 16); setPadding(pad, pad, pad, pad)
             }
-            AlertDialog.Builder(activity).setTitle("Diagnóstico da tela inicial")
-                .setView(ScrollView(activity).apply { addView(label) })
+            AlertDialog.Builder(ui.context).setTitle("Diagnóstico da tela inicial")
+                .setView(ScrollView(ui.context).apply { addView(label) })
                 .setPositiveButton("Exportar TXT") { _, _ -> pick() }
                 .setNeutralButton("Ajustes de início") { _, _ -> settings() }
                 .setNegativeButton("Fechar", null).create().also {
@@ -51,7 +53,7 @@ internal class LauncherDiagnostics(private val activity: Activity) {
                     it.setOnDismissListener {
                         if (ticket == displayGeneration) { showing = false; dialog = null }
                     }
-                    it.show()
+                    it.show(); ui.style(it)
                 }
         }
     }

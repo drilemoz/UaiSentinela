@@ -931,10 +931,11 @@ class LauncherActivity : Activity() {
     }
 
     private fun showDrawerIndex() {
+        val ui = LauncherSettingsUi(this, design)
         if (!drawer) return
         val keys = LauncherDrawerPolicy.sections(adapter.drawerResults.map { it.label }).keys.toList()
         if (keys.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Ir para a letra")
+        AlertDialog.Builder(ui.context).setTitle("Ir para a letra")
             .setItems(keys.toTypedArray()) { _, which ->
                 if (drawer) {
                     val position = LauncherDrawerPolicy.sections(adapter.drawerResults.map { it.label })[keys[which]]
@@ -945,7 +946,7 @@ class LauncherActivity : Activity() {
                         if (horizontalDrawer()) { drawerPage = position / drawerPageSize; filterDrawer(); renderPages(); grid.setSelection(0) } else grid.setSelection(position)
                     }
                 }
-            }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).show().also(ui::style)
     }
 
     private fun filterApps() {
@@ -1089,25 +1090,27 @@ class LauncherActivity : Activity() {
     }
 
     private fun chooseCellApp(position: Int) {
+        val ui = LauncherSettingsUi(this, design)
         if (!organizing || drawer || localDrag != null || !loaded) return
         val page = favorites.page()
         val slots = favorites.slots()
         if (position !in slots.indices || slots[position] != null) return
         val candidates = apps.filter { it.component !in slots }
         if (candidates.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Adicionar nesta posição")
+        AlertDialog.Builder(ui.context).setTitle("Adicionar nesta posição")
             .setItems(candidates.map { names.label(it) }.toTypedArray()) { _, which ->
                 val app = candidates.getOrNull(which) ?: return@setItems
                 if (page == favorites.page() && organizing && !drawer && app.component in appsByComponent &&
                     favorites.slots().getOrNull(position) == null && app.component !in favorites.components()) {
                     if (favorites.placeAt(app.component, position)) filterApps()
                 }
-            }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).show().also(ui::style)
     }
 
     private fun showDesktopActions() {
+        val ui = LauncherSettingsUi(this, design)
         if (drawer || organizing || localDrag != null) return
-        AlertDialog.Builder(this).setTitle("Área de trabalho")
+        AlertDialog.Builder(ui.context).setTitle("Área de trabalho")
             .setItems(arrayOf("Adicionar aplicativos", "Organizar", "Widgets externos", "Criar pasta", "Páginas", "Configurações", "Papel de parede", "Relógio")) { _, index ->
                 when (index) {
                     0 -> showAddApps()
@@ -1119,11 +1122,12 @@ class LauncherActivity : Activity() {
                     6 -> openWallpaperPicker()
                     7 -> showClockActions()
                 }
-            }.setNegativeButton("Fechar", null).show()
+            }.setNegativeButton("Fechar", null).show().also(ui::style)
     }
 
     /** Explicit multi-selection: no automatic pins and no writes until confirmation. */
     private fun showAddApps() {
+        val ui = LauncherSettingsUi(this, design)
         if (drawer || localDrag != null || !loaded) return
         val page = favorites.page()
         val existing = favorites.components()
@@ -1134,7 +1138,7 @@ class LauncherActivity : Activity() {
             return
         }
         val selected = linkedSetOf<ComponentName>()
-        val dialog = AlertDialog.Builder(this).setTitle("Adicionar à página ${page + 1} ($capacity vagas)")
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Adicionar à página ${page + 1} ($capacity vagas)")
             .setMultiChoiceItems(candidates.map { names.label(it) }.toTypedArray(), BooleanArray(candidates.size)) { d, index, checked ->
                 val component = candidates[index].component
                 if (!checked) selected.remove(component)
@@ -1150,7 +1154,7 @@ class LauncherActivity : Activity() {
                     filterApps()
                 }
             }.create()
-        dialog.show()
+        dialog.show(); ui.style(dialog)
     }
 
     private fun renderPages() {
@@ -1255,6 +1259,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun managePage(index: Int) {
+        val ui = LauncherSettingsUi(this, design)
         if (localDrag != null || clockDrag != null || index !in 0 until favorites.pageCount()) return
         val count = favorites.pageCount()
         val actions = mutableListOf<Pair<String, () -> Unit>>()
@@ -1262,16 +1267,16 @@ class LauncherActivity : Activity() {
         if (index > 1) actions.add("Mover para a esquerda" to { changePageOrder { favorites.movePage(index, index - 1) } })
         if (index in 1 until count - 1) actions.add("Mover para a direita" to { changePageOrder { favorites.movePage(index, index + 1) } })
         if (index > 0 && favorites.isPageEmpty(index)) actions.add("Excluir página vazia" to {
-            AlertDialog.Builder(this).setTitle("Excluir página ${index + 1}?")
+            AlertDialog.Builder(ui.context).setTitle("Excluir página ${index + 1}?")
                 .setMessage("As outras páginas e seus atalhos serão preservados.")
                 .setPositiveButton("Excluir") { _, _ -> changePageOrder { favorites.removePage(index) } }
-                .setNegativeButton("Cancelar") { _, _ -> managePages() }.show()
+                .setNegativeButton("Cancelar") { _, _ -> managePages() }.show().also(ui::style)
         })
         if (index == 0) actions.add("Página principal fixa (relógio)" to { managePages() })
         else if (!favorites.isPageEmpty(index)) actions.add("Para excluir, retire os atalhos primeiro" to { managePage(index) })
-        AlertDialog.Builder(this).setTitle("Página ${index + 1}")
+        AlertDialog.Builder(ui.context).setTitle("Página ${index + 1}")
             .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
-            .setNegativeButton("Voltar") { _, _ -> managePages() }.show()
+            .setNegativeButton("Voltar") { _, _ -> managePages() }.show().also(ui::style)
     }
 
     private fun changePageOrder(change: () -> Boolean) {
@@ -1282,15 +1287,16 @@ class LauncherActivity : Activity() {
     }
 
     private fun transferToPage(app: LauncherApp, move: Boolean) {
+        val ui = LauncherSettingsUi(this, design)
         val pages = (0 until favorites.pageCount()).filter { it != favorites.page() }
         if (pages.isEmpty()) return
-        AlertDialog.Builder(this).setTitle(if (move) "Mover ${app.label}" else "Fixar ${app.label} em outra página")
+        AlertDialog.Builder(ui.context).setTitle(if (move) "Mover ${app.label}" else "Fixar ${app.label} em outra página")
             .setItems(pages.map { "Página ${it + 1} (${favorites.components(it).size}/24)" }.toTypedArray()) { _, which ->
                 if (favorites.transfer(app.component, pages[which], move)) {
                     filterApps()
                     Toast.makeText(this, "Atalho na página ${pages[which] + 1}", Toast.LENGTH_SHORT).show()
                 } else Toast.makeText(this, "Destino cheio, duplicado ou indisponível", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).show().also(ui::style)
     }
 
     /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
@@ -1696,16 +1702,22 @@ class LauncherActivity : Activity() {
     }
 
     private fun folderNameDialog(existing: LauncherFolder? = null, app: LauncherApp? = null) {
-        val input = EditText(this).apply {
-            hint = "Nome da pasta"
+        val ui = LauncherSettingsUi(this, design)
+        val input = EditText(ui.context).apply {
+            hint = "Nome da pasta"; contentDescription = "Nome da pasta"
+            setTextColor(design.text); setHintTextColor(design.muted)
+            setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
+            background = design.shape(ui.context, design.raised, 12)
             setSingleLine(true)
             filters = arrayOf(android.text.InputFilter.LengthFilter(LauncherFolderPolicy.MAX_NAME))
             setText(existing?.name.orEmpty())
             setSelection(text.length)
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(ui.context)
             .setTitle(if (existing == null) "Nova pasta" else "Renomear pasta")
-            .setView(input).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null).create()
+            .setView(ui.column().apply {
+                setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8)); addView(input)
+            }).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val name = input.text.toString()
@@ -1718,20 +1730,21 @@ class LauncherActivity : Activity() {
                 else input.error = "Nome inválido, repetido ou limite de 12 pastas atingido"
             }
         }
-        dialog.show()
+        dialog.show(); ui.style(dialog)
     }
 
     private fun addToFolder(app: LauncherApp) {
+        val ui = LauncherSettingsUi(this, design)
         val values = folders.all()
         val options = values.map { "${it.name} (${it.members.size})" } + "Criar nova pasta"
-        AlertDialog.Builder(this).setTitle("Adicionar ${app.label} à pasta")
+        AlertDialog.Builder(ui.context).setTitle("Adicionar ${app.label} à pasta")
             .setItems(options.toTypedArray()) { _, which ->
                 if (which == values.size) folderNameDialog(app = app)
                 else if (folders.add(values[which].id, app.component)) {
                     filterApps()
                     Toast.makeText(this, "Atalho na pasta ${values[which].name}", Toast.LENGTH_SHORT).show()
                 } else Toast.makeText(this, "Pasta cheia ou indisponível", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).show().also(ui::style)
     }
 
     private fun folderMemberLabel(key: String): String {
@@ -1740,33 +1753,36 @@ class LauncherActivity : Activity() {
     }
 
     private fun openFolder(id: String) {
+        val ui = LauncherSettingsUi(this, design)
         val folder = folders.all().firstOrNull { it.id == id } ?: return
-        val builder = AlertDialog.Builder(this).setTitle(folder.name)
+        val builder = AlertDialog.Builder(ui.context).setTitle(folder.name)
         if (folder.members.isEmpty()) builder.setMessage("Pasta vazia. Pressione um aplicativo na gaveta e escolha Adicionar à pasta.")
         else builder.setItems(folder.members.map(::folderMemberLabel).toTypedArray()) { _, which ->
             val app = ComponentName.unflattenFromString(folder.members[which])?.let { appsByComponent[it] }
             if (app != null) launchApp(app)
             else Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
         }
-        builder.setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null).show()
+        builder.setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null).show().also(ui::style)
     }
 
     private fun chooseFolderApp(id: String) {
+        val ui = LauncherSettingsUi(this, design)
         if (drawer || localDrag != null || !loaded) return
         val folder = folders.all().firstOrNull { it.id == id } ?: return
         val candidates = apps.filter { it.component.flattenToString() !in folder.members }
         if (folder.members.size >= LauncherFolderPolicy.MAX_MEMBERS || candidates.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Adicionar a ${folder.name}")
+        AlertDialog.Builder(ui.context).setTitle("Adicionar a ${folder.name}")
             .setItems(candidates.map { names.label(it) }.toTypedArray()) { _, which ->
                 val app = candidates.getOrNull(which) ?: return@setItems
                 if (app.component in appsByComponent) {
                     if (folders.add(id, app.component)) filterApps()
                     else Toast.makeText(this, "Pasta cheia ou indisponível", Toast.LENGTH_SHORT).show()
                 }
-            }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).show().also(ui::style)
     }
 
     private fun manageFolder(id: String) {
+        val ui = LauncherSettingsUi(this, design)
         val values = folders.all()
         val folder = values.firstOrNull { it.id == id } ?: return
         val actions = mutableListOf<Pair<String, () -> Unit>>()
@@ -1774,23 +1790,23 @@ class LauncherActivity : Activity() {
         actions.add("Renomear" to { folderNameDialog(existing = folder) })
         if (folder.members.size < LauncherFolderPolicy.MAX_MEMBERS) actions.add("Adicionar aplicativo" to { chooseFolderApp(id) })
         if (folder.members.isNotEmpty()) actions.add("Remover atalho" to {
-            AlertDialog.Builder(this).setTitle("Remover atalho de ${folder.name}")
+            AlertDialog.Builder(ui.context).setTitle("Remover atalho de ${folder.name}")
                 .setItems(folder.members.map(::folderMemberLabel).toTypedArray()) { _, which ->
                     folders.remove(id, folder.members[which]); filterApps(); manageFolder(id)
-                }.setNegativeButton("Cancelar", null).show()
+                }.setNegativeButton("Cancelar", null).show().also(ui::style)
         })
         val index = values.indexOf(folder)
         if (index > 0) actions.add("Mover pasta para antes" to { folders.move(id, -1); filterApps() })
         if (index < values.lastIndex) actions.add("Mover pasta para depois" to { folders.move(id, 1); filterApps() })
         actions.add("Excluir pasta" to {
-            AlertDialog.Builder(this).setTitle("Excluir ${folder.name}?")
+            AlertDialog.Builder(ui.context).setTitle("Excluir ${folder.name}?")
                 .setMessage("Somente a pasta e seus atalhos serão removidos. Aplicativos, favoritos e dock serão preservados.")
                 .setPositiveButton("Excluir") { _, _ -> folders.delete(id); filterApps() }
-                .setNegativeButton("Cancelar", null).show()
+                .setNegativeButton("Cancelar", null).show().also(ui::style)
         })
-        AlertDialog.Builder(this).setTitle(folder.name).setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+        AlertDialog.Builder(ui.context).setTitle(folder.name).setItems(actions.map { it.first }.toTypedArray()) { _, which ->
             actions[which].second()
-        }.setNegativeButton("Fechar", null).show()
+        }.setNegativeButton("Fechar", null).show().also(ui::style)
     }
 
     private fun refreshAppNames() {
@@ -1856,15 +1872,28 @@ class LauncherActivity : Activity() {
         actions.add("Informações do aplicativo" to {
             launchSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.component.packageName, null)), "Informações indisponíveis")
         })
+        val ui = LauncherSettingsUi(this, design)
         if (anchor != null && anchor.isAttachedToWindow) {
-            android.widget.PopupMenu(this, anchor).apply {
-                actions.forEachIndexed { index, action -> menu.add(0, index, index, action.first) }
+            android.widget.PopupMenu(ui.popupContext, anchor).apply {
+                actions.forEachIndexed { index, action ->
+                    val icon = when {
+                        action.first.startsWith("Remover") -> android.R.drawable.ic_menu_delete
+                        action.first.startsWith("Renomear") -> android.R.drawable.ic_menu_edit
+                        action.first.startsWith("Informações") -> android.R.drawable.ic_menu_info_details
+                        action.first.contains("mover", ignoreCase = true) -> android.R.drawable.ic_menu_sort_by_size
+                        else -> android.R.drawable.ic_menu_add
+                    }
+                    val item = menu.add(0, index, index, action.first)
+                    ui.popupContext.getDrawable(icon)?.mutate()?.let { drawable ->
+                        drawable.setTint(design.text); item.icon = drawable
+                    }
+                }
+                setForceShowIcon(true)
                 setOnMenuItemClickListener { item -> actions[item.itemId].second(); filterApps(); true }
                 show()
             }
             return
         }
-        val ui = LauncherSettingsUi(this, design)
         val body = ui.column().apply { setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6)) }
         val dialog = AlertDialog.Builder(ui.context).setTitle(app.label)
             .setView(ScrollView(ui.context).apply { addView(body) })
@@ -1989,15 +2018,16 @@ class LauncherActivity : Activity() {
     }
 
     private fun showModules() {
+        val ui = LauncherSettingsUi(this, design)
         val modules = LauncherModule.values()
         val labels = listOf("Energia rápida (HOME)") + modules.map { it.label }
-        AlertDialog.Builder(this).setTitle("Módulos do Sentinela")
+        AlertDialog.Builder(ui.context).setTitle("Módulos do Sentinela")
             .setItems(labels.toTypedArray()) { _, index ->
                 when (index) {
                     0 -> showEnergy()
                     else -> modules.getOrNull(index - 1)?.let(::openModule)
                 }
-            }.setNegativeButton("Fechar", null).show()
+            }.setNegativeButton("Fechar", null).show().also(ui::style)
     }
 
     private fun openModule(module: LauncherModule) {

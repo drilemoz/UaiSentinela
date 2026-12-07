@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release476 = _ReleaseCard(
+          version: '1.0.476',
+          current: true,
+          changes: [
+            'Diálogos da HOME, páginas, pastas e seleção de aplicativos com tema compartilhado.',
+            'Menus de toque prolongado com ícones e tema claro ou escuro.',
+            'Tema Flutter com diálogos e menus mais consistentes.',
+          ],
+        );
+
 const _release475 = _ReleaseCard(
           version: '1.0.475',
-          current: true,
+          current: false,
           changes: [
             'Gestos com setas, ação atual e seletor de ações temático.',
             'Restauração de gestos em rascunho, aplicada somente ao salvar.',

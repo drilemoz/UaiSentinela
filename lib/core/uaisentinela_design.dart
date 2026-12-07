@@ -221,8 +221,21 @@ class UaiSentinelaTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          color: scheme.onSurface, fontSize: 20, fontWeight: FontWeight.w700,
+        ),
+        contentTextStyle: TextStyle(color: scheme.onSurface, fontSize: 14),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UaiSentinelaRadii.large),
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: surface,
+        surfaceTintColor: Colors.transparent,
+        textStyle: TextStyle(color: scheme.onSurface, fontSize: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(UaiSentinelaRadii.small),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(

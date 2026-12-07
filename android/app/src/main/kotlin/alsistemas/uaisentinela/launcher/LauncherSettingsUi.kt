@@ -20,6 +20,8 @@ import android.widget.TextView
 internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign) {
     val context: Context = ContextThemeWrapper(activity, if (design.dark)
         android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+    val popupContext: Context = ContextThemeWrapper(activity, if (design.dark)
+        android.R.style.Theme_Material else android.R.style.Theme_Material_Light)
     fun dp(value: Int) = LauncherDesign.dp(context, value)
     fun column() = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     fun label(value: String, size: Float = 14f, muted: Boolean = false) = TextView(context).apply {
@@ -113,9 +115,11 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
             dialog.getButton(which)?.apply { isAllCaps = false; setTextColor(design.primary); minimumHeight = dp(48) }
         }
     }
+    fun show(builder: AlertDialog.Builder): AlertDialog = builder.create().also {
+        it.show(); style(it)
+    }
     fun help(title: String, message: String) {
-        val dialog = AlertDialog.Builder(context).setTitle(title).setMessage(message)
-            .setPositiveButton("Entendi", null).create()
-        dialog.show(); style(dialog)
+        show(AlertDialog.Builder(context).setTitle(title).setMessage(message)
+            .setPositiveButton("Entendi", null))
     }
 }

@@ -1,4 +1,13 @@
-# Arquitetura — Uai Sentinela 1.0.475+475
+# Arquitetura — Uai Sentinela 1.0.476+476
+
+## 1.0.476+476 — Diálogos e menus
+
+- Diálogos da HOME, páginas, pastas e seleção de aplicativos com tema compartilhado.
+- Menus de toque prolongado com ícones e tema claro ou escuro.
+- Tema Flutter com diálogos e menus mais consistentes.
+- Base exclusiva 1.0.475; 26 rotas e motores preservados.
+
+[Notas](RELEASE-1.0.476.md) · [Validação](VALIDATION-1.0.476.md)
 
 ## 1.0.475+475 — Gestos e comportamento
 
