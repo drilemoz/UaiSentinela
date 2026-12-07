@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 python3 tool/check_release_consistency.py
 python3 tool/check_version_sync.py
+python3 tool/check_startup_news_420.py
+python3 -m unittest -q tool.test_startup_news_420
 # Native launcher regression contracts.
 python3 -m unittest discover -s tool -p "test_launcher_*.py" -q
 # Logical sources for legacy grep checks; actual files stay modular.
@@ -2400,7 +2402,7 @@ grep -q "'telemetria.csv'" lib/services/performance_telemetry_service.dart || fa
 grep -q 'MediaStore.Downloads' tool/android/MainActivity.kt || fail 'Exportacao para Downloads via MediaStore nao encontrada.'
 grep -q 'Intent.ACTION_CREATE_DOCUMENT' tool/android/MainActivity.kt || fail 'Seletor nativo de destino nao encontrado.'
 grep -q 'noBackupFilesDir' tool/android/MainActivity.kt || fail 'Marcador de onboarding fora de backup nao encontrado.'
-grep -q 'home: const DiagnosticRecoveryHost(child: _StartupGate())' lib/app/app.dart && grep -q 'onHandled: _checkPermissions' lib/app/app.dart || fail 'Novidades devem aguardar a inicializacao e preceder o lembrete de permissoes.'
+python3 tool/check_startup_news_420.py || fail 'Novidades devem aguardar a inicializacao e preceder o lembrete de permissoes.'
 grep -q 'manualReview: true' lib/screens/settings_screen.dart || fail 'Revisao manual de permissoes nao esta acessivel nas Configuracoes.'
 grep -q 'Local padrão de exportação' lib/screens/settings_screen.dart || fail 'Preferencia de destino nao esta nas Configuracoes.'
 grep -q 'onTap: onTap ??' lib/widgets/session_status_panel_components.dart || fail 'Detalhes do Status voltaram a depender apenas de bottom sheet empilhado.'

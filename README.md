@@ -1,6 +1,14 @@
-**Versão atual:** `1.0.419+419`
+**Versão atual:** `1.0.420+420`
 
 # Uai Sentinela
+
+## 1.0.420 — Buildfix 19
+
+- Correção da verificação preventiva da build 19 para a inicialização atual.
+- Preservação da ordem de novidades e lembrete de permissões e do modo exclusivo.
+- Testes antecipados do contrato de inicialização, incluindo mutações de regressão.
+
+[Notas](RELEASE-1.0.420.md) · [Validação](VALIDATION-1.0.420.md)
 
 ## 1.0.419 — Widgets externos
 

@@ -1,3 +1,3 @@
-# Validação Uai Sentinela 1.0.419+419
+# Validação Uai Sentinela 1.0.420+420
 
-Consultar `VALIDATION-1.0.419.md`.
+Consultar `VALIDATION-1.0.420.md`.

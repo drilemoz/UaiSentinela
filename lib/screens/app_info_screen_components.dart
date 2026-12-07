@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release420 = _ReleaseCard(
+          version: '1.0.420',
+          current: true,
+          changes: [
+            'Correção da verificação preventiva da build 19 para a inicialização atual.',
+            'Preservação da ordem de novidades e lembrete de permissões e do modo exclusivo.',
+            'Testes antecipados do contrato de inicialização, incluindo mutações de regressão.',
+          ],
+        );
+
 const _release419 = _ReleaseCard(
           version: '1.0.419',
-          current: true,
+          current: false,
           changes: [
             'Suporte a um widget externo do Android na área rolável da tela inicial.',
             'Seleção de provedores, autorização e configuração pelo sistema, com remoção e três alturas.',
