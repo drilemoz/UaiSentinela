@@ -80,9 +80,39 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release464 = _ReleaseCard(
+          version: '1.0.464',
+          current: true,
+          changes: [
+            'Sincronização periódica autorizada dos indicadores técnicos enquanto o launcher está visível.',
+            'Sete intervalos configuráveis, com seleção de categorias e botão para desativar.',
+            'Envio suspenso sem internet validada; localização e aplicativos continuam manuais.',
+          ],
+        );
+
+const _release463 = _ReleaseCard(
+          version: '1.0.463',
+          current: false,
+          changes: [
+            'Inventário manual de aplicativos visíveis, com seleção individual e revisão.',
+            'Nome, pacote e versões enviados somente para os aplicativos selecionados.',
+            'Relatórios maiores dentro dos limites da API, com pendências criptografadas.',
+          ],
+        );
+
+const _release462 = _ReleaseCard(
+          version: '1.0.462',
+          current: false,
+          changes: [
+            'Central AL Sistemas com cartões, tema do Sentinela e detalhes recolhidos.',
+            'Endereço padrão e criação de ID automática no fluxo de pareamento.',
+            'Verificação do vínculo e relatório inicial sem telemetria após autorização.',
+          ],
+        );
+
 const _release461 = _ReleaseCard(
           version: '1.0.461',
-          current: true,
+          current: false,
           changes: [
             'Corrigida a verificação preventiva de identidade do build 37.',
             'Preservado o identificador do protocolo AL Sistemas sem alterar o pacote Android.',

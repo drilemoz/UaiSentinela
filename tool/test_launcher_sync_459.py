@@ -7,7 +7,7 @@ A=R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class NetworkSync459(unittest.TestCase):
     def test_explicit_consent_and_retry(self):
         c=(T/'LauncherSyncCenter.kt').read_text(); s=(T/'LauncherSyncClient.kt').read_text()
-        self.assertIn('booleanArrayOf(false, false, false, false, false)',c)
+        self.assertIn('booleanArrayOf(false, false, false, false, false, false)',c)
         self.assertIn('selected[0], selected[1], selected[2], selected[3]',c)
         self.assertIn('setPositiveButton("Confirmar")',c)
         self.assertIn('pending.has("networkDetails") != shareNetwork',s)

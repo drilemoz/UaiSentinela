@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.461', build: 461);
+      AppBuildVersion(version: '1.0.464', build: 464);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.461', build: 461),
+      version: AppBuildVersion(version: '1.0.464', build: 464),
       changes: <String>[
-        'Corrigida a verificação preventiva de identidade do build 37.',
-        'Preservado o identificador do protocolo AL Sistemas sem alterar o pacote Android.',
-        'Proteção contra nomes antigos mantida com exceções exatas e testes de regressão.',
+        'Sincronização periódica autorizada dos indicadores técnicos enquanto o launcher está visível.',
+        'Sete intervalos configuráveis, com seleção de categorias e botão para desativar.',
+        'Envio suspenso sem internet validada; localização e aplicativos continuam manuais.',
       ],
     ),
   ]);

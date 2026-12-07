@@ -1,4 +1,32 @@
-# Arquitetura — Uai Sentinela 1.0.461+461
+# Arquitetura — Uai Sentinela 1.0.464+464
+
+## 1.0.464+464 — Sincronização periódica em primeiro plano
+
+- Central AL Sistemas: autorização explícita, escolha de 15/30/60/120/240/480/1440 minutos e categorias técnicas independentes (bateria básica, avançada, recursos e rede). Desativada por padrão; autorização local vinculada ao ID e origem do vínculo, armazenada em arquivo privado sem backup. Sem localização, inventário ou histórico automático.
+- Agendamento pelo ciclo de vida da LauncherActivity, somente quando retomada; pausa remove callbacks, cancela novas tentativas e invalida a geração. Um envio HTTP já iniciado pode terminar. Primeiro envio após o intervalo, nova sessão de processo reinicia a contagem. Sem serviço em segundo plano, wake lock ou permissões novas; não funciona com tela apagada ou outro aplicativo aberto.
+- Relatório inclui `syncPolicy` com consent=true e intervalMinutes. Sem internet validada ou operação concorrente, aguarda próximo intervalo. O reenvio automático aceita somente pendência periódica com mesmo intervalo e escopo; a recuperação manual compatível pode repetir o intervalo original após confirmação. Não há envio automático de pendências manuais. Novo relatório remove categorias omitidas no servidor, inclusive localização/inventário anteriormente compartilhados; envio manual novo sem política remove a indicação de intervalo até o próximo periódico. Desativar não transmite relatório nem apaga dados já enviados; revogação no painel permanece disponível.
+- Base local 1.0.463+463 e contrato AL Sistemas 3.0.87. Sem consulta remota, mudanças na VPS, permissões, dependências ou workflows. Homologação em Android/VPS pendente.
+
+[Notas](RELEASE-1.0.464.md) · [Validação](VALIDATION-1.0.464.md)
+
+## 1.0.463+463 — Inventário autorizado de aplicativos
+
+- Sexta categoria opcional, desmarcada por padrão. Após seleção explícita, a lista de aplicativos iniciáveis do perfil atual é apresentada, sem selecionar tudo. Escolha de 1 a 20 pacotes distintos; revisão de nome, pacote, versão e código antes do envio. Não inclui dados de uso, conteúdo ou histórico.
+- Usa LauncherApps e PackageManager, sem nova permissão. O contrato `applications` contém consent, items e truncated=false (subconjunto escolhido, não inventário completo). Campos desconhecidos são nulos; falha de leitura cancela a amostra.
+- Reenvio pendente requer os mesmos pacotes e categorias; reutiliza metadados originais e criptografia existente. Limite HTTP de relatório 32 KiB; demais rotas 2 KiB; armazenamento criptografado limitado a 64 KiB. Novo relatório sem inventário remove a amostra no servidor.
+- Base local 1.0.462+462 e AL Sistemas 3.0.87; sem consulta remota, novas permissões, dependências ou workflow. Sincronização periódica e QR permanecem pendentes.
+
+[Notas](RELEASE-1.0.463.md) · [Validação](VALIDATION-1.0.463.md)
+
+## 1.0.462+462 — Central AL Sistemas: aparência e conexão simplificada
+
+- Janela nativa com tema claro/escuro, tokens LauncherDesign, superfície opaca, cartões, campos e botões estilizados; opções técnicas recolhidas e ajuda separada.
+- Origem padrão `https://painel.iguatama.online` pré-preenchida, editável em configurações avançadas. Nenhuma conexão antes de autorização inicial. Atalho abre o painel no navegador sem transmitir o convite. Convite individual continua obrigatório; não existe cadastro anônimo nem credencial administrativa embutida.
+- Após confirmação, cria ID local se ausente, grava endereço, efetua pareamento, consulta capacidades e envia primeiro relatório sem categorias de telemetria. Falha posterior ao pareamento preserva credencial e informa que a verificação ou relatório não foi confirmado; reenvio manual sem categorias pode recuperar pendência.
+- Ao abrir a central já vinculada, verifica automaticamente a conexão autenticada; não envia relatório automaticamente nessa reabertura. A seleção manual de bateria, recursos, rede e localização aproximada permanece desmarcada e exige confirmação por envio. Sem coleta periódica, execução remota ou localização em segundo plano.
+- Base local 1.0.461+461; Drive/GitHub não consultados. Sem alterações na VPS, permissões, dependências ou workflow. Inventário e sincronização periódica continuam pendentes.
+
+[Notas](RELEASE-1.0.462.md) · [Validação](VALIDATION-1.0.462.md)
 
 ## 1.0.461+461 — Correção do build 37
 

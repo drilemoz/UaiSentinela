@@ -288,6 +288,7 @@ class LauncherActivity : Activity() {
         restartTelemetry()
         loadApps()
         updates.onResume()
+        syncCenter.resume()
         AppDiagnostics.launcherStage("resumed")
     }
 
@@ -300,6 +301,7 @@ class LauncherActivity : Activity() {
         cancelOrganizationDrag()
         if (organizing) setOrganizing(false)
         updates.onPause()
+        syncCenter.pause()
         syncCenter.close()
         energyDialog?.dialog?.dismiss()
         energyDialog = null
@@ -319,6 +321,7 @@ class LauncherActivity : Activity() {
         diagnostics.close()
         externalWidget.destroy()
         updates.destroy()
+        syncCenter.pause()
         syncCenter.close()
         energyDialog?.dialog?.dismiss()
         energyDialog = null

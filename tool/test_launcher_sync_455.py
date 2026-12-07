@@ -10,7 +10,7 @@ class LauncherSync455(unittest.TestCase):
             self.assertIn(marker,s)
     def test_secret_and_limits(self):
         s=(T/'LauncherSyncClient.kt').read_text()
-        for marker in ('AndroidKeyStore','AES/GCM/NoPadding','noBackupFilesDir','AtomicFile','Link(redacted)','bytes.size <= 2048','<= 16384'):
+        for marker in ('AndroidKeyStore','AES/GCM/NoPadding','noBackupFilesDir','AtomicFile','Link(redacted)','if (route == "report") 32768 else 2048','<= 16384'):
             self.assertIn(marker,s)
     def test_explicit_action(self):
         s=(T/'LauncherSyncCenter.kt').read_text()

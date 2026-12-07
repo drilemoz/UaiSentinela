@@ -14,7 +14,7 @@ class Launcher417(unittest.TestCase):
         self.assertIn('AL_SYSTEMS("al_systems", "AL Sistemas")', (L/'LauncherWidgetPolicy.kt').read_text())
     def test_local_only(self):
         s=(L/'LauncherSyncCenter.kt').read_text()
-        for marker in ('noBackupFilesDir','AtomicFile','finishWrite','failWrite','NET_CAPABILITY_VALIDATED','Servidor: não configurado','Sincronização: envio manual; sem coleta automática','setNegativeButton("Criar ID", null)','created = runCatching { createId() }'):
+        for marker in ('noBackupFilesDir','AtomicFile','finishWrite','failWrite','NET_CAPABILITY_VALIDATED','LauncherSyncPolicy.DEFAULT_ORIGIN','Sincronização: envio manual; sem coleta automática','createId(); saveServer(origin)','setPositiveButton("Autorizar")'):
             self.assertIn(marker,s)
         for marker in ('HttpURLConnection','https://','startService(', 'postDelayed(', 'ANDROID_ID','getLastKnownLocation','getDeviceId','getImei'):
             self.assertNotIn(marker,s)

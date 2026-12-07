@@ -3,6 +3,8 @@ package alsistemas.uaisentinela.launcher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -13,13 +15,22 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.view.ContextThemeWrapper
+import android.view.View
+import android.graphics.Color
+import android.graphics.Typeface
+import android.content.res.ColorStateList
 import android.text.InputType
 import java.io.File
+import org.json.JSONObject
 
 /** User-initiated pairing, capability checks and reports with optional battery, resources and network data; no background work. */
 internal class LauncherSyncCenter(private val activity: Activity) {
     private val identity = AtomicFile(File(activity.noBackupFilesDir, "al-sync-installation-id"))
     private var dialog: AlertDialog? = null
+    private val periodic = LauncherPeriodicSync(activity, ::serverOrigin) { network() == LauncherSyncPolicy.Network.VALIDATED }
+    fun resume() = periodic.resume()
+    fun pause() = periodic.pause()
     private val serverFile = AtomicFile(File(activity.noBackupFilesDir, "al-sync-server-origin"))
 
     private fun serverOrigin(): String? {
@@ -81,102 +92,149 @@ internal class LauncherSyncCenter(private val activity: Activity) {
 
     fun show() {
         if (dialog?.isShowing == true || activity.isFinishing || activity.isDestroyed) return
-        val content = TextView(activity).apply {
-            textSize = 15f
-            val padding = LauncherDesign.dp(activity, 20)
-            setPadding(padding, padding, padding, padding)
-            setTextIsSelectable(true)
+        val design = LauncherDesign.read(activity)
+        val ui = ContextThemeWrapper(activity, if (design.dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+        fun dp(value: Int) = LauncherDesign.dp(activity, value)
+        fun label(value: String, size: Float = 14f, color: Int = design.text) = TextView(ui).apply {
+            text = value; textSize = size; setTextColor(color)
+            setPadding(0, dp(4), 0, dp(4))
         }
-        val serverInput = EditText(activity).apply {
-            hint = "Endereço HTTPS do servidor"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine(true)
-            setText(runCatching { serverOrigin() }.getOrNull().orEmpty())
+        fun column() = LinearLayout(ui).apply { orientation = LinearLayout.VERTICAL }
+        fun card() = column().apply {
+            background = design.shape(ui)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
         }
-        val save = Button(activity).apply { text = "Salvar endereço" }
-        val clear = Button(activity).apply { text = "Remover endereço" }
-        val invite = EditText(activity).apply {
-            hint = "Convite de uso único do painel"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine(true)
-            importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO
-            isSaveEnabled = false
+        fun addCard(parent: LinearLayout, child: View) {
+            parent.addView(child, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
-        val pair = Button(activity).apply { text = "Autorizar pareamento" }
-        val checkServer = Button(activity).apply { text = "Verificar conexão autenticada" }
-        val sendReport = Button(activity).apply { text = "Enviar relatório" }
-        val forget = Button(activity).apply { text = "Esquecer vínculo local" }
+        fun action(value: String, primary: Boolean = false) = Button(ui).apply {
+            text = value; textSize = 14f; isAllCaps = false; minimumHeight = dp(48)
+            backgroundTintList = null
+            background = design.interactive(ui, if (primary) design.primary else design.raised, 12, !primary)
+            val foreground = if (primary) (if (design.dark) Color.BLACK else Color.WHITE) else design.text
+            setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(design.muted, foreground)))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }
+        }
+        fun field(hintText: String, secret: Boolean = false) = EditText(ui).apply {
+            hint = hintText; textSize = 14f; setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or (if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_URI)
+            setTextColor(design.text); setHintTextColor(design.muted)
+            backgroundTintList = null
+            background = design.shape(ui, design.raised, 12)
+            setPadding(dp(12), dp(12), dp(12), dp(12)); minimumHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }
+        }
+        val content = label("", 14f)
+        val heading = label("AL Sistemas", 22f).apply { setTypeface(null, Typeface.BOLD) }
+        val connection = label("", 18f).apply { setTypeface(null, Typeface.BOLD) }
+        val serverInput = field("Endereço HTTPS do servidor").apply {
+            setText(runCatching { serverOrigin() }.getOrNull() ?: LauncherSyncPolicy.DEFAULT_ORIGIN)
+        }
+        val save = action("Salvar endereço")
+        val clear = action("Remover endereço")
+        val invite = field("Cole o convite do painel", true).apply {
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO; isSaveEnabled = false
+        }
+        val pair = action("Conectar ao AL Sistemas", true)
+        val openPanel = action("Abrir painel para gerar convite")
+        val checkServer = action("Verificar conexão autenticada")
+        val sendReport = action("Enviar relatório", true)
+        val periodicSummary = label("", 13f, design.muted)
+        val configurePeriodic = action("Configurar sincronização periódica")
+        val stopPeriodic = action("Desativar sincronização periódica")
+        val forget = action("Esquecer vínculo local")
+        val help = action("?  Como conectar e compartilhar")
+        val advanced = action("Configurações avançadas")
+        val technical = label("", 13f, design.muted).apply { setTextIsSelectable(true) }
+        val closeButton = action("Fechar")
         var status = "Nenhuma consulta nesta abertura."
         var running = false
-        val layout = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            val padding = LauncherDesign.dp(activity, 12)
-            setPadding(padding, 0, padding, padding)
-            addView(content)
-            addView(serverInput)
-            addView(save)
-            addView(clear)
-            addView(invite)
-            addView(pair)
-            addView(checkServer)
-            addView(sendReport)
-            addView(forget)
+        var expanded = false
+        val setup = card().apply {
+            addView(label("Vincular aparelho", 17f))
+            addView(label("Gere um convite no painel, cole abaixo e conecte.", 13f, design.muted))
+            addView(invite); addView(pair); addView(openPanel)
         }
-        val scroll = ScrollView(activity).apply { addView(layout) }
-        val sheet = AlertDialog.Builder(activity).setTitle("AL Sistemas · Sincronização")
-            .setView(scroll).setPositiveButton("Fechar", null)
-            .setNeutralButton("Atualizar", null).setNegativeButton("Criar ID", null).create()
+        val reports = card().apply {
+            addView(label("Sincronização", 17f))
+            addView(label("Escolha os dados antes de cada envio. Aplicativos exigem seleção individual.", 13f, design.muted))
+            addView(sendReport); addView(checkServer)
+            addView(periodicSummary); addView(configurePeriodic); addView(stopPeriodic)
+        }
+        val advancedContent = column().apply {
+            addView(serverInput); addView(save); addView(clear); addView(technical); addView(forget)
+            visibility = View.GONE
+        }
+        val layout = column().apply {
+            background = design.shape(ui, design.background, 20, false)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            addView(heading); addView(label("Central de sincronização", 13f, design.muted))
+            addCard(this, card().apply { addView(connection); addView(content) })
+            addCard(this, setup); addCard(this, reports)
+            addCard(this, card().apply { addView(advanced); addView(advancedContent); addView(help) })
+            addView(closeButton)
+        }
+        val scroll = ScrollView(ui).apply { addView(layout); isFillViewport = true }
+        val sheet = AlertDialog.Builder(ui).setView(scroll).create()
         fun render() {
             val result = runCatching { readId()?.let(::descriptor) }
             val data = result.getOrNull()
-            content.text = buildString {
-                val server = runCatching { serverOrigin() }
-                appendLine(when {
-                    server.isFailure -> "Servidor: configuração indisponível"
-                    server.getOrNull() == null -> "Servidor: não configurado"
-                    else -> "Servidor: ${server.getOrNull()} (não verificado)"
-                })
-                val link = runCatching { LauncherSyncClient.read(activity) }
-                appendLine("Sincronização: envio manual; sem coleta automática")
-                appendLine(when {
-                    link.isFailure -> "Vínculo: credencial local indisponível"
-                    link.getOrNull() == null -> "Vínculo: não pareado"
-                    link.getOrNull()?.origin != server.getOrNull() -> "Vínculo: endereço divergente"
-                    else -> "Vínculo salvo · ID ${link.getOrNull()?.deviceId} · validade ${link.getOrNull()?.expiresAt}"
-                })
-                appendLine(status)
-                appendLine("Rede: ${network().label}")
-                appendLine("A rede não confirma acesso ao servidor.")
-                appendLine()
-                appendLine("Identificação local")
-                if (result.isFailure) appendLine("Identidade indisponível; nenhum ID foi substituído.")
-                else if (data == null) appendLine("Nenhum ID criado. Use Criar ID para preparar a instalação.")
-                else {
-                    appendLine("ID: ${data.installationId}")
-                    appendLine("Aplicativo: ${data.appId}")
-                    appendLine("Versão: ${data.versionName}+${data.versionCode}")
-                    appendLine("Esquema local: ${data.schema}")
-                }
-                appendLine()
-                append("O pareamento só envia o convite e o consentimento ao endereço salvo. A consulta autenticada não transmite telemetria. O relatório manual envia versão, sequência e estado inativo com contadores zerados. Você pode autorizar bateria básica, detalhes de bateria, recursos, rede e localização aproximada separadamente a cada envio. A localização depende de uma amostra recente já disponível e será exibida antes da confirmação. Não há coleta automática ou execução remota.")
-            }
+            val saved = runCatching { serverOrigin() }
+            val origin = saved.getOrNull()
             val link = runCatching { LauncherSyncClient.read(activity) }
-            val origin = runCatching { serverOrigin() }.getOrNull()
             val linked = link.getOrNull()
+            val connected = linked != null && linked.origin == origin
+            connection.text = when {
+                running -> "Conectando…"
+                link.isFailure || saved.isFailure -> "Configuração indisponível"
+                connected && (status.startsWith("Conexão autenticada confirmada") || status.startsWith("Vínculo confirmado")) -> "Conectado"
+                connected -> "Vínculo local salvo"
+                linked != null -> "Endereço divergente"
+                else -> "Não vinculado"
+            }
+            connection.setTextColor(if (connection.text == "Conectado") design.green else design.text)
+            content.text = "Servidor: ${origin ?: LauncherSyncPolicy.DEFAULT_ORIGIN}\n$status\n${network().label}"
+            technical.text = buildString {
+                appendLine(if (periodic.options() == null) "Sincronização: envio manual; sem coleta automática" else "Sincronização periódica em primeiro plano")
+                appendLine(if (saved.isFailure) "Endereço indisponível" else "Servidor configurado: ${origin ?: "não verificado"}")
+                appendLine(if (result.isFailure) "Identidade indisponível" else "ID local: ${data?.installationId ?: "criado ao conectar"}")
+                if (data != null) appendLine("Versão: ${data.versionName}+${data.versionCode}")
+                if (linked != null) appendLine("ID do vínculo: ${linked.deviceId} · validade ${linked.expiresAt}")
+            }
+            setup.visibility = if (link.isSuccess && linked == null) View.VISIBLE else View.GONE
+            reports.visibility = if (connected) View.VISIBLE else View.GONE
             save.isEnabled = !running && link.isSuccess && linked == null
             clear.isEnabled = save.isEnabled
             serverInput.isEnabled = save.isEnabled
-            invite.isEnabled = !running && origin != null && link.isSuccess && linked == null
+            invite.isEnabled = !running && saved.isSuccess && link.isSuccess && linked == null
             pair.isEnabled = invite.isEnabled
-            checkServer.isEnabled = !running && origin != null && linked?.origin == origin
+            openPanel.isEnabled = !running && link.isSuccess && linked == null
+            checkServer.isEnabled = !running && connected
             sendReport.isEnabled = checkServer.isEnabled
-            forget.isEnabled = !running && (linked != null || link.isFailure)
-            sheet.getButton(AlertDialog.BUTTON_NEGATIVE)?.isEnabled = !running && result.isSuccess && data == null
+            val config = periodic.options()
+            periodicSummary.text = if (config == null) "Periódica: desativada" else "Periódica: a cada ${config.minutes} min, somente com launcher visível.\n${periodic.status}"
+            configurePeriodic.isEnabled = !running && connected
+            stopPeriodic.visibility = if (config != null) View.VISIBLE else View.GONE
+            forget.visibility = if (linked != null || link.isFailure) View.VISIBLE else View.GONE
+            forget.isEnabled = !running
         }
         dialog = sheet
-        sheet.setOnDismissListener { if (dialog === sheet) dialog = null }
+        sheet.setOnDismissListener { if (dialog === sheet) { dialog = null; periodic.changed = null }; invite.text.clear() }
+        periodic.changed = { if (dialog === sheet && sheet.isShowing) render() }
         sheet.show()
-        sheet.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { render() }
+        sheet.window?.setBackgroundDrawable(design.shape(ui, design.background, 20, false))
+        sheet.window?.setLayout((activity.resources.displayMetrics.widthPixels - dp(24)).coerceAtMost(dp(560)), -2)
+        closeButton.setOnClickListener { sheet.dismiss() }
+        advanced.setOnClickListener {
+            expanded = !expanded
+            advancedContent.visibility = if (expanded) View.VISIBLE else View.GONE
+            advanced.text = if (expanded) "Ocultar configurações avançadas" else "Configurações avançadas"
+        }
+        help.setOnClickListener {
+            AlertDialog.Builder(ui).setTitle("Como conectar")
+                .setMessage("No painel AL Sistemas, gere um convite para este aparelho. Cole-o aqui e confirme o vínculo. O endereço padrão pode ser alterado nas configurações avançadas. O primeiro relatório não contém telemetria. Depois, escolha os dados a cada envio ou autorize relatórios técnicos periódicos enquanto o launcher estiver visível. Localização e aplicativos são sempre manuais. Não há execução remota.")
+                .setPositiveButton("Entendi", null).show()
+        }
         fun execute(reportAction: Boolean = false, action: () -> String) {
             if (!LauncherSyncClient.begin()) {
                 Toast.makeText(activity, "Outra operação em andamento", Toast.LENGTH_SHORT).show()
@@ -207,18 +265,45 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                 }
             }.start()
         }
+        openPanel.setOnClickListener {
+            val origin = LauncherSyncPolicy.serverOrigin(serverInput.text.toString())
+            if (origin == null) {
+                expanded = true; advancedContent.visibility = View.VISIBLE
+                serverInput.error = "Informe um endereço HTTPS válido"
+            } else if (runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(origin))) }.isFailure) {
+                Toast.makeText(activity, "Não foi possível abrir o navegador", Toast.LENGTH_SHORT).show()
+            }
+        }
         pair.setOnClickListener {
-            val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
+            val origin = LauncherSyncPolicy.serverOrigin(serverInput.text.toString())
+            if (origin == null) {
+                expanded = true; advancedContent.visibility = View.VISIBLE
+                serverInput.error = "Informe um endereço HTTPS válido"
+                return@setOnClickListener
+            }
             val code = invite.text.toString().trim()
             if (!LauncherSyncClient.validCode(code)) {
                 invite.error = "Convite inválido"
                 return@setOnClickListener
             }
-            AlertDialog.Builder(activity).setTitle("Autorizar vínculo?")
-                .setMessage("Enviar o convite ao servidor $origin e guardar uma credencial deste aparelho? Nenhum dado de monitoramento será enviado.")
+            AlertDialog.Builder(ui).setTitle("Autorizar vínculo?")
+                .setMessage("Conectar este aparelho a $origin? O Sentinela criará o ID local, salvará o endereço, enviará o convite, verificará a conexão e enviará um relatório inicial sem telemetria (versão, sequência e contadores zerados). Nenhum dado de bateria, rede, recursos ou localização será enviado.")
                 .setNegativeButton("Cancelar", null).setPositiveButton("Autorizar") { _, _ ->
+                    if (dialog !== sheet || !sheet.isShowing) return@setPositiveButton
                     invite.text.clear()
-                    execute { check(serverOrigin() == origin); LauncherSyncClient.pair(activity.applicationContext, origin, code); "Pareamento aceito pelo servidor." }
+                    execute {
+                        check(LauncherSyncClient.read(activity) == null)
+                        createId(); saveServer(origin)
+                        LauncherSyncClient.pair(activity.applicationContext, origin, code)
+                        try {
+                            LauncherSyncClient.capabilities(activity.applicationContext, origin)
+                            val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
+                            val receipt = LauncherSyncClient.report(activity.applicationContext, origin, version, false, false, false, false)
+                            "Vínculo confirmado · relatório inicial ${receipt.sequence} aceito."
+                        } catch (_: Exception) {
+                            "Vínculo salvo; verificação ou relatório inicial não confirmado. Use Verificar conexão ou Enviar relatório sem categorias para tentar novamente."
+                        }
+                    }
                 }.show()
         }
         checkServer.setOnClickListener {
@@ -227,19 +312,21 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         }
         sendReport.setOnClickListener {
             val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
-            val selected = booleanArrayOf(false, false, false, false, false)
-            AlertDialog.Builder(activity).setTitle("Enviar relatório a $origin?")
+            val selected = booleanArrayOf(false, false, false, false, false, false)
+            AlertDialog.Builder(ui).setTitle("Enviar relatório a $origin?")
                 .setMultiChoiceItems(arrayOf(
                     "Bateria básica: nível, temperatura e carregamento",
                     "Bateria avançada: tensão, corrente, carga restante, saúde, fonte, estado e tecnologia",
                     "Recursos: RAM, armazenamento interno e processador",
                     "Rede: tipo, internet validada, rede tarifada, sinal Wi-Fi e banda estimada",
-                    "Localização aproximada: amostra pontual com prévia"
+                    "Localização aproximada: amostra pontual com prévia",
+                    "Aplicativos: escolha individual e revisão"
                 ), selected) { _, which, checked -> selected[which] = checked }
                 .setNegativeButton("Cancelar", null).setPositiveButton("Enviar") { _, _ ->
+                    if (dialog !== sheet || !sheet.isShowing) return@setPositiveButton
                     val location = if (selected[4]) runCatching { LauncherSyncClient.previewLocation(activity, origin) }.getOrNull() else null
                     if (selected[4] && location == null) {
-                        AlertDialog.Builder(activity).setTitle("Localização indisponível")
+                        AlertDialog.Builder(ui).setTitle("Localização indisponível")
                             .setMessage("Verifique a permissão de localização nas configurações do Android. É necessária uma amostra recente de rede já disponível. Nenhum relatório foi enviado. Se houver pendência incompatível ou expirada, revogue o vínculo no painel e esqueça-o aqui.")
                             .setPositiveButton("Fechar", null).show()
                         return@setPositiveButton
@@ -247,25 +334,99 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                     val preview = location?.let {
                         "\n\nLocalização aproximada: ${it.getDouble("latitude")}, ${it.getDouble("longitude")}\nMargem estimada: ${it.getDouble("accuracyM").toInt()} m\nMedição: ${it.getString("measuredAt")} (UTC). O painel guarda a última amostra; não é rastreamento ao vivo."
                     }.orEmpty()
-                    AlertDialog.Builder(activity).setTitle("Confirmar envio?")
-                        .setMessage("O relatório contém versão, sequência e contadores zerados, além das categorias selecionadas. Um relatório pendente só será repetido com a mesma seleção. O servidor remove categorias omitidas em um novo relatório. Sem histórico ou envio automático.$preview")
-                        .setNegativeButton("Cancelar", null).setPositiveButton("Confirmar") { _, _ ->
+                    fun confirmReport(applications: JSONObject?) {
+                    if (dialog !== sheet || !sheet.isShowing) return
+                    val appPreview = applications?.getJSONArray("items")?.let { items ->
+                        (0 until items.length()).joinToString("\n", prefix = "\n\nAplicativos selecionados:\n") { i ->
+                            val item = items.getJSONObject(i)
+                            "${item.optString("label", "")} · ${item.getString("packageName")} · versão ${item.optString("versionName", "—")} (${item.optString("versionCode", "—")})"
+                        }
+                    }.orEmpty()
+                    AlertDialog.Builder(ui).setTitle("Confirmar envio?")
+                        .setMessage("O relatório contém versão, sequência e contadores zerados, além das categorias selecionadas. Um relatório pendente só será repetido com a mesma seleção. O servidor remove categorias omitidas em um novo relatório. Envio manual, sem histórico. Se houver pendência periódica compatível, a confirmação também autoriza repetir o intervalo original.$preview$appPreview")
+                        .setNegativeButton("Cancelar", null).setPositiveButton("Confirmar") confirm@{ _, _ ->
+                    if (dialog !== sheet || !sheet.isShowing) return@confirm
                     execute(reportAction = true) {
                         check(serverOrigin() == origin)
                         val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
-                        val receipt = LauncherSyncClient.report(activity.applicationContext, origin, version, selected[0], selected[1], selected[2], selected[3], location)
+                        val receipt = LauncherSyncClient.report(activity.applicationContext, origin, version, selected[0], selected[1], selected[2], selected[3], location, applications)
                         if (receipt.duplicate) "Relatório ${receipt.sequence} já aceito anteriormente; confirmação recuperada."
                         else "Relatório ${receipt.sequence} aceito pelo servidor."
                     }
                         }.show()
+                    }
+                    if (!selected[5]) { confirmReport(null); return@setPositiveButton }
+                    val catalog = runCatching { LauncherApps.load(activity).distinctBy { it.component.packageName } }.getOrElse {
+                        Toast.makeText(activity, "Lista de aplicativos indisponível", Toast.LENGTH_LONG).show()
+                        return@setPositiveButton
+                    }
+                    val packages = catalog.map { it.component.packageName }
+                    val picks = BooleanArray(catalog.size)
+                    val picker = AlertDialog.Builder(ui).setTitle("Escolha até ${LauncherSyncClient.MAX_SELECTED_APPS} aplicativos")
+                        .setMultiChoiceItems(catalog.map { "${it.label} · ${it.component.packageName}" }.toTypedArray(), picks) { d, index, checked ->
+                            picks[index] = checked
+                            if (checked && picks.count { it } > LauncherSyncClient.MAX_SELECTED_APPS) {
+                                picks[index] = false
+                                (d as AlertDialog).listView.setItemChecked(index, false)
+                                Toast.makeText(activity, "Limite de seleção atingido", Toast.LENGTH_SHORT).show()
+                            }
+                        }.setNegativeButton("Cancelar", null).setPositiveButton("Revisar", null).create()
+                    picker.show()
+                    picker.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        if (dialog !== sheet || !sheet.isShowing) { picker.dismiss(); return@setOnClickListener }
+                        val chosen = packages.filterIndexed { i, _ -> picks[i] }
+                        if (chosen.isEmpty() || chosen.size > LauncherSyncClient.MAX_SELECTED_APPS) {
+                            Toast.makeText(activity, "Selecione de 1 a ${LauncherSyncClient.MAX_SELECTED_APPS} aplicativos", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        val sample = runCatching { LauncherSyncClient.previewApplications(activity, origin, chosen) }.getOrElse {
+                            Toast.makeText(activity, "Seleção indisponível ou diferente do relatório pendente. Revise o vínculo.", Toast.LENGTH_LONG).show()
+                            return@setOnClickListener
+                        }
+                        picker.dismiss()
+                        confirmReport(sample)
+                    }
                 }.show()
         }
+        configurePeriodic.setOnClickListener {
+            val link = runCatching { LauncherSyncClient.read(activity) }.getOrNull() ?: return@setOnClickListener
+            val intervals = LauncherSyncPolicy.intervals
+            val current = periodic.options()
+            var chosen = intervals.indexOf(current?.minutes ?: 30).coerceAtLeast(0)
+            AlertDialog.Builder(ui).setTitle("Intervalo de sincronização")
+                .setSingleChoiceItems(intervals.map { if (it < 60) "$it minutos" else "${it / 60} horas" }.toTypedArray(), chosen) { _, index -> chosen = index }
+                .setNegativeButton("Cancelar", null).setPositiveButton("Continuar") interval@{ _, _ ->
+                    if (dialog !== sheet || !sheet.isShowing) return@interval
+                    val picks = BooleanArray(4) { current?.selected(it) ?: false }
+                    AlertDialog.Builder(ui).setTitle("Dados técnicos periódicos")
+                        .setMultiChoiceItems(arrayOf("Bateria básica", "Bateria avançada", "RAM, armazenamento e processador", "Rede e conectividade"), picks) { _, index, checked -> picks[index] = checked }
+                        .setNegativeButton("Cancelar", null).setPositiveButton("Revisar") scope@{ _, _ ->
+                            if (dialog !== sheet || !sheet.isShowing) return@scope
+                            val mask = picks.indices.filter { picks[it] }.fold(0) { a, i -> a or (1 shl i) }
+                            if (mask == 0) { Toast.makeText(activity, "Selecione ao menos uma categoria", Toast.LENGTH_SHORT).show(); return@scope }
+                            AlertDialog.Builder(ui).setTitle("Autorizar sincronização periódica?")
+                                .setMessage("Enviar os dados técnicos selecionados a ${link.origin} a cada ${intervals[chosen]} minutos, somente enquanto o launcher estiver visível e a internet validada. Localização e aplicativos nunca são enviados automaticamente. Um novo relatório remove as categorias omitidas no servidor. Você pode desativar a qualquer momento; um envio já iniciado pode terminar.")
+                                .setNegativeButton("Cancelar", null).setPositiveButton("Autorizar") { _, _ ->
+                                    if (dialog === sheet && sheet.isShowing) {
+                                        runCatching { periodic.configure(link, intervals[chosen], mask) }.onFailure {
+                                            Toast.makeText(activity, "Não foi possível salvar a autorização", Toast.LENGTH_LONG).show()
+                                        }
+                                        render()
+                                    }
+                                }.show()
+                        }.show()
+                }.show()
+        }
+        stopPeriodic.setOnClickListener {
+            runCatching { periodic.disable() }.onFailure { Toast.makeText(activity, "Desativado nesta sessão; não foi possível remover a autorização salva.", Toast.LENGTH_LONG).show() }; render()
+        }
         forget.setOnClickListener {
-            AlertDialog.Builder(activity).setTitle("Esquecer vínculo local?")
+            AlertDialog.Builder(ui).setTitle("Esquecer vínculo local?")
                 .setMessage("Revogue também o vínculo no painel AL Sistemas. Remover a credencial daqui não revoga a credencial no servidor.")
                 .setNegativeButton("Cancelar", null).setPositiveButton("Esquecer") { _, _ ->
+                    if (dialog !== sheet || !sheet.isShowing) return@setPositiveButton
                     if (LauncherSyncClient.begin()) {
-                        try { status = if (runCatching { LauncherSyncClient.forget(activity) }.isSuccess) "Credencial local removida." else "Não foi possível remover a credencial." }
+                        try { status = if (runCatching { periodic.disable(); LauncherSyncClient.forget(activity) }.isSuccess) "Credencial local removida." else "Não foi possível remover a credencial." }
                         finally { LauncherSyncClient.end() }
                         render()
                     }
@@ -290,17 +451,17 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             try {
             if (runCatching { LauncherSyncClient.read(activity) }.getOrElse { return@setOnClickListener } != null) return@setOnClickListener
             if (runCatching { saveServer("") }.isSuccess) {
-                serverInput.setText("")
+                serverInput.setText(LauncherSyncPolicy.DEFAULT_ORIGIN)
                 render()
             } else Toast.makeText(activity, "Não foi possível remover o endereço", Toast.LENGTH_SHORT).show()
             } finally { LauncherSyncClient.end() }
         }
-        sheet.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-            val created = runCatching { createId() }
-            render()
-            if (created.isFailure) android.widget.Toast.makeText(activity, "Não foi possível salvar o ID local", android.widget.Toast.LENGTH_SHORT).show()
-        }
         render()
+        // Check the saved binding on opening the visible center, never from a background service.
+        val origin = runCatching { serverOrigin() }.getOrNull()
+        if (origin != null && runCatching { LauncherSyncClient.read(activity)?.origin == origin }.getOrDefault(false)) {
+            checkServer.performClick()
+        }
     }
 
     fun close() { dialog?.dismiss(); dialog = null }

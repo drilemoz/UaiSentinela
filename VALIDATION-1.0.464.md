@@ -1,0 +1,9 @@
+# Validação 1.0.464+464
+
+- Base local ZIP 1.0.463+463, verificada pelo pubspec; contrato AL Sistemas 3.0.87 consultado em código local. Drive e GitHub não consultados.
+- `python -m unittest discover -s tool -p 'test_launcher_*.py' -q`: 258 testes aprovados, inclusive 4 novos contratos estáticos. Não são testes executados em Android.
+- `tool/check_version_sync.py`, `tool/check_ci_contract.py`, `tool/check_release_consistency.py`, `tool/check_latest_baseline.py`: aprovados. O primeiro ensaio integral detectou indentação divergente no cartão Sobre; corrigido e revalidado.
+- `timeout 25s bash tool/verify_project.sh`: código 124, limite de execução; nenhuma falha nas etapas concluídas do segundo ensaio. Não constitui aprovação integral.
+- Flutter/Android SDK indisponíveis para analyze, testes Flutter, compilação e instalação. Comunicação com VPS e execução do temporizador em aparelho real não homologadas.
+- Homologação recomendada: parear, autorizar intervalo/categorias, verificar primeiro envio com launcher visível e internet validada; trocar para outro aplicativo, voltar, desligar periodicidade; testar ausência de rede e pendência de envio manual. Confirmar remoção das categorias omitidas no painel e ausência de localização/inventário no relatório periódico. Conferir atualização do aplicativo sem perda de vínculo.
+- Decisões: intervalo somente em primeiro plano, não garantido com o processo encerrado; a autorização persiste, mas a contagem reinicia após reinício do processo. Desativar impede novos envios, não revoga dados já transmitidos nem interrompe requisição HTTP em andamento. O painel recebe o intervalo em relatório periódico confirmado, não imediatamente na configuração local. Alterar intervalo/escopo com pendência pode exigir recuperação manual ou revogação. Sem novas permissões, dependências ou workflow.

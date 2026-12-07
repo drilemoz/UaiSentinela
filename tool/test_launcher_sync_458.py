@@ -6,7 +6,7 @@ A=R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class ResourcesSync458(unittest.TestCase):
     def test_manual_opt_in_and_retry(self):
         c=(T/'LauncherSyncCenter.kt').read_text(); s=(T/'LauncherSyncClient.kt').read_text()
-        self.assertIn('booleanArrayOf(false, false, false, false, false)',c)
+        self.assertIn('booleanArrayOf(false, false, false, false, false, false)',c)
         self.assertIn('selected[0], selected[1], selected[2]',c)
         self.assertIn('setPositiveButton("Confirmar")',c)
         self.assertIn('if (shareResources) it.put("resources", resourceSnapshot(context))',s)

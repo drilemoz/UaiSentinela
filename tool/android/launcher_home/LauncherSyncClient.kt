@@ -17,6 +17,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.URI
@@ -99,7 +100,7 @@ internal object LauncherSyncClient {
         if (!f.baseFile.exists() && !File(f.baseFile.path + ".bak").exists())
             return JSONObject().put("deviceId", link.deviceId).put("origin", link.origin).put("sequence", 0).put("pending", JSONObject.NULL)
         val bytes = f.readFully()
-        require(bytes.size in 1..8192)
+        require(bytes.size in 1..65536)
         val prefix = "US1".toByteArray(Charsets.US_ASCII)
         val plain = if (bytes.size >= 32 && bytes.copyOfRange(0, 3).contentEquals(prefix)) {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -120,7 +121,7 @@ internal object LauncherSyncClient {
         cipher.updateAAD(prefix)
         require(cipher.iv.size == 12)
         val encrypted = prefix + cipher.iv + cipher.doFinal(saved.toString().toByteArray(Charsets.UTF_8))
-        require(encrypted.size <= 8192)
+        require(encrypted.size <= 65536)
         val stream = f.startWrite()
         try { stream.write(encrypted); f.finishWrite(stream) }
         catch (e: Exception) { f.failWrite(stream); throw e }
@@ -150,21 +151,62 @@ internal object LauncherSyncClient {
         val age = System.currentTimeMillis() - Instant.parse(sample.getString("measuredAt")).toEpochMilli()
         return age in 0L..86_400_000L
     }
+    // Called only after the user explicitly selects packages in the visible launcher catalog.
+    private val packagePattern = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+    const val MAX_SELECTED_APPS = 20
+    private fun safeText(value: String?, max: Int): Any = value?.trim()?.takeIf {
+        it.isNotEmpty() && it.length <= max && it.none { c -> c.code < 32 || c.code == 127 }
+    } ?: JSONObject.NULL
+    @Suppress("DEPRECATION")
+    fun previewApplications(context: Context, origin: String, packages: List<String>): JSONObject {
+        require(packages.size in 1..MAX_SELECTED_APPS && packages.distinct().size == packages.size)
+        require(packages.all { it.length <= 160 && packagePattern.matches(it) })
+        val link = checkNotNull(read(context))
+        require(link.origin == origin)
+        val pending = readReport(context, link).optJSONObject("pending")
+        if (pending != null) {
+            val previous = pending.optJSONObject("applications") ?: throw PendingScopeMismatch()
+            val items = previous.getJSONArray("items")
+            val names = (0 until items.length()).map { items.getJSONObject(it).getString("packageName") }
+            if (names != packages.sorted()) throw PendingScopeMismatch()
+            return previous
+        }
+        val pm = context.packageManager
+        val items = JSONArray()
+        packages.sorted().forEach { name ->
+            val info = pm.getPackageInfo(name, 0)
+            val label = info.applicationInfo?.let { pm.getApplicationLabel(it).toString() }
+            items.put(JSONObject().put("packageName", name)
+                .put("label", safeText(label, 80)).put("versionName", safeText(info.versionName, 40))
+                .put("versionCode", info.longVersionCode.takeIf { it in 0L..9_007_199_254_740_991L } ?: JSONObject.NULL))
+        }
+        require(items.toString().toByteArray(Charsets.UTF_8).size <= 24576)
+        return JSONObject().put("consent", true).put("items", items).put("truncated", false)
+    }
     data class ReportReceipt(val sequence: Int, val duplicate: Boolean)
     class PendingScopeMismatch : Exception("Seleção diferente do relatório pendente")
-    fun report(context: Context, origin: String, appVersion: String, basicBattery: Boolean, advancedBattery: Boolean, shareResources: Boolean, shareNetwork: Boolean, location: JSONObject? = null): ReportReceipt {
+    fun report(context: Context, origin: String, appVersion: String, basicBattery: Boolean, advancedBattery: Boolean, shareResources: Boolean, shareNetwork: Boolean, location: JSONObject? = null, applications: JSONObject? = null, periodicInterval: Int? = null, maySend: () -> Boolean = { true }): ReportReceipt {
         val link = checkNotNull(read(context))
         require(link.origin == origin)
         val saved = readReport(context, link)
         val previous = saved.getInt("sequence")
         val pending = saved.optJSONObject("pending")
-        if (pending != null && (pending.has("telemetry") != basicBattery || pending.has("batteryDetails") != advancedBattery || pending.has("resources") != shareResources || pending.has("networkDetails") != shareNetwork || pending.has("location") != (location != null)))
+        require(periodicInterval == null || (periodicInterval in LauncherSyncPolicy.intervals && location == null && applications == null))
+        // A periodic operation may never replay a manually authorized sample.
+        if (periodicInterval != null && pending != null && pending.optJSONObject("syncPolicy")?.optInt("intervalMinutes") != periodicInterval)
+            throw PendingScopeMismatch()
+        if (pending != null && (pending.has("telemetry") != basicBattery || pending.has("batteryDetails") != advancedBattery || pending.has("resources") != shareResources || pending.has("networkDetails") != shareNetwork || pending.has("location") != (location != null) || pending.has("applications") != (applications != null)))
             throw PendingScopeMismatch()
         if (location != null) {
             require(context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
             require(locationFresh(location))
             if (pending != null && pending.getJSONObject("location").toString() != location.toString()) throw PendingScopeMismatch()
         }
+        if (applications != null) {
+            require(applications.opt("consent") == true)
+            if (pending != null && pending.getJSONObject("applications").toString() != applications.toString()) throw PendingScopeMismatch()
+        }
+        check(maySend())
         val payload = saved.optJSONObject("pending") ?: run {
             require(previous < 1_000_000_000 && appVersion.isNotBlank() && appVersion.length <= 40)
             JSONObject().put("sequence", previous + 1).put("appVersion", appVersion)
@@ -177,11 +219,14 @@ internal object LauncherSyncClient {
                     if (shareResources) it.put("resources", resourceSnapshot(context))
                     if (shareNetwork) it.put("networkDetails", networkSnapshot(context))
                     if (location != null) it.put("location", location)
+                    if (applications != null) it.put("applications", applications)
+                    if (periodicInterval != null) it.put("syncPolicy", JSONObject().put("consent", true).put("intervalMinutes", periodicInterval))
                     saved.put("pending", it)
                     writeReport(context, saved)
                 }
         }
         require(payload.getInt("sequence") == previous + 1)
+        check(maySend())
         val response = post(origin, "report", payload, link.token)
         require(response.opt("accepted") == true && response.opt("duplicate") is Boolean)
         require(response.getInt("sequence") == payload.getInt("sequence"))
@@ -269,7 +314,7 @@ internal object LauncherSyncClient {
             connection.setRequestProperty("Accept", "application/json")
             if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
             val bytes = payload.toString().toByteArray(Charsets.UTF_8)
-            require(bytes.size <= 2048)
+            require(bytes.size <= if (route == "report") 32768 else 2048)
             connection.setFixedLengthStreamingMode(bytes.size)
             connection.outputStream.use { it.write(bytes) }
             val status = connection.responseCode
