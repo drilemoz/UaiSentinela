@@ -41,5 +41,13 @@ internal class LauncherFavorites(context: Context) {
         return true
     }
 
+    fun place(component: ComponentName, anchor: ComponentName?): Boolean {
+        val next = LauncherOrder.place(components(), component, anchor, MAX_FAVORITES) ?: return false
+        val raw = JSONArray()
+        next.forEach { raw.put(it.flattenToString()) }
+        prefs.edit().putString("favorites", raw.toString()).apply()
+        return true
+    }
+
     companion object { const val MAX_FAVORITES = 24 }
 }

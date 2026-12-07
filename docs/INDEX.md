@@ -21,6 +21,8 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 ## Notas de release
 
+- [RELEASE-1.0.413](../RELEASE-1.0.413.md) · [Validação](../VALIDATION-1.0.413.md)
+
 - [RELEASE-1.0.408](../RELEASE-1.0.408.md)
 - [RELEASE-1.0.407](../RELEASE-1.0.407.md)
 - [RELEASE-1.0.406](../RELEASE-1.0.406.md)

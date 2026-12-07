@@ -54,3 +54,11 @@ Não remover Flutter antes de confirmar equivalência de funcionalidades, estabi
 - Reaproveita a lista ao retomar, invalida por mudanças de pacotes e libera cache sob pressão de memória.
 
 O limite se refere ao cache, não à RAM total do launcher. A fila descarta solicitações antigas em caso de saturação; uma célula pode manter o ícone genérico até ser vinculada novamente. Medir em aparelho real antes de afirmar ganho quantitativo.
+
+## 1.0.413 — Organização por arrastar e soltar
+
+- Modo Organizar na tela inicial, com arraste dos favoritos e do dock.
+- Reordenação persistente e cópia entre favoritos e dock, respeitando os limites de cada área.
+- Menu de ações preservado; arrastes locais cancelados ao sair do modo ou mudar a lista de aplicativos.
+
+Limitações: arraste somente no início, alvos visíveis, sem rolagem automática. A cópia entre listas nunca elimina a origem.

@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release413 = _ReleaseCard(
+          version: '1.0.413',
+          current: true,
+          changes: [
+            'Modo Organizar na tela inicial, com arraste dos favoritos e do dock.',
+            'Reordenação persistente e cópia entre favoritos e dock, respeitando os limites de cada área.',
+            'Menu de ações preservado; arrastes locais cancelados ao sair do modo ou mudar a lista de aplicativos.',
+          ],
+        );
+
 const _release412 = _ReleaseCard(
           version: '1.0.412',
-          current: true,
+          current: false,
           changes: [
             'Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.',
             'Cache de ícones limitado a 4 MiB, com fila limitada e proteção contra células recicladas.',

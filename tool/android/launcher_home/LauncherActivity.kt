@@ -9,6 +9,9 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import android.app.role.RoleManager
 import android.content.Intent
+import android.content.ClipData
+import android.content.ComponentName
+import android.view.DragEvent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
@@ -70,6 +73,11 @@ class LauncherActivity : Activity() {
     private lateinit var sectionTitle: TextView
     private lateinit var updates: LauncherUpdateCenter
     private var energyDialog: LauncherEnergyDialog? = null
+    private lateinit var organizeButton: Button
+    private var organizing = false
+    private enum class Area { FAVORITES, DOCK }
+    private data class LocalDrag(val component: ComponentName, val area: Area, val source: View)
+    private var localDrag: LocalDrag? = null
     private var drawer = false
     private var loaded = false
     private var apps = emptyList<LauncherApp>()
@@ -81,6 +89,7 @@ class LauncherActivity : Activity() {
     private var packagesRegistered = false
     private val packageChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            cancelOrganizationDrag()
             appsDirty = true
             icons.clear()
             if (active) loadApps(force = true)
@@ -142,6 +151,8 @@ class LauncherActivity : Activity() {
     }
 
     override fun onPause() {
+        cancelOrganizationDrag()
+        if (organizing) setOrganizing(false)
         updates.onPause()
         active = false
         energyDialog?.dialog?.dismiss()
@@ -273,7 +284,11 @@ class LauncherActivity : Activity() {
         }
         add(search, 10)
         sectionTitle = label("Favoritos", 15f, design.muted, true)
-        add(sectionTitle, 12)
+        val sectionRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        sectionRow.addView(sectionTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        organizeButton = button("Organizar") { setOrganizing(!organizing) }
+        sectionRow.addView(organizeButton, LinearLayout.LayoutParams(-2, -2))
+        add(sectionRow, 12)
         empty = label("Carregando aplicativos…", 14f, design.muted)
         add(empty, 6)
         adapter = AppsAdapter()
@@ -287,15 +302,21 @@ class LauncherActivity : Activity() {
             adapter = this@LauncherActivity.adapter
             setOnItemClickListener { _, _, position, _ ->
                 this@LauncherActivity.adapter.getItem(position)?.let { app ->
-                    showDrawer(false)
-                    launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+                    if (organizing) showAppActions(app) else {
+                        showDrawer(false)
+                        launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+                    }
                 }
             }
-            setOnItemLongClickListener { _, _, position, _ ->
-                this@LauncherActivity.adapter.getItem(position)?.let { showAppActions(it) }
+            setOnItemLongClickListener { _, tile, position, _ ->
+                this@LauncherActivity.adapter.getItem(position)?.let {
+                    if (organizing && !drawer) beginOrganizationDrag(tile, it, Area.FAVORITES)
+                    else showAppActions(it)
+                }
                 true
             }
         }
+        grid.setOnDragListener { _, event -> handleOrganizationDrop(event, Area.FAVORITES) }
         grid.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
             if (right - left != oldRight - oldLeft) updateGridColumns()
         }
@@ -309,6 +330,7 @@ class LauncherActivity : Activity() {
             setPadding(dp(6), dp(5), dp(6), dp(5))
         }
         dockRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        dockRow.setOnDragListener { _, event -> handleOrganizationDrop(event, Area.DOCK) }
         dockPanel.addView(dockRow, LinearLayout.LayoutParams(-1, -2))
         workspace.addView(dockPanel, LinearLayout.LayoutParams(-1, -2))
         gestureHandle = label("", 13f, design.muted, true).apply {
@@ -349,7 +371,7 @@ class LauncherActivity : Activity() {
                     loaded = true
                     appsDirty = false
                     lastAppsLoad = SystemClock.elapsedRealtime()
-                    if (changed) { icons.clear(); filterApps() }
+                    if (changed) { cancelOrganizationDrag(); icons.clear(); filterApps() }
                 }.onFailure {
                     appsDirty = true
                     if (!loaded) {
@@ -370,6 +392,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun showDrawer(open: Boolean) {
+        if (open && organizing) setOrganizing(false)
         drawer = open
         if (!open) {
             getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
@@ -384,7 +407,9 @@ class LauncherActivity : Activity() {
         homePanel.visibility = if (drawer) View.GONE else View.VISIBLE
         search.visibility = if (drawer) View.VISIBLE else View.GONE
         modeButton.text = if (drawer) "← Início" else "Aplicativos"
-        sectionTitle.text = if (drawer) "Todos os aplicativos" else "Favoritos"
+        sectionTitle.text = if (drawer) "Todos os aplicativos" else if (organizing) "Segure e arraste" else "Favoritos"
+        organizeButton.visibility = if (drawer) View.GONE else View.VISIBLE
+        organizeButton.text = if (organizing) "Concluir" else "Organizar"
         dockPanel.visibility = if (drawer || !appearance.showDock) View.GONE else View.VISIBLE
         updateGridColumns()
         gestureHandle.text = if (drawer) "⌄  Início" else "⌃  Todos os aplicativos"
@@ -498,8 +523,14 @@ class LauncherActivity : Activity() {
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(-1, -2))
-                setOnClickListener { launchSafely(LauncherApps.intent(app), "Aplicativo indisponível") }
-                setOnLongClickListener { showAppActions(app); true }
+                tag = app.component
+                setOnClickListener {
+                    if (organizing) showAppActions(app) else launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+                }
+                setOnLongClickListener {
+                    if (organizing) beginOrganizationDrag(this, app, Area.DOCK) else showAppActions(app)
+                    true
+                }
             }
             dockRow.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
         }
@@ -511,6 +542,66 @@ class LauncherActivity : Activity() {
         } else if (visible.isEmpty()) {
             dockRow.addView(label("Dock indisponível · limpe nas configurações", 12f, design.muted), LinearLayout.LayoutParams(-1, -2))
         }
+    }
+
+    private fun setOrganizing(enabled: Boolean) {
+        if (drawer && enabled) return
+        if (!enabled) cancelOrganizationDrag()
+        organizing = enabled
+        renderMode()
+        if (enabled) Toast.makeText(this, "Segure um ícone e solte na posição desejada. Toque para opções.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun cancelOrganizationDrag() {
+        val drag = localDrag ?: return
+        localDrag = null
+        drag.source.cancelDragAndDrop()
+        grid.alpha = 1f
+        dockRow.alpha = 1f
+    }
+
+    private fun beginOrganizationDrag(tile: View, app: LauncherApp, area: Area) {
+        if (!organizing || drawer || localDrag != null) return
+        val drag = LocalDrag(app.component, area, tile)
+        localDrag = drag
+        // Local-only drag: no global flag or exported component information.
+        val started = tile.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
+        if (!started) localDrag = null
+    }
+
+    private fun handleOrganizationDrop(event: DragEvent, area: Area): Boolean {
+        val drag = event.localState as? LocalDrag ?: return false
+        val target = if (area == Area.FAVORITES) grid else dockRow
+        if (event.action == DragEvent.ACTION_DRAG_ENDED) {
+            target.alpha = 1f
+            if (localDrag === drag) localDrag = null
+            return true
+        }
+        if (drag !== localDrag || !organizing || drawer || (area == Area.DOCK && !appearance.showDock)) return false
+        when (event.action) {
+            DragEvent.ACTION_DRAG_STARTED -> return true
+            DragEvent.ACTION_DRAG_ENTERED -> target.alpha = 0.78f
+            DragEvent.ACTION_DRAG_EXITED -> target.alpha = 1f
+            DragEvent.ACTION_DROP -> {
+                target.alpha = 1f
+                if (drag.component !in appsByComponent) return false
+                val origin = if (drag.area == Area.FAVORITES) favorites.components() else dock.components()
+                if (drag.component !in origin) return false
+                val anchor = if (area == Area.FAVORITES) {
+                    adapter.getItem(grid.pointToPosition(event.x.toInt(), event.y.toInt()))?.component
+                } else {
+                    (0 until dockRow.childCount).map { dockRow.getChildAt(it) }
+                        .firstOrNull { event.x >= it.left && event.x < it.right && event.y >= it.top && event.y < it.bottom }
+                        ?.tag as? ComponentName
+                }
+                val accepted = if (area == Area.FAVORITES) favorites.place(drag.component, anchor) else dock.place(drag.component, anchor)
+                if (!accepted) Toast.makeText(this, "Destino cheio ou indisponível", Toast.LENGTH_SHORT).show()
+                // Rebind only after drop dispatch; do not replace views during the drag.
+                if (accepted) handler.post { if (active && !isDestroyed) filterApps() }
+                return accepted
+            }
+        }
+        return true
     }
 
     private fun showAppActions(app: LauncherApp) {

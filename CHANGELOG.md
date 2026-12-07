@@ -1,3 +1,9 @@
+## 1.0.413+413 — Organização por arrastar e soltar
+
+- Modo Organizar na tela inicial, com arraste dos favoritos e do dock.
+- Reordenação persistente e cópia entre favoritos e dock, respeitando os limites de cada área.
+- Menu de ações preservado; arrastes locais cancelados ao sair do modo ou mudar a lista de aplicativos.
+
 ## 1.0.412+412 — Desempenho do launcher
 
 - Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.

@@ -1,3 +1,11 @@
+# Arquitetura — Uai Sentinela 1.0.413+413
+
+- Modo Organizar na tela inicial, com arraste dos favoritos e do dock.
+- Reordenação persistente e cópia entre favoritos e dock, respeitando os limites de cada área.
+- Menu de ações preservado; arrastes locais cancelados ao sair do modo ou mudar a lista de aplicativos.
+
+LauncherOrder é uma política Kotlin pura. LauncherActivity usa drag-and-drop local do Android com estado em memória, sem flags globais. Os destinos persistem separadamente no armazenamento existente. Não há serviços extras.
+
 # Arquitetura — Uai Sentinela 1.0.412+412
 
 - Carrega nomes e componentes dos aplicativos antes dos ícones; ícones são solicitados somente pelas células exibidas.
