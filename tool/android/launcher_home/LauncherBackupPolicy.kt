@@ -11,7 +11,7 @@ internal object LauncherBackupPolicy {
     private val stringAppearance = setOf("theme", "layoutStyle")
     fun allowed(section: String, key: String): Boolean = when(section) {
         "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders") || pageKey.matches(key)
-        "launcher_names" -> key == "clock_visible" || (key.startsWith("name:") && component(key.removePrefix("name:")))
+        "launcher_names" -> key in setOf("clock_visible", "clock_x", "clock_y", "clock_size") || (key.startsWith("name:") && component(key.removePrefix("name:")))
         "launcher_appearance" -> key in boolAppearance || key in intAppearance || key in stringAppearance
         "launcher_widgets" -> key in setOf("widget", "shortcuts")
         "launcher_gestures" -> HomeDirection.values().any { it.name == key }
@@ -27,7 +27,12 @@ internal object LauncherBackupPolicy {
                 "selected_page" -> value is Int && value in 0..4
                 else -> value is String && value.length <= MAX_BYTES
             }
-            "launcher_names" -> if (key == "clock_visible") value is Boolean else value is String && LauncherNamePolicy.normalize(value) == value
+            "launcher_names" -> when(key) {
+                "clock_visible" -> value is Boolean
+                "clock_x", "clock_y" -> value is Int && value in 0..LauncherClockPolicy.MAX_POSITION
+                "clock_size" -> value is Int && value in LauncherClockPolicy.MIN_SIZE..LauncherClockPolicy.MAX_SIZE
+                else -> value is String && LauncherNamePolicy.normalize(value) == value
+            }
             "launcher_appearance" -> when(key) {
                 in boolAppearance -> value is Boolean
                 "theme" -> value in listOf("inherit", "system", "light", "dark")

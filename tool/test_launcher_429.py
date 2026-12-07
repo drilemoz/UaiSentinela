@@ -5,7 +5,7 @@ L = R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Launcher429(unittest.TestCase):
     def setUp(self): self.s=(L/'LauncherActivity.kt').read_text()
     def test_clean_home_and_clock(self):
-        for marker in ('workspace.addView(desktopClock', 'android.widget.TextClock', 'favorites.page() == 0 && names.clockVisible()', 'names.setClockVisible(!names.clockVisible())', 'bottom.addView(gestureHandle'):
+        for marker in ('appSurface.addView(desktopClock', 'android.widget.TextClock', 'favorites.page() == 0 && names.clockVisible()', 'names.setClockVisible(!visible)', 'bottom.addView(gestureHandle'):
             self.assertIn(marker,self.s)
         for marker in ('bottom.addView(desktopAdd','bottom.addView(desktopSettings','desktopEmptyAdd'):
             self.assertNotIn(marker,self.s)

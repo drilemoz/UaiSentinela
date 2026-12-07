@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.435', build: 435);
+      AppBuildVersion(version: '1.0.436', build: 436);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.435', build: 435),
+      version: AppBuildVersion(version: '1.0.436', build: 436),
       changes: <String>[
-        'Movimentação direta dos ícones na área de trabalho, sem ativar o modo Organizar.',
-        'Posições livres na grade invisível, troca de ícones e espaçamentos verticais mais compactos.',
-        'Preservação das posições salvas, ações de atalhos, acessibilidade e dock central.',
+        'Relógio interno maior, móvel por arraste e com ajuste de tamanho e posição.',
+        'Remoção e restauração do relógio com preferências persistentes e backup local.',
+        'Área reservada sem sobreposição de atalhos; dock e posições lógicas preservados.',
       ],
     ),
   ]);

@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release436 = _ReleaseCard(
+          version: '1.0.436',
+          current: true,
+          changes: [
+            'Relógio interno maior, móvel por arraste e com ajuste de tamanho e posição.',
+            'Remoção e restauração do relógio com preferências persistentes e backup local.',
+            'Área reservada sem sobreposição de atalhos; dock e posições lógicas preservados.',
+          ],
+        );
+
 const _release435 = _ReleaseCard(
           version: '1.0.435',
-          current: true,
+          current: false,
           changes: [
             'Movimentação direta dos ícones na área de trabalho, sem ativar o modo Organizar.',
             'Posições livres na grade invisível, troca de ícones e espaçamentos verticais mais compactos.',

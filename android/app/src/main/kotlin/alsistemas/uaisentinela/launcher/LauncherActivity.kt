@@ -74,6 +74,9 @@ class LauncherActivity : Activity() {
     private lateinit var desktopEmpty: LinearLayout
     private lateinit var desktopEmptyLabel: TextView
     private lateinit var desktopClock: LinearLayout
+    private lateinit var clockSurface: LauncherClockSurface
+    private var clockDrag: Any? = null
+    private var appliedClockSize = -1
     private lateinit var names: LauncherNames
     private lateinit var externalWidget: LauncherExternalWidget
     private lateinit var widgetStrip: LauncherWidgetStrip
@@ -122,6 +125,7 @@ class LauncherActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             AppDiagnostics.launcherStage("packageChanged")
             val draggingFromDrawer = localDrag?.area == Area.DRAWER
+            cancelClockDrag()
             cancelOrganizationDrag()
             if (draggingFromDrawer) setOrganizing(false)
             appsDirty = true
@@ -236,6 +240,7 @@ class LauncherActivity : Activity() {
     override fun onPause() {
         AppDiagnostics.launcherStage("pause")
         active = false
+        cancelClockDrag()
         cancelOrganizationDrag()
         if (organizing) setOrganizing(false)
         updates.onPause()
@@ -252,6 +257,7 @@ class LauncherActivity : Activity() {
     override fun onDestroy() {
         AppDiagnostics.launcherStage(if (isChangingConfigurations) "destroyConfiguration" else if (isFinishing) "destroyFinishing" else "destroy")
         active = false
+        cancelClockDrag()
         diagnostics.close()
         backup.close()
         externalWidget.destroy()
@@ -292,6 +298,7 @@ class LauncherActivity : Activity() {
     private fun returnToWorkspace() {
         // HOME can arrive while this Activity is already on the workspace.
         // Do not reset the grid/scroll or rebuild widgets on redundant HOME intents.
+        cancelClockDrag()
         if (localDrag?.directPage != null) cancelOrganizationDrag()
         if (drawer) showDrawer(false)
         if (organizing) setOrganizing(false)
@@ -551,19 +558,22 @@ class LauncherActivity : Activity() {
         }
         desktopClock = vertical().apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(12))
+            setPadding(dp(4), dp(2), dp(4), dp(2))
             addView(android.widget.TextClock(this@LauncherActivity).apply {
-                textSize = 46f; gravity = Gravity.CENTER
+                gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-                contentDescription = "Relógio"
-            }, LinearLayout.LayoutParams(-1, -2))
+                maxLines = 1
+            }, LinearLayout.LayoutParams(-1, 0, 3f))
             addView(android.widget.TextClock(this@LauncherActivity).apply {
                 format12Hour = "EEEE, d 'de' MMMM"; format24Hour = format12Hour
-                textSize = 14f; gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(-1, -2))
-            setOnLongClickListener { showDesktopActions(); true }
+                gravity = Gravity.CENTER; maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(8, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }, LinearLayout.LayoutParams(-1, 0, 1f))
+            contentDescription = "Relógio; toque para ajustar ou mantenha pressionado para mover"
+            isFocusable = true
+            setOnClickListener { showClockActions() }
+            setOnLongClickListener { beginClockDrag(); true }
         }
-        workspace.addView(desktopClock, LinearLayout.LayoutParams(-1, -2))
         workspace.addView(widgetStrip.view, LinearLayout.LayoutParams(-1, -2))
         folderRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         folderStrip = android.widget.HorizontalScrollView(this).apply {
@@ -590,7 +600,8 @@ class LauncherActivity : Activity() {
         pageBar.addView(pageIndicator, if (appearance.desktop) LinearLayout.LayoutParams(-2, dp(48)) else LinearLayout.LayoutParams(0, dp(48), 1f))
         pageBar.addView(nextPage, LinearLayout.LayoutParams(dp(48), dp(48)))
         // The desktop has a dedicated empty-state overlay, not a dashboard heading.
-        val appSurface = android.widget.FrameLayout(this)
+        val appSurface = LauncherClockSurface(this)
+        clockSurface = appSurface
         appSurface.addView(grid, android.widget.FrameLayout.LayoutParams(-1, -1))
         desktopEmptyLabel = label("", 14f, design.muted).apply { gravity = Gravity.CENTER }
         desktopEmpty = vertical().apply {
@@ -601,6 +612,14 @@ class LauncherActivity : Activity() {
             visibility = View.GONE
         }
         appSurface.addView(desktopEmpty, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        appSurface.addView(desktopClock, android.widget.FrameLayout.LayoutParams(-2, -2))
+        appSurface.apps = grid
+        appSurface.clock = desktopClock
+        appSurface.empty = desktopEmpty
+        appSurface.setOnDragListener { _, event -> handleClockDrop(event) }
+        appSurface.setOnLongClickListener {
+            if (appearance.desktop && !drawer && !organizing && clockDrag == null) { showDesktopActions(); true } else false
+        }
         workspace.addView(appSurface, LinearLayout.LayoutParams(-1, 0, 1f))
         workspace.addView(pageBar, LinearLayout.LayoutParams(-1, -2))
         dockPanel = vertical().apply {
@@ -693,6 +712,7 @@ class LauncherActivity : Activity() {
 
     private fun showDrawer(open: Boolean) {
         AppDiagnostics.launcherStage(if (open) "openDrawer" else "closeDrawer")
+        if (open) cancelClockDrag()
         if (open && localDrag?.directPage != null) cancelOrganizationDrag()
         if (open && organizing) setOrganizing(false)
         drawer = open
@@ -721,7 +741,7 @@ class LauncherActivity : Activity() {
         // The bottom handle is only a fallback when the dock is hidden or the drawer is open.
         gestureHandle.visibility = if (drawer || !appearance.showDock) View.VISIBLE else View.GONE
         updateGridColumns()
-        desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
+        renderDesktopClock()
         grid.isFastScrollEnabled = drawer
         grid.isVerticalScrollBarEnabled = drawer
         grid.verticalSpacing = dp(if (drawer || compact || appearance.desktop) 4 else 8)
@@ -763,6 +783,7 @@ class LauncherActivity : Activity() {
 
     private fun handleBack() {
         when {
+            clockDrag != null -> cancelClockDrag()
             localDrag?.directPage != null -> cancelOrganizationDrag()
             drawer -> showDrawer(false)
             organizing -> setOrganizing(false)
@@ -821,13 +842,104 @@ class LauncherActivity : Activity() {
             adapter.notifyDataSetChanged()
         }
         renderPages()
-        desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
+        renderDesktopClock()
         renderDock()
         renderFolders()
         empty.visibility = if (adapter.items.isEmpty() && (!appearance.desktop || drawer || organizing)) View.VISIBLE else View.GONE
         renderDesktopEmpty()
         if (!drawer) empty.text = if (!loaded) "Carregando aplicativos…"
             else "Página ${favorites.page() + 1} vazia. Abra Aplicativos e mantenha um ícone pressionado para fixá-lo."
+    }
+
+    private fun renderDesktopClock() {
+        val config = names.clockConfig()
+        clockSurface.configure(config)
+        val time = desktopClock.getChildAt(0) as TextView
+        if (appliedClockSize != config.size) {
+            time.setAutoSizeTextTypeUniformWithConfiguration(12, config.size, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            appliedClockSize = config.size
+        }
+        desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
+        if (desktopClock.visibility != View.VISIBLE) cancelClockDrag()
+    }
+
+    private fun beginClockDrag() {
+        if (!active || drawer || organizing || localDrag != null || clockDrag != null || favorites.page() != 0) return
+        if (getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true) {
+            showClockActions(); return
+        }
+        val token = Any()
+        clockDrag = token
+        gestureStart = null
+        val started = runCatching { desktopClock.startDragAndDrop(ClipData.newPlainText("Relógio", ""),
+            View.DragShadowBuilder(desktopClock), token, 0) }
+            .onFailure { AppDiagnostics.launcherFailure("clockDrag", it) }.getOrDefault(false)
+        if (!started) { clockDrag = null; showClockActions() }
+    }
+
+    private fun cancelClockDrag() {
+        if (clockDrag == null) return
+        clockDrag = null
+        if (::desktopClock.isInitialized) runCatching { desktopClock.cancelDragAndDrop() }
+    }
+
+    private fun handleClockDrop(event: DragEvent): Boolean {
+        val token = clockDrag ?: return false
+        if (event.localState !== token) return false
+        when (event.action) {
+            DragEvent.ACTION_DRAG_STARTED -> return !drawer && favorites.page() == 0
+            DragEvent.ACTION_DROP -> {
+                if (!active || drawer || organizing || favorites.page() != 0 ||
+                    event.x < 0 || event.y < 0 || event.x >= clockSurface.width || event.y >= clockSurface.height) return false
+                names.setClockConfig(clockSurface.drop(event.x, event.y))
+                renderDesktopClock()
+                return true
+            }
+            DragEvent.ACTION_DRAG_ENDED -> clockDrag = null
+        }
+        return true
+    }
+
+    private fun showClockActions() {
+        if (clockDrag != null || localDrag != null) return
+        val visible = names.clockVisible()
+        val options = arrayOf(if (visible) "Remover relógio" else "Adicionar relógio", "Ajustar posição e tamanho", "Restaurar posição e tamanho")
+        AlertDialog.Builder(this).setTitle("Relógio da área de trabalho")
+            .setItems(options) { _, which -> when (which) {
+                0 -> { names.setClockVisible(!visible); if (!visible && !drawer) selectPage(0); renderDesktopClock() }
+                1 -> showClockEditor()
+                2 -> { names.setClockConfig(LauncherClockConfig()); renderDesktopClock() }
+            } }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun showClockEditor() {
+        val config = names.clockConfig()
+        val content = vertical().apply { setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        fun slider(title: String, min: Int, max: Int, value: Int): android.widget.SeekBar {
+            val label = label("$title: $value", 14f)
+            content.addView(label)
+            return android.widget.SeekBar(this).apply {
+                this.max = max - min; progress = value - min
+                contentDescription = title
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) { label.text = "$title: ${progress + min}" }
+                    override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
+                    override fun onStopTrackingTouch(bar: android.widget.SeekBar?) = Unit
+                })
+                content.addView(this)
+            }
+        }
+        val x = slider("Horizontal (%)", 0, 100, config.x / 10)
+        val y = slider("Vertical (%)", 0, 100, config.y / 10)
+        val size = slider("Tamanho (sp)", LauncherClockPolicy.MIN_SIZE, LauncherClockPolicy.MAX_SIZE, config.size)
+        AlertDialog.Builder(this).setTitle("Ajustar relógio").setView(android.widget.ScrollView(this).apply { addView(content) })
+            .setMessage("A grade ocupa o maior espaço disponível acima ou abaixo do relógio, sem sobrepor os atalhos.")
+            .setPositiveButton("Salvar") { _, _ ->
+                names.setClockConfig(LauncherClockPolicy.normalize(x.progress * 10, y.progress * 10, size.progress + LauncherClockPolicy.MIN_SIZE))
+                names.setClockVisible(true)
+                if (!drawer) selectPage(0)
+                renderDesktopClock()
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun renderDesktopEmpty() {
@@ -857,7 +969,7 @@ class LauncherActivity : Activity() {
     private fun showDesktopActions() {
         if (drawer || organizing || localDrag != null) return
         AlertDialog.Builder(this).setTitle("Área de trabalho")
-            .setItems(arrayOf("Adicionar aplicativos", "Organizar", "Widgets externos", "Criar pasta", "Páginas", "Configurações", "Papel de parede", if (names.clockVisible()) "Ocultar relógio" else "Mostrar relógio")) { _, index ->
+            .setItems(arrayOf("Adicionar aplicativos", "Organizar", "Widgets externos", "Criar pasta", "Páginas", "Configurações", "Papel de parede", "Relógio")) { _, index ->
                 when (index) {
                     0 -> showAddApps()
                     1 -> setOrganizing(true)
@@ -866,7 +978,7 @@ class LauncherActivity : Activity() {
                     4 -> managePages()
                     5 -> showLauncherSettings()
                     6 -> openWallpaperPicker()
-                    7 -> { names.setClockVisible(!names.clockVisible()); renderMode() }
+                    7 -> showClockActions()
                 }
             }.setNegativeButton("Fechar", null).show()
     }
@@ -913,6 +1025,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun selectPage(index: Int) {
+        if (clockDrag != null) return
         if (drawer || localDrag != null || !favorites.selectPage(index)) return
         filterApps()
         grid.setSelection(0)
@@ -1203,7 +1316,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun beginDirectWorkspaceDrag(tile: View, app: LauncherApp) {
-        if (!active || drawer || organizing || !loaded || localDrag != null || !tile.isAttachedToWindow) return
+        if (!active || drawer || organizing || !loaded || localDrag != null || clockDrag != null || !tile.isAttachedToWindow) return
         val drag = LocalDrag(app.component, Area.FAVORITES, root, directPage = favorites.page())
         localDrag = drag
         gestureStart = null
@@ -1575,7 +1688,7 @@ class LauncherActivity : Activity() {
                 13 -> { showDrawer(false); setOrganizing(true) }
                 14 -> showHomeDiagnostics()
                 15 -> openWallpaperPicker()
-                16 -> { names.setClockVisible(!names.clockVisible()); showDrawer(false) }
+                16 -> { showDrawer(false); showClockActions() }
                 17 -> { showDrawer(false); chooseDockApp() }
                 18 -> LauncherGestureSettings.show(this)
                 19 -> backup.show()
@@ -1585,7 +1698,7 @@ class LauncherActivity : Activity() {
                     .setNegativeButton("Cancelar", null).show()
             }
         }
-        val allActions = actions.toList() + listOf(if (names.clockVisible()) "Ocultar relógio" else "Mostrar relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração")
+        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 
