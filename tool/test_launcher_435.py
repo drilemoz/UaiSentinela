@@ -19,7 +19,7 @@ class Launcher435(unittest.TestCase):
         for marker in ['grid.firstVisiblePosition + index','LauncherCellPolicy.nearestCell(bounds, x, y, grid.horizontalSpacing, grid.verticalSpacing)', 'x < grid.paddingLeft']:
             self.assertIn(marker,self.s)
     def test_spacing_and_existing_slots(self):
-        self.assertIn('grid.verticalSpacing = dp(if (drawer || compact || appearance.desktop) 4 else 8)',self.s)
+        self.assertIn('grid.verticalSpacing = gridGap(true)',self.s)
         self.assertIn('tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)',self.s)
         self.assertIn('MAX_FAVORITES = 24',(L/'LauncherFavorites.kt').read_text())
     def test_mirror(self):

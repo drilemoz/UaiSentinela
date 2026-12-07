@@ -4,6 +4,16 @@ package alsistemas.uaisentinela.launcher
 internal object LauncherGridPolicy {
     val modes = listOf("vertical", "horizontal", "list")
     val sizes = listOf(32, 36, 40, 44, 48, 52, 56, 60, 64)
+    val dockSizes = listOf(0) + sizes
+    val gaps = listOf(0, 2, 4, 6, 8, 12)
+    val labelSizes = (10..16).toList()
+    val transitions = listOf("none", "fade")
+    fun option(value: Int, options: List<Int>, fallback: Int): Int =
+        value.takeIf { it in options } ?: fallback
+    fun dockSize(requested: Int, home: Int): Int =
+        if (requested in sizes) requested else home.coerceIn(32, 48)
+    fun spacing(requested: Int, fallback: Int): Int =
+        if (requested in gaps && requested > 0) requested else fallback
     val rows = listOf(0, 3, 4, 5, 6, 7, 8)
     fun columns(requested: Int, width: Int, tile: Int, gap: Int): Int {
         val capacity = ((width.coerceAtLeast(0) + gap) / (tile + gap).coerceAtLeast(1)).coerceAtLeast(1)

@@ -22,6 +22,14 @@ internal data class LauncherAppearance(
     val homeRows: Int = 0,
     val drawerRows: Int = 0,
     val iconPack: String = "",
+    val dockIconSize: Int = 0,
+    val homeGap: Int = 0,
+    val drawerGap: Int = 0,
+    val dockGap: Int = 0,
+    val homeLabelSize: Int = 12,
+    val drawerLabelSize: Int = 12,
+    val dockLabelSize: Int = 11,
+    val drawerTransition: String = "none",
 ) {
     fun save(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -33,7 +41,11 @@ internal data class LauncherAppearance(
             .putBoolean("desktop", desktop).putBoolean("systemWallpaper", systemWallpaper)
             .putInt("wallpaperShade", wallpaperShade).putString("drawerMode", drawerMode)
             .putInt("drawerIconSize", drawerIconSize).putInt("homeRows", homeRows)
-            .putInt("drawerRows", drawerRows).putString("iconPack", iconPack).apply()
+            .putInt("drawerRows", drawerRows).putString("iconPack", iconPack)
+            .putInt("dockIconSize", dockIconSize).putInt("homeGap", homeGap)
+            .putInt("drawerGap", drawerGap).putInt("dockGap", dockGap)
+            .putInt("homeLabelSize", homeLabelSize).putInt("drawerLabelSize", drawerLabelSize)
+            .putInt("dockLabelSize", dockLabelSize).putString("drawerTransition", drawerTransition).apply()
     }
 
     companion object {
@@ -50,6 +62,8 @@ internal data class LauncherAppearance(
                 prefs.edit().putBoolean("dockBackground", false)
                     .putBoolean("dock_transparency_v434", true).apply()
             }
+            fun integer(key: String, values: List<Int>, fallback: Int): Int =
+                LauncherGridPolicy.option(runCatching { prefs.getInt(key, fallback) }.getOrDefault(fallback), values, fallback)
             return LauncherAppearance(
                 theme = runCatching { prefs.getString("theme", "inherit") }.getOrNull()
                     ?.takeIf { it in themes } ?: "inherit",
@@ -72,6 +86,15 @@ internal data class LauncherAppearance(
                 homeRows = runCatching { prefs.getInt("homeRows", 0) }.getOrDefault(0).takeIf { it in LauncherGridPolicy.rows } ?: 0,
                 drawerRows = runCatching { prefs.getInt("drawerRows", 0) }.getOrDefault(0).takeIf { it in LauncherGridPolicy.rows } ?: 0,
                 iconPack = runCatching { prefs.getString("iconPack", "") }.getOrNull()?.takeIf(LauncherGridPolicy::validPack).orEmpty(),
+                dockIconSize = integer("dockIconSize", LauncherGridPolicy.dockSizes, 0),
+                homeGap = integer("homeGap", LauncherGridPolicy.gaps, 0),
+                drawerGap = integer("drawerGap", LauncherGridPolicy.gaps, 0),
+                dockGap = integer("dockGap", LauncherGridPolicy.gaps, 0),
+                homeLabelSize = integer("homeLabelSize", LauncherGridPolicy.labelSizes, 12),
+                drawerLabelSize = integer("drawerLabelSize", LauncherGridPolicy.labelSizes, 12),
+                dockLabelSize = integer("dockLabelSize", LauncherGridPolicy.labelSizes, 11),
+                drawerTransition = runCatching { prefs.getString("drawerTransition", "none") }.getOrNull()
+                    ?.takeIf { it in LauncherGridPolicy.transitions } ?: "none",
                 layoutStyle = LauncherLayoutPolicy.normalize(runCatching { prefs.getString("layoutStyle", "panel") }.getOrNull()),
             )
         }

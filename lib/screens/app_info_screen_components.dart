@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release453 = _ReleaseCard(
+          version: '1.0.453',
+          current: true,
+          changes: [
+            'Corrigida a referência ao adaptador da HOME no clique de célula vazia.',
+            'Utilizada a chamada nativa setStackFromBottom para manter a grade junto ao dock.',
+            'Preservadas as opções de personalização e a integração existente.',
+          ],
+        );
+
+const _release452 = _ReleaseCard(
+          version: '1.0.452',
+          current: false,
+          changes: [
+            'Tamanho independente dos ícones do dock, com opção automática.',
+            'Espaçamento e tamanho dos nomes configuráveis na HOME, gaveta e dock.',
+            'Transição suave opcional na gaveta, com preferências incluídas no backup.',
+          ],
+        );
+
 const _release451 = _ReleaseCard(
           version: '1.0.451',
-          current: true,
+          current: false,
           changes: [
             'Gaveta com grade vertical, horizontal por páginas e lista vertical.',
             'Personalização de tamanho dos ícones, linhas, colunas e pacotes de ícones instalados.',

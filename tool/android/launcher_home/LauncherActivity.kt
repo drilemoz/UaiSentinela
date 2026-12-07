@@ -116,11 +116,28 @@ class LauncherActivity : Activity() {
     private var drawerPage = 0
     private var gridColumns = 1
     private var gridRowHeight = 0
+    private val labelMeasure by lazy { TextView(this) }
     private var gridRowLayoutHeight = -1
     private var drawerPageSize = 1
     private fun horizontalDrawer() = drawer && appearance.drawerMode == "horizontal"
     private fun listDrawer() = drawer && appearance.drawerMode == "list"
     private fun tileIconSize() = if (drawer) appearance.drawerIconSize else appearance.iconSize
+    private fun tileLabelSize() = if (drawer) appearance.drawerLabelSize else appearance.homeLabelSize
+    private fun gridGap(vertical: Boolean): Int = dp(LauncherGridPolicy.spacing(
+        if (drawer) appearance.drawerGap else appearance.homeGap,
+        if (vertical && !drawer && !compact && !appearance.desktop) 8 else 4))
+
+    private fun resetDrawerFade() {
+        if (::grid.isInitialized) { grid.animate().cancel(); grid.alpha = 1f }
+    }
+
+    private fun fadeDrawerContent() {
+        resetDrawerFade()
+        if (appearance.drawerTransition == "fade" && grid.isShown) {
+            grid.alpha = 0.55f
+            grid.animate().alpha(1f).setDuration(150L).start()
+        }
+    }
     private var loaded = false
     private var apps = emptyList<LauncherApp>()
     private var appsByComponent = emptyMap<android.content.ComponentName, LauncherApp>()
@@ -275,6 +292,7 @@ class LauncherActivity : Activity() {
     }
 
     override fun onPause() {
+        resetDrawerFade()
         AppDiagnostics.launcherStage("pause")
         active = false
         diagnostics.onPause()
@@ -294,6 +312,7 @@ class LauncherActivity : Activity() {
     }
 
     override fun onDestroy() {
+        resetDrawerFade()
         AppDiagnostics.launcherStage(if (isChangingConfigurations) "destroyConfiguration" else if (isFinishing) "destroyFinishing" else "destroy")
         active = false
         cancelClockDrag()
@@ -569,7 +588,7 @@ class LauncherActivity : Activity() {
                         showDrawer(false)
                         launchApp(app)
                     }
-                } else if (organizing && appearance.desktop && !drawer) chooseCellApp(adapter.logicalPosition(position))
+                } else if (organizing && appearance.desktop && !drawer) chooseCellApp(this@LauncherActivity.adapter.logicalPosition(position))
             }
             setOnItemLongClickListener { _, tile, position, _ ->
                 this@LauncherActivity.adapter.getItem(position)?.let {
@@ -761,7 +780,8 @@ class LauncherActivity : Activity() {
         if (open) cancelClockDrag()
         if (open && localDrag?.directPage != null) cancelOrganizationDrag()
         if (open && organizing) setOrganizing(false)
-        if (drawer != open) drawerPage = 0
+        val changed = drawer != open
+        if (changed) drawerPage = 0
         drawer = open
         if (!open) {
             getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
@@ -770,6 +790,7 @@ class LauncherActivity : Activity() {
             root.requestFocus()
         }
         renderMode()
+        if (changed) fadeDrawerContent()
     }
 
     private fun renderMode() {
@@ -787,12 +808,13 @@ class LauncherActivity : Activity() {
         dockPanel.visibility = if (drawer || !appearance.showDock) View.GONE else View.VISIBLE
         // The bottom handle is only a fallback when the dock is hidden or the drawer is open.
         gestureHandle.visibility = if (drawer || !appearance.showDock) View.VISIBLE else View.GONE
-        grid.stackFromBottom = appearance.desktop && !drawer
+        grid.setStackFromBottom(appearance.desktop && !drawer)
+        grid.verticalSpacing = gridGap(true)
+        grid.horizontalSpacing = gridGap(false)
         updateGridColumns()
         renderDesktopClock()
         grid.isFastScrollEnabled = drawer && !horizontalDrawer()
         grid.isVerticalScrollBarEnabled = drawer && !horizontalDrawer()
-        grid.verticalSpacing = dp(if (drawer || compact || appearance.desktop) 4 else 8)
         gestureHandle.text = if (drawer) "⌄" else if (appearance.desktop) "▦" else "⌃  Todos os aplicativos"
         gestureHandle.contentDescription = if (drawer) "Voltar ao início; deslize para baixo" else "Abrir aplicativos; deslize para cima"
         updateBackCallback(true)
@@ -816,11 +838,13 @@ class LauncherActivity : Activity() {
         val requested = if (drawer) appearance.drawerColumns else appearance.homeColumns
         val width = grid.width - grid.paddingLeft - grid.paddingRight
         val height = grid.height - grid.paddingTop - grid.paddingBottom
-        val count = if (listDrawer()) 1 else LauncherGridPolicy.columns(requested, width, tileWidth(), dp(4))
+        val count = if (listDrawer()) 1 else LauncherGridPolicy.columns(requested, width, tileWidth(), gridGap(false))
         val rows = if (drawer) appearance.drawerRows else appearance.homeRows
-        val minHeight = if (listDrawer()) maxOf(dp(maxOf(48, tileIconSize() + 12)), (resources.displayMetrics.scaledDensity * 34).toInt() + dp(12)) else
-            dp(tileIconSize() + 16) + (resources.displayMetrics.scaledDensity * 34).toInt()
-        val gap = dp(if (drawer || compact || appearance.desktop) 4 else 8)
+        // Use Android's actual sp conversion (including nonlinear font scaling on newer Android).
+        val labelHeight = labelMeasure.apply { textSize = tileLabelSize().toFloat() }.lineHeight * 2 + dp(6)
+        val minHeight = if (listDrawer()) maxOf(dp(maxOf(48, tileIconSize() + 12)), labelHeight + dp(12)) else
+            dp(tileIconSize() + 16) + (if (drawer || appearance.showLabels) labelHeight else 0)
+        val gap = gridGap(true)
         val rowHeight = if (rows > 0 && height > 0 && !listDrawer()) maxOf(minHeight, (height - gap * (rows - 1)) / rows) else minHeight
         val size = LauncherGridPolicy.pageSize(count, height, rowHeight, gap)
         val changed = gridColumns != count || gridRowHeight != rowHeight || drawerPageSize != size
@@ -1119,7 +1143,7 @@ class LauncherActivity : Activity() {
     private fun stepPage(delta: Int) {
         if (horizontalDrawer()) {
             val next = (drawerPage + delta).coerceIn(0, LauncherGridPolicy.pageCount(adapter.drawerResults.size, drawerPageSize) - 1)
-            if (next != drawerPage) { drawerPage = next; filterDrawer(); renderPages(); grid.setSelection(0) }
+            if (next != drawerPage) { drawerPage = next; filterDrawer(); renderPages(); grid.setSelection(0); fadeDrawerContent() }
         } else selectPage(LauncherPagePolicy.adjacent(favorites.page(), favorites.pageCount(), delta))
     }
 
@@ -1300,7 +1324,8 @@ class LauncherActivity : Activity() {
         val stored = dock.components()
         // Keep five equally weighted slots, even when shortcuts are missing or removed.
         val slots = LauncherDockLayout.slots(stored)
-        val iconHeight = dp(appearance.iconSize.coerceAtMost(48))
+        val iconHeight = dp(LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize))
+        val dockPadding = dp(LauncherGridPolicy.spacing(appearance.dockGap, 4)) / 2
         val canAdd = (!appearance.desktop || organizing) && stored.size < LauncherDock.MAX_DOCK
         var addShown = false
         slots.forEachIndexed { index, key ->
@@ -1308,13 +1333,13 @@ class LauncherActivity : Activity() {
             val tile = vertical().apply {
                 gravity = Gravity.CENTER
                 minimumHeight = dp(56)
-                setPadding(dp(2), dp(3), dp(2), dp(3))
+                setPadding(dockPadding, dp(3), dockPadding, dp(3))
                 if (index == LauncherDockLayout.CENTER) {
                     tag = DOCK_DRAWER_TAG
                     background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 14, outlined = false)
                     contentDescription = "Abrir aplicativos; deslize para cima"
                     isFocusable = true
-                    addView(label("▦", 30f, design.text).apply {
+                    addView(label("▦", (LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize) * 0.7f), design.text).apply {
                         gravity = Gravity.CENTER
                         wallpaperLabel(this, design.text)
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -1359,7 +1384,7 @@ class LauncherActivity : Activity() {
         }
     }
 
-    private fun dockCaption(text: String) = label(text, 11f).apply {
+    private fun dockCaption(text: String) = label(text, appearance.dockLabelSize.toFloat()).apply {
         wallpaperLabel(this, design.text)
         gravity = Gravity.CENTER
         maxLines = 1
@@ -1962,6 +1987,7 @@ class LauncherActivity : Activity() {
             image.layoutParams = LinearLayout.LayoutParams(dp(tileIconSize()), dp(tileIconSize())).apply { if (isList) marginEnd = dp(12) }
             caption.layoutParams = if (isList) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2)
             caption.gravity = if (isList) Gravity.CENTER_VERTICAL else Gravity.CENTER
+            caption.textSize = tileLabelSize().toFloat()
             caption.minLines = if (isList) 1 else 2
             caption.maxLines = 2
             if (app == null) {

@@ -8,7 +8,7 @@ class Grid451(unittest.TestCase):
             self.assertIn(marker,s)
     def test_bottom_slots_and_drop(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ['grid.stackFromBottom = appearance.desktop && !drawer','LauncherGridPolicy.logical(position, cells.size, gridColumns)', 'favorites.placeAt(drag.component, workspaceDropPosition', 'adapter.logicalPosition(exact)', 'selectGridStart()']:
+        for marker in ['grid.setStackFromBottom(appearance.desktop && !drawer)','LauncherGridPolicy.logical(position, cells.size, gridColumns)', 'favorites.placeAt(drag.component, workspaceDropPosition', 'adapter.logicalPosition(exact)', 'selectGridStart()']:
             self.assertIn(marker,s)
     def test_persistence_and_backup(self):
         for key in ['drawerMode','drawerIconSize','homeRows','drawerRows','iconPack']:
