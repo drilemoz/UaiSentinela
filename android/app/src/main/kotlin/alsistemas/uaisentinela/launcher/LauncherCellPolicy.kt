@@ -2,6 +2,22 @@ package alsistemas.uaisentinela.launcher
 
 /** Fixed logical slots; independent of the number of visible columns. */
 internal object LauncherCellPolicy {
+    data class HitCell(val position: Int, val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    /** Resolve only real visible cells, including half of the spacing on each edge. */
+    fun nearestCell(cells: List<HitCell>, x: Float, y: Float, horizontalGap: Int, verticalGap: Int): Int {
+        val hx = horizontalGap.coerceAtLeast(0) / 2f
+        val hy = verticalGap.coerceAtLeast(0) / 2f
+        return cells.asSequence().filter {
+            it.right > it.left && it.bottom > it.top &&
+                x >= it.left - hx && x <= it.right + hx && y >= it.top - hy && y <= it.bottom + hy
+        }.minByOrNull {
+            val dx = x - (it.left + it.right) / 2f
+            val dy = y - (it.top + it.bottom) / 2f
+            dx * dx + dy * dy
+        }?.position ?: -1
+    }
+
     fun <T : Any> restore(ordered: List<T>, stored: List<T?>, limit: Int): List<T?> {
         val valid = ordered.distinct().take(limit)
         val slots = stored.take(limit).toMutableList()

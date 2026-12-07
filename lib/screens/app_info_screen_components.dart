@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release435 = _ReleaseCard(
+          version: '1.0.435',
+          current: true,
+          changes: [
+            'Movimentação direta dos ícones na área de trabalho, sem ativar o modo Organizar.',
+            'Posições livres na grade invisível, troca de ícones e espaçamentos verticais mais compactos.',
+            'Preservação das posições salvas, ações de atalhos, acessibilidade e dock central.',
+          ],
+        );
+
 const _release434 = _ReleaseCard(
           version: '1.0.434',
-          current: true,
+          current: false,
           changes: [
             'Gaveta de aplicativos fixa no centro do dock, com quatro posições para atalhos.',
             'Dock transparente por padrão, com espaçamentos uniformes e sem segunda barra na HOME.',

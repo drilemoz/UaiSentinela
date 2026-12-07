@@ -102,8 +102,10 @@ class LauncherActivity : Activity() {
     private lateinit var organizeButton: Button
     private var organizing = false
     private enum class Area { FAVORITES, DOCK, DRAWER }
-    private data class LocalDrag(val component: ComponentName, val area: Area, val source: View)
+    private data class LocalDrag(val component: ComponentName, val area: Area, val source: View,
+        val directPage: Int? = null, var openActions: Boolean = false, var changed: Boolean = false)
     private var localDrag: LocalDrag? = null
+    private var workspaceRefreshPending = false
     private var gestureStart: Pair<Float, Float>? = null
     private var gestureConsumed = false
     private var gestureStartedAt = 0L
@@ -216,6 +218,7 @@ class LauncherActivity : Activity() {
             return
         }
         refreshRole()
+        if (workspaceRefreshPending) filterApps()
         externalWidget.render()
         externalWidget.setDrawer(drawer)
         val nextWidgets = LauncherWidgetSettings.read(this)
@@ -289,6 +292,7 @@ class LauncherActivity : Activity() {
     private fun returnToWorkspace() {
         // HOME can arrive while this Activity is already on the workspace.
         // Do not reset the grid/scroll or rebuild widgets on redundant HOME intents.
+        if (localDrag?.directPage != null) cancelOrganizationDrag()
         if (drawer) showDrawer(false)
         if (organizing) setOrganizing(false)
     }
@@ -526,7 +530,10 @@ class LauncherActivity : Activity() {
                 this@LauncherActivity.adapter.getItem(position)?.let {
                     if (drawer && appearance.desktop && getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) beginDrawerDrag(tile, it)
                     else if (organizing && !drawer) beginOrganizationDrag(tile, it, Area.FAVORITES)
-                    else showAppActions(it, tile)
+                    else if (appearance.desktop && !drawer && loaded &&
+                        getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
+                        beginDirectWorkspaceDrag(tile, it)
+                    } else showAppActions(it, tile)
                 } ?: if (appearance.desktop && !drawer && !organizing) showDesktopActions() else Unit
                 true
             }
@@ -686,6 +693,7 @@ class LauncherActivity : Activity() {
 
     private fun showDrawer(open: Boolean) {
         AppDiagnostics.launcherStage(if (open) "openDrawer" else "closeDrawer")
+        if (open && localDrag?.directPage != null) cancelOrganizationDrag()
         if (open && organizing) setOrganizing(false)
         drawer = open
         if (!open) {
@@ -716,7 +724,7 @@ class LauncherActivity : Activity() {
         desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
         grid.isFastScrollEnabled = drawer
         grid.isVerticalScrollBarEnabled = drawer
-        grid.verticalSpacing = dp(if (drawer || compact) 4 else 8)
+        grid.verticalSpacing = dp(if (drawer || compact || appearance.desktop) 4 else 8)
         gestureHandle.text = if (drawer) "⌄" else if (appearance.desktop) "▦" else "⌃  Todos os aplicativos"
         gestureHandle.contentDescription = if (drawer) "Voltar ao início; deslize para baixo" else "Abrir aplicativos; deslize para cima"
         updateBackCallback(true)
@@ -755,6 +763,7 @@ class LauncherActivity : Activity() {
 
     private fun handleBack() {
         when {
+            localDrag?.directPage != null -> cancelOrganizationDrag()
             drawer -> showDrawer(false)
             organizing -> setOrganizing(false)
             else -> {
@@ -804,6 +813,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun filterApps() {
+        if (!drawer) workspaceRefreshPending = false
         if (drawer) filterDrawer() else {
             adapter.items = favorites.components().mapNotNull { key -> appsByComponent[key] }
             adapter.cellComponents = if (appearance.desktop) favorites.slots() else emptyList()
@@ -1176,10 +1186,11 @@ class LauncherActivity : Activity() {
     private fun cancelOrganizationDrag() {
         val drag = localDrag ?: return
         localDrag = null
-        drag.source.cancelDragAndDrop()
+        runCatching { drag.source.cancelDragAndDrop() }.onFailure { AppDiagnostics.launcherFailure("cancelDrag", it) }
         grid.alpha = 1f
         dockRow.alpha = 1f
         for (i in 0 until folderRow.childCount) folderRow.getChildAt(i).alpha = 1f
+        if (drag.changed) handler.post { if (active && !isDestroyed && !drawer && workspaceRefreshPending && localDrag == null) filterApps() }
     }
 
     private fun beginOrganizationDrag(tile: View, app: LauncherApp, area: Area) {
@@ -1189,6 +1200,39 @@ class LauncherActivity : Activity() {
         // Local-only drag: no global flag or exported component information.
         val started = tile.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
         if (!started) localDrag = null
+    }
+
+    private fun beginDirectWorkspaceDrag(tile: View, app: LauncherApp) {
+        if (!active || drawer || organizing || !loaded || localDrag != null || !tile.isAttachedToWindow) return
+        val drag = LocalDrag(app.component, Area.FAVORITES, root, directPage = favorites.page())
+        localDrag = drag
+        gestureStart = null
+        val started = runCatching {
+            root.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
+        }.onFailure { AppDiagnostics.launcherFailure("workspaceDrag", it) }.getOrDefault(false)
+        if (!started) { localDrag = null; showAppActions(app, tile) }
+    }
+
+    /** Hit visible logical cells, accepting narrow gaps without guessing off-screen slots. */
+    private fun workspaceDropPosition(x: Float, y: Float): Int {
+        if (x < grid.paddingLeft || x >= grid.width - grid.paddingRight ||
+            y < grid.paddingTop || y >= grid.height - grid.paddingBottom) return -1
+        val exact = grid.pointToPosition(x.toInt(), y.toInt())
+        if (exact != android.widget.AdapterView.INVALID_POSITION) return exact
+        val bounds = (0 until grid.childCount).map { index ->
+            val child = grid.getChildAt(index)
+            LauncherCellPolicy.HitCell(grid.firstVisiblePosition + index,
+                child.left, child.top, child.right, child.bottom)
+        }
+        return LauncherCellPolicy.nearestCell(bounds, x, y, grid.horizontalSpacing, grid.verticalSpacing)
+    }
+
+    private fun finishDirectWorkspaceDrag(drag: LocalDrag, accepted: Boolean) {
+        handler.post {
+            if (!active || isDestroyed || drawer || organizing || localDrag != null || drag.directPage != favorites.page()) return@post
+            if (drag.changed) filterApps()
+            if (accepted && drag.openActions) appsByComponent[drag.component]?.let { showAppActions(it) }
+        }
     }
 
     private fun beginDrawerDrag(tile: View, app: LauncherApp) {
@@ -1213,10 +1257,16 @@ class LauncherActivity : Activity() {
         val target = if (area == Area.FAVORITES) grid else dockRow
         if (event.action == DragEvent.ACTION_DRAG_ENDED) {
             target.alpha = 1f
-            if (localDrag === drag) { localDrag = null; finishDrawerDrag(drag) }
+            if (localDrag === drag) {
+                localDrag = null
+                if (drag.directPage != null) finishDirectWorkspaceDrag(drag, event.result) else finishDrawerDrag(drag)
+            }
             return true
         }
-        if (drag !== localDrag || !organizing || drawer || (area == Area.DOCK && !appearance.showDock)) return false
+        if (drag !== localDrag || drawer || (area == Area.DOCK && !appearance.showDock)) return false
+        if (drag.directPage != null) {
+            if (area != Area.FAVORITES || organizing || drag.directPage != favorites.page()) return false
+        } else if (!organizing) return false
         when (event.action) {
             DragEvent.ACTION_DRAG_STARTED -> return true
             DragEvent.ACTION_DRAG_ENTERED -> target.alpha = 0.78f
@@ -1230,6 +1280,19 @@ class LauncherActivity : Activity() {
                     Area.DRAWER -> appsByComponent.keys
                 }
                 if (drag.component !in origin) return false
+                if (drag.directPage != null) {
+                    val position = workspaceDropPosition(event.x, event.y)
+                    val slots = favorites.slots()
+                    if (position !in slots.indices) return false
+                    if (slots[position] == drag.component) {
+                        // Holding and releasing in place retains access to shortcut actions.
+                        drag.openActions = true
+                        return true
+                    }
+                    drag.changed = favorites.placeAt(drag.component, position)
+                    if (drag.changed) workspaceRefreshPending = true
+                    return drag.changed
+                }
                 val anchor = if (area == Area.FAVORITES) {
                     adapter.getItem(grid.pointToPosition(event.x.toInt(), event.y.toInt()))?.component
                 } else {
@@ -1659,10 +1722,12 @@ class LauncherActivity : Activity() {
                 gravity = Gravity.CENTER
                 background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, radius = 14, outlined = false)
                 minimumHeight = dp(48)
-                setPadding(dp(4), dp(if (compact) 3 else 6), dp(4), dp(if (compact) 3 else 6))
+                setPadding(dp(4), dp(if (compact || sparse) 3 else 6), dp(4), dp(if (compact || sparse) 3 else 6))
                 addView(ImageView(this@LauncherActivity), LinearLayout.LayoutParams(dp(appearance.iconSize), dp(appearance.iconSize)))
                 addView(label("", 12f).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
             }
+            val verticalPad = dp(if (compact || sparse) 3 else 6)
+            tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)
             val app = getItem(position)
             val image = tile.getChildAt(0) as ImageView
             val caption = tile.getChildAt(1) as TextView

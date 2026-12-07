@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.434', build: 434);
+      AppBuildVersion(version: '1.0.435', build: 435);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.434', build: 434),
+      version: AppBuildVersion(version: '1.0.435', build: 435),
       changes: <String>[
-        'Gaveta de aplicativos fixa no centro do dock, com quatro posições para atalhos.',
-        'Dock transparente por padrão, com espaçamentos uniformes e sem segunda barra na HOME.',
-        'Preservação dos atalhos existentes, gestos, personalização e acesso à gaveta com dock oculto.',
+        'Movimentação direta dos ícones na área de trabalho, sem ativar o modo Organizar.',
+        'Posições livres na grade invisível, troca de ícones e espaçamentos verticais mais compactos.',
+        'Preservação das posições salvas, ações de atalhos, acessibilidade e dock central.',
       ],
     ),
   ]);
