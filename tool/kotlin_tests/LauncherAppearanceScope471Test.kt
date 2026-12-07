@@ -4,7 +4,7 @@ package alsistemas.uaisentinela.launcher
 fun main() {
     val d = LauncherAppearance()
     val h = d.copy(iconSize = 60, homeColumns = 5, homeRows = 7, homeGap = 12, showLabels = false,
-        homeLabelSize = 16, layoutStyle = "compact", desktop = false, showBattery = false,
+        homeLabelSize = 16, homeHorizontalMargin = 0, homeVerticalMargin = 24, layoutStyle = "compact", desktop = false, showBattery = false,
         systemWallpaper = false, wallpaperShade = 20)
     val o = d.copy(drawerColumns = 6, drawerRows = 8, drawerIconSize = 64, drawerMode = "list",
         drawerGap = 8, drawerLabelSize = 15, drawerTransition = "fade", showDock = false,

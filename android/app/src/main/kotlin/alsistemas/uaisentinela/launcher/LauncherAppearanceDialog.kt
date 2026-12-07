@@ -19,7 +19,7 @@ internal object LauncherAppearanceDialog {
             LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(ui.helpButton("Ajuda: ${scope.title}") {
             ui.help(scope.title, when (scope) {
-                Scope.HOME -> "As linhas e colunas são limites ajustados ao espaço disponível. Os atalhos continuam nas posições salvas. Use Organizar área de trabalho para movê-los. O cartão de bateria aparece no painel; o papel de parede aparece na área de trabalho limpa."
+                Scope.HOME -> "As linhas e colunas são limites ajustados ao espaço disponível. As margens ajustam o espaço externo da área de trabalho limpa, incluindo relógio e dock, sem remover as áreas reservadas pelo Android. Automático mantém o padrão anterior. Os atalhos continuam nas posições salvas. Use Organizar área de trabalho para movê-los. O cartão de bateria aparece no painel; o papel de parede aparece na área de trabalho limpa."
                 Scope.DRAWER -> "Escolha como navegar pelos aplicativos. Na lista, linhas e colunas não se aplicam. Nas grades, Automático calcula as fileiras pela tela. Ao escolher um número, a gaveta tenta encaixá-lo compactando os nomes e, se necessário, os ícones, sem reduzir a fonte. O espaço físico e a acessibilidade podem limitar a quantidade. A busca local aceita nomes, nomes de pacote e termos sem acentos; o índice A–Z usa os nomes exibidos."
                 Scope.DOCK -> "Personalize apenas a barra inferior. Os atalhos são preservados ao restaurar esta seção."
                 Scope.ICONS -> "O pacote vale para todo o launcher. Aplicativos sem ícone correspondente usam o original. Tema e cores ficam nos ajustes gerais."
@@ -74,6 +74,12 @@ internal object LauncherAppearanceDialog {
         val home = ui.selector(form, "Colunas", limits(columns, "colunas"), columns.indexOf(current.homeColumns))
         val homeRows = ui.selector(form, "Linhas", limits(rows, "linhas"), rows.indexOf(current.homeRows))
         val homeGap = ui.selector(form, "Espaçamento", dimensions(gaps), gaps.indexOf(current.homeGap))
+        form.addView(ui.heading("Margens da área de trabalho"))
+        val margins = LauncherLayoutPolicy.margins
+        val marginLabels = margins.map { if (it == LauncherLayoutPolicy.AUTO_MARGIN) "Automático" else "$it dp" }
+        val horizontalMargin = ui.selector(form, "Margem lateral", marginLabels, margins.indexOf(current.homeHorizontalMargin))
+        val verticalMargin = ui.selector(form, "Margem superior e inferior", marginLabels, margins.indexOf(current.homeVerticalMargin))
+        ui.append(form, ui.label("0 dp remove apenas a margem extra. As barras do Android continuam reservadas.", 13f, true))
         form.addView(ui.heading("Ícones e nomes"))
         val icons = ui.selector(form, "Tamanho dos ícones", dimensions(sizes), sizes.indexOf(current.iconSize))
         val labels = ui.switch(form, "Mostrar nomes dos favoritos", current.showLabels)
@@ -87,6 +93,8 @@ internal object LauncherAppearanceDialog {
         val wallpaper = ui.switch(form, "Usar papel de parede do Android", current.systemWallpaper)
         val shade = ui.selector(form, "Escurecimento do papel de parede", shades.map { "$it%" }, shades.indexOf(current.wallpaperShade))
         fun refresh() {
+            horizontalMargin.isEnabled = desktop.isChecked
+            verticalMargin.isEnabled = desktop.isChecked
             battery.isEnabled = !desktop.isChecked
             wallpaper.isEnabled = desktop.isChecked; shade.isEnabled = desktop.isChecked && wallpaper.isChecked
         }
@@ -95,6 +103,7 @@ internal object LauncherAppearanceDialog {
         refresh()
         return { current.copy(iconSize = sizes[icons.selectedItemPosition], homeColumns = columns[home.selectedItemPosition],
             homeRows = rows[homeRows.selectedItemPosition], homeGap = gaps[homeGap.selectedItemPosition],
+            homeHorizontalMargin = margins[horizontalMargin.selectedItemPosition], homeVerticalMargin = margins[verticalMargin.selectedItemPosition],
             showLabels = labels.isChecked, homeLabelSize = labelSizes[homeLabel.selectedItemPosition],
             layoutStyle = styles[style.selectedItemPosition], desktop = desktop.isChecked,
             showBattery = battery.isChecked, systemWallpaper = wallpaper.isChecked, wallpaperShade = shades[shade.selectedItemPosition]) }

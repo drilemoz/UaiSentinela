@@ -40,6 +40,8 @@ internal class LauncherDock(context: Context) {
         return true
     }
 
+    fun needsSeed(): Boolean = !prefs.contains("dock")
+
     fun seedIfUnconfigured(candidates: List<ComponentName>) {
         if (prefs.contains("dock")) return
         val defaults = LauncherNamePolicy.seed(components(), false, candidates, MAX_DOCK)

@@ -12,6 +12,8 @@ internal object LauncherMemoryPolicy {
         memoryClass in 129..256 -> 2 * MIB
         else -> 4 * MIB
     }
+    fun stoppedBudget(base: Int): Int = minOf(base, maxOf(1, base / 4))
+    fun evictOnPressure(level: Int): Boolean = level in RUNNING_CRITICAL until UI_HIDDEN || level >= BACKGROUND
     fun pressureBudget(base: Int, level: Int): Int? = when {
         level >= UI_HIDDEN -> MIB / 4
         level >= RUNNING_CRITICAL -> MIB / 2

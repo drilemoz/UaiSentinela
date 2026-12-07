@@ -8,7 +8,8 @@ internal object LauncherAppearanceScope {
         val defaults = LauncherAppearance()
         return when (scope) {
         Scope.HOME -> current.copy(iconSize = defaults.iconSize, homeColumns = defaults.homeColumns,
-            homeRows = defaults.homeRows, homeGap = defaults.homeGap, showLabels = defaults.showLabels,
+            homeRows = defaults.homeRows, homeGap = defaults.homeGap,
+            homeHorizontalMargin = defaults.homeHorizontalMargin, homeVerticalMargin = defaults.homeVerticalMargin, showLabels = defaults.showLabels,
             homeLabelSize = defaults.homeLabelSize, layoutStyle = defaults.layoutStyle, desktop = defaults.desktop,
             showBattery = defaults.showBattery, systemWallpaper = defaults.systemWallpaper, wallpaperShade = defaults.wallpaperShade)
         Scope.DRAWER -> current.copy(drawerColumns = defaults.drawerColumns, drawerRows = defaults.drawerRows,

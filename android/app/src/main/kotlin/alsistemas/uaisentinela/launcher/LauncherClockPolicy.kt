@@ -5,9 +5,17 @@ internal data class LauncherClockConfig(val x: Int = 500, val y: Int = 0, val si
 internal object LauncherClockPolicy {
     const val MAX_POSITION = 1000
     const val MIN_SIZE = 32
-    const val MAX_SIZE = 88
+    const val MAX_SIZE = 112
     fun normalize(x: Int, y: Int, size: Int) = LauncherClockConfig(
         x.coerceIn(0, MAX_POSITION), y.coerceIn(0, MAX_POSITION), size.coerceIn(MIN_SIZE, MAX_SIZE))
+    fun scaledSize(initial: Int, factor: Float): Int =
+        if (!factor.isFinite() || factor <= 0f) initial.coerceIn(MIN_SIZE, MAX_SIZE)
+        else (initial.coerceIn(MIN_SIZE, MAX_SIZE) * factor).coerceIn(MIN_SIZE.toFloat(), MAX_SIZE.toFloat()).let { kotlin.math.round(it).toInt() }
+    fun move(config: LauncherClockConfig, dx: Float, dy: Float, width: Int, height: Int, bounds: Bounds): LauncherClockConfig =
+        config.copy(x = position(bounds.left + dx, width - bounds.width, config.x),
+            y = position(bounds.top + dy, height - bounds.height, config.y))
+    fun requestedWidthDp(config: LauncherClockConfig) = maxOf(170, config.size * 4)
+    fun requestedHeightDp(config: LauncherClockConfig) = config.size + 40
     data class Bounds(val left: Int, val top: Int, val width: Int, val height: Int)
     data class Layout(val clock: Bounds, val grid: Bounds)
     fun layout(width: Int, height: Int, clockWidth: Int, clockHeight: Int, config: LauncherClockConfig): Layout {

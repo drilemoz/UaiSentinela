@@ -80,9 +80,39 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release482 = _ReleaseCard(
+          version: '1.0.482',
+          current: true,
+          changes: [
+            'Margens laterais e verticais da área de trabalho configuráveis de 0 a 24 dp, com opção Automático.',
+            'A grade, o relógio e o dock respeitam as margens e as áreas reservadas pelo Android.',
+            'Preferências preservadas no backup e na restauração exclusiva da HOME.',
+          ],
+        );
+
+const _release481 = _ReleaseCard(
+          version: '1.0.481',
+          current: false,
+          changes: [
+            'Margens laterais da HOME reduzidas para 4 dp no modo desktop, respeitando as áreas do Android.',
+            'Editor do relógio com prévia em tempo real, arraste de posição e gesto de pinça de dois dedos.',
+            'Tamanho máximo do relógio ampliado para 112 sp; ajustes são gravados somente ao salvar.',
+          ],
+        );
+
+const _release480 = _ReleaseCard(
+          version: '1.0.480',
+          current: false,
+          changes: [
+            'Pesquisa da gaveta reaproveita resultados ao trocar de página e evita cópias desnecessárias.',
+            'Cache de ícones mantém uma parcela limitada ao sair da HOME, com descarte sob pressão de memória.',
+            'Menos atualizações redundantes da grade e consultas ao Android para o dock já configurado.',
+          ],
+        );
+
 const _release479 = _ReleaseCard(
           version: '1.0.479',
-          current: true,
+          current: false,
           changes: [
             'Grade da gaveta calcula linhas efetivas, com modo automático e compactação adaptativa.',
             'Sete menus antigos migrados para listas de ações compartilhadas; seletores longos em formato vertical.',

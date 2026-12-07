@@ -3,7 +3,7 @@ fun main() {
     val p = LauncherClockPolicy
     var n = 0
     fun verify(ok: Boolean) { check(ok) { "case ${n+1}" }; n++ }
-    verify(p.normalize(-1, 1200, 100) == LauncherClockConfig(0,1000,88))
+    verify(p.normalize(-1, 1200, 200) == LauncherClockConfig(0,1000,112))
     verify(p.normalize(500, 0, 1) == LauncherClockConfig(500,0,32))
     verify(p.position(50f, 100, 0) == 500)
     verify(p.position(-30f, 100, 0) == 0)
@@ -23,7 +23,9 @@ fun main() {
     val b=LauncherBackupPolicy
     verify(b.validScalar("launcher_names","clock_x",1000))
     verify(!b.validScalar("launcher_names","clock_y",-1))
-    verify(!b.validScalar("launcher_names","clock_size",89))
+    verify(!b.validScalar("launcher_names","clock_size",113))
+    verify(b.validScalar("launcher_names","clock_size",112))
+    verify(b.validScalar("launcher_names","clock_size",89))
     verify(b.validScalar("launcher_names","clock_size",64))
     verify(!b.validScalar("launcher_names","clock_size","64"))
     println("$n casos Kotlin/JVM aprovados")

@@ -23,9 +23,9 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
         if (!::apps.isInitialized || !::clock.isInitialized || !::empty.isInitialized) return
         val visible = clock.visibility != View.GONE
         val dp = { value: Int -> LauncherDesign.dp(context, value) }
-        val requestedWidth = dp(maxOf(170, config.size * 4))
+        val requestedWidth = dp(LauncherClockPolicy.requestedWidthDp(config))
         val clockWidth = if (visible) minOf(w, requestedWidth) else 0
-        val clockHeight = if (visible) minOf(h / 2, dp(config.size + 40)) else 0
+        val clockHeight = if (visible) minOf(h / 2, dp(LauncherClockPolicy.requestedHeightDp(config))) else 0
         geometry = if (visible) LauncherClockPolicy.layout(w, h, clockWidth, clockHeight, config)
         else LauncherClockPolicy.Layout(LauncherClockPolicy.Bounds(0, 0, 0, 0), LauncherClockPolicy.Bounds(0, 0, w, h))
         fun exact(n: Int) = View.MeasureSpec.makeMeasureSpec(n, View.MeasureSpec.EXACTLY)

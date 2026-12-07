@@ -89,13 +89,13 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     fun trim(level: Int) = synchronized(lock) {
         LauncherMemoryPolicy.pressureBudget(budget, level)?.let { limit ->
             cache.resize(minOf(cache.maxSize(), limit))
-            if (level >= LauncherMemoryPolicy.RUNNING_CRITICAL) cache.evictAll()
+            if (LauncherMemoryPolicy.evictOnPressure(level)) cache.evictAll()
         }
     }
 
     fun suspend() {
         suspended = true
-        clear()
+        clear(retain = true)
     }
 
     /** True only after a stop; refresh placeholders once on return. */
@@ -105,10 +105,11 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
         return true
     }
 
-    fun clear() {
+    fun clear(retain: Boolean = false) {
         synchronized(lock) {
             epoch.incrementAndGet()
-            cache.evictAll()
+            if (retain) cache.resize(minOf(cache.maxSize(), LauncherMemoryPolicy.stoppedBudget(budget)))
+            else cache.evictAll()
             executor.queue.clear()
             main.removeCallbacksAndMessages(null)
         }

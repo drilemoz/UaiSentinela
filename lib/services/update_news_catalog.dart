@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.479', build: 479);
+      AppBuildVersion(version: '1.0.482', build: 482);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.479', build: 479),
+      version: AppBuildVersion(version: '1.0.482', build: 482),
       changes: <String>[
-        'Grade da gaveta calcula linhas efetivas, com modo automático e compactação adaptativa.',
-        'Sete menus antigos migrados para listas de ações compartilhadas; seletores longos em formato vertical.',
-        'Preferências, rotas, integração AL Sistemas, SDK 36, dependências e workflow preservados.',
+        'Margens laterais e verticais da área de trabalho configuráveis de 0 a 24 dp, com opção Automático.',
+        'A grade, o relógio e o dock respeitam as margens e as áreas reservadas pelo Android.',
+        'Preferências preservadas no backup e na restauração exclusiva da HOME.',
       ],
     ),
   ]);

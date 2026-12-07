@@ -7,7 +7,7 @@ internal object LauncherBackupPolicy {
     val sections = listOf("launcher_home", "launcher_names", "launcher_appearance", "launcher_widgets", "launcher_gestures")
     private val pageKey = Regex("favorites(?:_page_[1-4])?(?:_cells_v1)?")
     private val boolAppearance = setOf("showLabels", "showDock", "dockLabels", "dockBackground", "showBattery", "desktop", "systemWallpaper")
-    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows", "dockIconSize", "homeGap", "drawerGap", "dockGap", "homeLabelSize", "drawerLabelSize", "dockLabelSize")
+    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows", "dockIconSize", "homeGap", "drawerGap", "dockGap", "homeLabelSize", "drawerLabelSize", "dockLabelSize", "homeHorizontalMargin", "homeVerticalMargin")
     private val stringAppearance = setOf("theme", "layoutStyle", "drawerMode", "iconPack", "drawerTransition")
     fun allowed(section: String, key: String): Boolean = when(section) {
         "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders", "loop_pages") || pageKey.matches(key)
@@ -42,6 +42,7 @@ internal object LauncherBackupPolicy {
                 "homeRows", "drawerRows" -> value in LauncherGridPolicy.rows
                 "dockIconSize" -> value in LauncherGridPolicy.dockSizes
                 "homeGap", "drawerGap", "dockGap" -> value in LauncherGridPolicy.gaps
+                "homeHorizontalMargin", "homeVerticalMargin" -> value in LauncherLayoutPolicy.margins
                 "homeLabelSize", "drawerLabelSize", "dockLabelSize" -> value in LauncherGridPolicy.labelSizes
                 "drawerTransition" -> value in LauncherGridPolicy.transitions
                 "drawerMode" -> value in LauncherGridPolicy.modes

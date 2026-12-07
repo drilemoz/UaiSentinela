@@ -30,6 +30,8 @@ internal data class LauncherAppearance(
     val drawerLabelSize: Int = 12,
     val dockLabelSize: Int = 11,
     val drawerTransition: String = "none",
+    val homeHorizontalMargin: Int = LauncherLayoutPolicy.AUTO_MARGIN,
+    val homeVerticalMargin: Int = LauncherLayoutPolicy.AUTO_MARGIN,
 ) {
     fun save(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -45,7 +47,8 @@ internal data class LauncherAppearance(
             .putInt("dockIconSize", dockIconSize).putInt("homeGap", homeGap)
             .putInt("drawerGap", drawerGap).putInt("dockGap", dockGap)
             .putInt("homeLabelSize", homeLabelSize).putInt("drawerLabelSize", drawerLabelSize)
-            .putInt("dockLabelSize", dockLabelSize).putString("drawerTransition", drawerTransition).apply()
+            .putInt("dockLabelSize", dockLabelSize).putString("drawerTransition", drawerTransition)
+            .putInt("homeHorizontalMargin", homeHorizontalMargin).putInt("homeVerticalMargin", homeVerticalMargin).apply()
     }
 
     companion object {
@@ -95,6 +98,8 @@ internal data class LauncherAppearance(
                 dockLabelSize = integer("dockLabelSize", LauncherGridPolicy.labelSizes, 11),
                 drawerTransition = runCatching { prefs.getString("drawerTransition", "none") }.getOrNull()
                     ?.takeIf { it in LauncherGridPolicy.transitions } ?: "none",
+                homeHorizontalMargin = integer("homeHorizontalMargin", LauncherLayoutPolicy.margins, LauncherLayoutPolicy.AUTO_MARGIN),
+                homeVerticalMargin = integer("homeVerticalMargin", LauncherLayoutPolicy.margins, LauncherLayoutPolicy.AUTO_MARGIN),
                 layoutStyle = LauncherLayoutPolicy.normalize(runCatching { prefs.getString("layoutStyle", "panel") }.getOrNull()),
             )
         }

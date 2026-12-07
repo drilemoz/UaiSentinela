@@ -71,6 +71,7 @@ class LauncherActivity : Activity() {
     private lateinit var clearSearch: Button
     private lateinit var drawerIndex: Button
     private var drawerEntries = emptyList<LauncherDrawerPolicy.Entry<LauncherApp>>()
+    private val drawerResultCache = LauncherDrawerPolicy.ResultCache<LauncherApp>()
     private lateinit var adapter: AppsAdapter
     private lateinit var empty: TextView
     private lateinit var desktopEmpty: LinearLayout
@@ -153,6 +154,7 @@ class LauncherActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             AppDiagnostics.launcherStage("packageChanged")
             icons.invalidatePack()
+            icons.clear()
             val draggingFromDrawer = localDrag?.area == Area.DRAWER
             cancelClockDrag()
             cancelOrganizationDrag()
@@ -209,7 +211,7 @@ class LauncherActivity : Activity() {
         diagnostics = LauncherDiagnostics(this)
         updates = LauncherUpdateCenter(this)
         syncCenter = LauncherSyncCenter(this)
-        icons = LauncherIcons(this, dp(maxOf(appearance.iconSize, appearance.drawerIconSize)).coerceIn(1, 256), appearance.iconPack)
+        icons = LauncherIcons(this, dp(maxOf(appearance.iconSize, appearance.drawerIconSize, LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize))).coerceIn(1, 256), appearance.iconPack)
         val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -342,6 +344,7 @@ class LauncherActivity : Activity() {
         if (packagesRegistered) unregisterReceiver(packageChanges)
         appLoad?.cancel(true)
         icons.destroy()
+        drawerResultCache.clear()
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -478,8 +481,9 @@ class LauncherActivity : Activity() {
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val horizontal = dp(if (compact) 12 else 16)
-            view.setPadding(horizontal + bars.left, dp(gap()) + bars.top, horizontal + bars.right, dp(gap()) + maxOf(bars.bottom, keyboard.bottom))
+            val horizontal = dp(LauncherLayoutPolicy.horizontalMargin(appearance.desktop, drawer, compact, appearance.homeHorizontalMargin))
+            val vertical = dp(LauncherLayoutPolicy.verticalMargin(appearance.desktop, drawer, compact, appearance.homeVerticalMargin))
+            view.setPadding(horizontal + bars.left, vertical + bars.top, horizontal + bars.right, vertical + maxOf(bars.bottom, keyboard.bottom))
             insets
         }
         setContentView(root)
@@ -732,10 +736,11 @@ class LauncherActivity : Activity() {
         appLoad?.cancel(true)
         val ticket = ++generation
         AppDiagnostics.launcherStage("loadApps")
+        val seedDock = dock.needsSeed()
         appLoad = worker.submit {
             val result = runCatching {
                 val catalog = LauncherApps.load(applicationContext)
-                catalog to LauncherApps.defaultDock(applicationContext, catalog)
+                catalog to if (seedDock) LauncherApps.defaultDock(applicationContext, catalog) else emptyList()
             }
             handler.post {
                 if (!active || ticket != generation || isDestroyed) return@post
@@ -804,6 +809,7 @@ class LauncherActivity : Activity() {
 
     private fun renderMode() {
         renderWallpaper()
+        ViewCompat.requestApplyInsets(root)
         heading.visibility = if (appearance.desktop || drawer) View.GONE else View.VISIBLE
         sectionRow.visibility = if (appearance.desktop && !drawer && !organizing) View.GONE else View.VISIBLE
         homePanel.visibility = if (drawer) View.GONE else View.VISIBLE
@@ -821,7 +827,7 @@ class LauncherActivity : Activity() {
         grid.setStackFromBottom(appearance.desktop && !drawer)
         grid.verticalSpacing = gridGap(true)
         grid.horizontalSpacing = gridGap(false)
-        updateGridColumns()
+        updateGridColumns(refresh = false)
         renderDesktopClock()
         grid.isFastScrollEnabled = drawer && !horizontalDrawer()
         grid.isVerticalScrollBarEnabled = drawer && !horizontalDrawer()
@@ -844,7 +850,7 @@ class LauncherActivity : Activity() {
         grid.setSelection(if (appearance.desktop && !drawer) (adapter.count - 1).coerceAtLeast(0) else 0)
     }
 
-    private fun updateGridColumns() {
+    private fun updateGridColumns(refresh: Boolean = true) {
         val requested = if (drawer) appearance.drawerColumns else appearance.homeColumns
         val width = grid.width - grid.paddingLeft - grid.paddingRight
         val height = grid.height - grid.paddingTop - grid.paddingBottom
@@ -868,8 +874,8 @@ class LauncherActivity : Activity() {
         gridRowHeight = rowHeight
         gridRowLayoutHeight = grid.height
         drawerPageSize = size
-        grid.numColumns = count
-        if (changed) {
+        if (grid.numColumns != count) grid.numColumns = count
+        if (changed && refresh) {
             if (drawer) { filterDrawer(); renderPages(); if (horizontalDrawer()) grid.setSelection(0) } else {
                 adapter.notifyDataSetChanged()
                 selectGridStart()
@@ -914,10 +920,10 @@ class LauncherActivity : Activity() {
 
     private fun filterDrawer() {
         val query = search.text.toString().trim()
-        val filtered = LauncherDrawerPolicy.filter(drawerEntries, query)
+        val filtered = drawerResultCache.get(drawerEntries, query) { LauncherDrawerPolicy.filter(drawerEntries, query) }
         adapter.drawerResults = filtered
         drawerPage = drawerPage.coerceIn(0, LauncherGridPolicy.pageCount(filtered.size, drawerPageSize) - 1)
-        adapter.items = if (horizontalDrawer()) filtered.drop(drawerPage * drawerPageSize).take(drawerPageSize) else filtered
+        adapter.items = if (horizontalDrawer()) LauncherDrawerPolicy.page(filtered, drawerPage, drawerPageSize) else filtered
         adapter.notifyDataSetChanged()
         clearSearch.isEnabled = query.isNotEmpty()
         drawerIndex.isEnabled = adapter.items.isNotEmpty()
@@ -1041,7 +1047,7 @@ class LauncherActivity : Activity() {
             confirm.show(); ui.style(confirm)
         })
         ui.append(content, ui.helpRow("Como mover o relógio") {
-            ui.help("Relógio", "Ajuste a posição ou arraste o relógio na área de trabalho. A grade permanece fora da área do relógio.")
+            ui.help("Relógio", "Ajuste a posição na prévia, arraste com um dedo ou use dois dedos para redimensionar. Na HOME, mantenha pressionado para mover. A grade permanece fora da área do relógio.")
         })
         dialog.show(); ui.style(dialog)
     }
@@ -1050,7 +1056,16 @@ class LauncherActivity : Activity() {
         val config = names.clockConfig()
         val ui = LauncherSettingsUi(this, design)
         val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
-        fun slider(title: String, min: Int, max: Int, value: Int): android.widget.SeekBar {
+        var draft = config
+        var onPreviewChanged: (LauncherClockConfig) -> Unit = {}
+        val preview = LauncherClockPreview(ui.context, design, clockSurface.width, clockSurface.height, config) { next ->
+            draft = next
+            // Sliders are synced below after they have been created.
+            onPreviewChanged(next)
+        }
+        content.addView(preview, LinearLayout.LayoutParams(-1, ui.dp(240)))
+        content.addView(ui.label("Arraste o relógio ou use dois dedos para mudar o tamanho. A prévia não altera a HOME até salvar.", 12f, true))
+        fun slider(title: String, min: Int, max: Int, value: Int, change: (Int) -> LauncherClockConfig): android.widget.SeekBar {
             val label = ui.label("$title: $value", 14f)
             content.addView(label)
             return android.widget.SeekBar(ui.context).apply {
@@ -1060,20 +1075,27 @@ class LauncherActivity : Activity() {
                 thumbTintList = android.content.res.ColorStateList.valueOf(design.primary)
                 minimumHeight = ui.dp(48)
                 setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) { label.text = "$title: ${progress + min}" }
+                    override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
+                        label.text = "$title: ${progress + min}"
+                        if (fromUser) { draft = change(progress + min); preview.configure(draft) }
+                    }
                     override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
                     override fun onStopTrackingTouch(bar: android.widget.SeekBar?) = Unit
                 })
                 content.addView(this)
             }
         }
-        val x = slider("Horizontal (%)", 0, 100, config.x / 10)
-        val y = slider("Vertical (%)", 0, 100, config.y / 10)
-        val size = slider("Tamanho (sp)", LauncherClockPolicy.MIN_SIZE, LauncherClockPolicy.MAX_SIZE, config.size)
+        val x = slider("Horizontal (%)", 0, 100, config.x / 10) { draft.copy(x = it * 10) }
+        val y = slider("Vertical (%)", 0, 100, config.y / 10) { draft.copy(y = it * 10) }
+        val size = slider("Tamanho (sp)", LauncherClockPolicy.MIN_SIZE, LauncherClockPolicy.MAX_SIZE, config.size) { draft.copy(size = it) }
+        onPreviewChanged = { next ->
+            x.progress = next.x / 10; y.progress = next.y / 10
+            size.progress = next.size - LauncherClockPolicy.MIN_SIZE
+        }
         val dialog = AlertDialog.Builder(ui.context).setTitle("Ajustar relógio").setView(android.widget.ScrollView(ui.context).apply { addView(content) })
             .setMessage("A grade ocupa o maior espaço disponível acima ou abaixo do relógio, sem sobrepor os atalhos.")
             .setPositiveButton("Salvar") { _, _ ->
-                names.setClockConfig(LauncherClockPolicy.normalize(x.progress * 10, y.progress * 10, size.progress + LauncherClockPolicy.MIN_SIZE))
+                names.setClockConfig(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))
                 names.setClockVisible(true)
                 if (!drawer) selectPage(0)
                 renderDesktopClock()
@@ -1791,6 +1813,7 @@ class LauncherActivity : Activity() {
         val collator = java.text.Collator.getInstance()
         val displayed = apps.map { it.copy(label = names.label(it)) }.sortedWith { a, b -> collator.compare(a.label, b.label) }
         appsByComponent = displayed.associateBy { it.component }
+        drawerResultCache.clear()
         drawerEntries = LauncherDrawerPolicy.index(displayed, { app -> app.label }, { app -> app.component.packageName })
     }
 

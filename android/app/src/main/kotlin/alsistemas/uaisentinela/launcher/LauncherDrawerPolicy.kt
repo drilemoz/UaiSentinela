@@ -22,6 +22,38 @@ internal object LauncherDrawerPolicy {
             .map { it.value }.toList()
     }
 
+    /** One result per catalog/query; page changes reuse it without scanning the catalog. */
+    class ResultCache<T> {
+        private var catalog: List<Entry<T>>? = null
+        private var key: String? = null
+        private var result = emptyList<T>()
+
+        fun get(entries: List<Entry<T>>, query: String, compute: () -> List<T>): List<T> {
+            val normalized = normalize(query)
+            if (catalog !== entries || key != normalized) {
+                val next = compute()
+                catalog = entries
+                key = normalized
+                result = next
+            }
+            return result
+        }
+
+        fun clear() {
+            catalog = null
+            key = null
+            result = emptyList()
+        }
+    }
+
+    /** Slice only the requested page instead of copying the entire remaining catalog. */
+    fun <T> page(values: List<T>, index: Int, size: Int): List<T> {
+        val capacity = size.coerceAtLeast(1)
+        val start = (index.coerceAtLeast(0).toLong() * capacity).coerceAtMost(values.size.toLong()).toInt()
+        val end = minOf(values.size.toLong(), start.toLong() + capacity).toInt()
+        return values.subList(start, end)
+    }
+
     fun section(label: String): String {
         val first = normalize(label).firstOrNull() ?: return "#"
         return if (first in 'a'..'z') first.uppercaseChar().toString() else "#"
