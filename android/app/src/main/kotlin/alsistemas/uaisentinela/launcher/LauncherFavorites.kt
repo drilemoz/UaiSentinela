@@ -2,11 +2,42 @@ package alsistemas.uaisentinela.launcher
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONArray
 
 /** Lista ordenada de componentes, privada ao launcher; não depende de Flutter. */
 internal class LauncherFavorites(context: Context) {
     private val prefs = context.getSharedPreferences("launcher_home", Context.MODE_PRIVATE)
+
+    private fun cellsKey(index: Int) = "${LauncherPagePolicy.key(index)}_cells_v1"
+
+    fun slots(index: Int = page()): List<ComponentName?> {
+        val stored = runCatching {
+            val raw = JSONArray(prefs.getString(cellsKey(index), "[]") ?: "[]")
+            (0 until minOf(raw.length(), MAX_FAVORITES)).map {
+                if (raw.isNull(it)) null else ComponentName.unflattenFromString(raw.optString(it))
+            }
+        }.getOrDefault(emptyList())
+        return LauncherCellPolicy.restore(components(index), stored, MAX_FAVORITES)
+    }
+
+    private fun writeSlots(edit: SharedPreferences.Editor, index: Int, next: List<ComponentName?>) {
+        val raw = JSONArray().apply { next.forEach { put(it?.flattenToString() ?: org.json.JSONObject.NULL) } }
+        edit.putString(cellsKey(index), raw.toString())
+            .putString(LauncherPagePolicy.key(index), encode(next.filterNotNull()))
+    }
+
+    private fun saveSlots(next: List<ComponentName?>) {
+        val edit = prefs.edit()
+        writeSlots(edit, page(), next)
+        edit.apply()
+    }
+
+    fun placeAt(component: ComponentName, position: Int): Boolean {
+        val next = LauncherCellPolicy.drop(slots(), component, position) ?: return false
+        saveSlots(next)
+        return true
+    }
 
     fun pageCount() = LauncherPagePolicy.count(prefs.getInt("page_count", 1))
     fun page() = LauncherPagePolicy.selected(prefs.getInt("selected_page", 0), pageCount())
@@ -19,7 +50,7 @@ internal class LauncherFavorites(context: Context) {
         val count = pageCount()
         if (count >= LauncherPagePolicy.MAX_PAGES) return false
         // New page never overwrites the legacy page or resurrects deleted shortcuts.
-        prefs.edit().remove(LauncherPagePolicy.key(count)).putInt("page_count", count + 1)
+        prefs.edit().remove(LauncherPagePolicy.key(count)).remove(cellsKey(count)).putInt("page_count", count + 1)
             .putInt("selected_page", count).apply()
         return true
     }
@@ -29,7 +60,7 @@ internal class LauncherFavorites(context: Context) {
         val key = LauncherPagePolicy.key(count - 1)
         val empty = runCatching { JSONArray(prefs.getString(key, "[]") ?: "[]").length() == 0 }.getOrDefault(false)
         if (!LauncherPagePolicy.canRemoveLast(count, empty)) return false
-        prefs.edit().remove(key).putInt("page_count", count - 1)
+        prefs.edit().remove(key).remove(cellsKey(count - 1)).putInt("page_count", count - 1)
             .putInt("selected_page", LauncherPagePolicy.selected(page(), count - 1)).apply()
         return true
     }
@@ -37,8 +68,9 @@ internal class LauncherFavorites(context: Context) {
         val source = page()
         if (target !in 0 until pageCount() || target == source) return false
         val next = LauncherPagePolicy.transfer(components(source), components(target), component, MAX_FAVORITES, move) ?: return false
-        val edit = prefs.edit().putString(LauncherPagePolicy.key(target), encode(next.second))
-        if (move) edit.putString(LauncherPagePolicy.key(source), encode(next.first))
+        val edit = prefs.edit()
+        writeSlots(edit, target, LauncherCellPolicy.restore(next.second, slots(target), MAX_FAVORITES))
+        if (move) writeSlots(edit, source, LauncherCellPolicy.restore(next.first, slots(source), MAX_FAVORITES))
         edit.apply()
         return true
     }
@@ -51,16 +83,14 @@ internal class LauncherFavorites(context: Context) {
 
     fun contains(component: ComponentName) = component in components()
 
-    /** Remoção sempre disponível; novos itens entram no final, até o limite. */
+    /** Remoção deixa a célula livre; novos itens ocupam a primeira vaga. */
     fun toggle(component: ComponentName): Boolean {
         val values = components().toMutableList()
         if (!values.remove(component)) {
             if (values.size >= MAX_FAVORITES) return false
             values.add(component)
         }
-        val raw = JSONArray()
-        values.forEach { raw.put(it.flattenToString()) }
-        prefs.edit().putString(LauncherPagePolicy.key(page()), raw.toString()).apply()
+        saveSlots(LauncherCellPolicy.restore(values, slots(), MAX_FAVORITES))
         return true
     }
 
@@ -70,17 +100,14 @@ internal class LauncherFavorites(context: Context) {
         val target = index + offset
         if (index < 0 || target !in values.indices) return false
         values.add(target, values.removeAt(index))
-        val raw = JSONArray()
-        values.forEach { raw.put(it.flattenToString()) }
-        prefs.edit().putString(LauncherPagePolicy.key(page()), raw.toString()).apply()
+        saveSlots(LauncherCellPolicy.reorder(slots(), values, MAX_FAVORITES))
         return true
     }
 
     fun place(component: ComponentName, anchor: ComponentName?): Boolean {
         val next = LauncherOrder.place(components(), component, anchor, MAX_FAVORITES) ?: return false
-        val raw = JSONArray()
-        next.forEach { raw.put(it.flattenToString()) }
-        prefs.edit().putString(LauncherPagePolicy.key(page()), raw.toString()).apply()
+        saveSlots(if (anchor == null && component !in components()) LauncherCellPolicy.restore(next, slots(), MAX_FAVORITES)
+            else LauncherCellPolicy.reorder(slots(), next, MAX_FAVORITES))
         return true
     }
 

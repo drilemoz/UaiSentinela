@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release426 = _ReleaseCard(
+          version: '1.0.426',
+          current: true,
+          changes: [
+            'Grade de 24 posições por página, com espaços vazios e organização persistente.',
+            'Arraste para uma posição vazia ou troca entre ícones existentes no modo Organizar.',
+            'Migração dos favoritos anteriores sem perda de atalhos; adição em posição escolhida.',
+          ],
+        );
+
 const _release425 = _ReleaseCard(
           version: '1.0.425',
-          current: true,
+          current: false,
           changes: [
             'Gaveta com pesquisa compacta, retorno à tela inicial e limpeza da busca.',
             'Pesquisa local por nome ou pacote, sem distinção de maiúsculas e acentos, mantendo a ordem alfabética.',

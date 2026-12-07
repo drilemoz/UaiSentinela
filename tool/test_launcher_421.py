@@ -12,7 +12,7 @@ class Launcher421(unittest.TestCase):
         self.assertIn('item in destination || destination.size >= limit',s)
     def test_persistence_and_atomic_move(self):
         s=(L/'LauncherFavorites.kt').read_text()
-        for marker in ('"page_count", 1','"selected_page", 0','LauncherPagePolicy.key(index)', 'LauncherPagePolicy.key(page())', 'LauncherPagePolicy.transfer(components(source), components(target)', 'if (move) edit.putString(LauncherPagePolicy.key(source)', 'edit.apply()', 'getOrDefault(false)', 'LauncherPagePolicy.canRemoveLast(count, empty)'):
+        for marker in ('"page_count", 1','"selected_page", 0','LauncherPagePolicy.key(index)', 'writeSlots(edit, page(), next)', 'LauncherPagePolicy.transfer(components(source), components(target)', 'if (move) writeSlots(edit, source', 'edit.apply()', 'getOrDefault(false)', 'LauncherPagePolicy.canRemoveLast(count, empty)'):
             self.assertIn(marker,s)
     def test_navigation_and_isolation(self):
         s=(L/'LauncherActivity.kt').read_text()

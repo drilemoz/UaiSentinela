@@ -466,18 +466,19 @@ class LauncherActivity : Activity() {
             gravity = Gravity.CENTER
             adapter = this@LauncherActivity.adapter
             setOnItemClickListener { _, _, position, _ ->
-                this@LauncherActivity.adapter.getItem(position)?.let { app ->
+                val app = this@LauncherActivity.adapter.getItem(position)
+                if (app != null) {
                     if (organizing) showAppActions(app) else {
                         showDrawer(false)
                         launchApp(app)
                     }
-                }
+                } else if (organizing && appearance.desktop && !drawer) chooseCellApp(position)
             }
             setOnItemLongClickListener { _, tile, position, _ ->
                 this@LauncherActivity.adapter.getItem(position)?.let {
                     if (organizing && !drawer) beginOrganizationDrag(tile, it, Area.FAVORITES)
                     else showAppActions(it)
-                }
+                } ?: if (appearance.desktop && !drawer && !organizing) showDesktopActions() else Unit
                 true
             }
         }
@@ -733,6 +734,8 @@ class LauncherActivity : Activity() {
     private fun filterApps() {
         if (drawer) filterDrawer() else {
             adapter.items = favorites.components().mapNotNull { key -> appsByComponent[key] }
+            adapter.cellComponents = if (appearance.desktop) favorites.slots() else emptyList()
+            adapter.cells = adapter.cellComponents.map { key -> key?.let { appsByComponent[it] } }
             adapter.notifyDataSetChanged()
         }
         renderPages()
@@ -749,6 +752,23 @@ class LauncherActivity : Activity() {
         desktopEmpty.visibility = if (show) View.VISIBLE else View.GONE
         desktopEmptyLabel.text = if (loaded) "Área de trabalho vazia" else "Carregando aplicativos…"
         desktopEmptyAdd.visibility = if (loaded) View.VISIBLE else View.GONE
+    }
+
+    private fun chooseCellApp(position: Int) {
+        if (!organizing || drawer || localDrag != null || !loaded) return
+        val page = favorites.page()
+        val slots = favorites.slots()
+        if (position !in slots.indices || slots[position] != null) return
+        val candidates = apps.filter { it.component !in slots }
+        if (candidates.isEmpty()) return
+        AlertDialog.Builder(this).setTitle("Adicionar nesta posição")
+            .setItems(candidates.map { it.label }.toTypedArray()) { _, which ->
+                val app = candidates.getOrNull(which) ?: return@setItems
+                if (page == favorites.page() && organizing && !drawer && app.component in appsByComponent &&
+                    favorites.slots().getOrNull(position) == null && app.component !in favorites.components()) {
+                    if (favorites.placeAt(app.component, position)) filterApps()
+                }
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun showDesktopActions() {
@@ -1019,7 +1039,9 @@ class LauncherActivity : Activity() {
                         .firstOrNull { event.x >= it.left && event.x < it.right && event.y >= it.top && event.y < it.bottom }
                         ?.tag as? ComponentName
                 }
-                val accepted = if (area == Area.FAVORITES) favorites.place(drag.component, anchor) else dock.place(drag.component, anchor)
+                val accepted = if (area == Area.FAVORITES && appearance.desktop) {
+                    favorites.placeAt(drag.component, grid.pointToPosition(event.x.toInt(), event.y.toInt()))
+                } else if (area == Area.FAVORITES) favorites.place(drag.component, anchor) else dock.place(drag.component, anchor)
                 if (!accepted) Toast.makeText(this, "Destino cheio ou indisponível", Toast.LENGTH_SHORT).show()
                 // Rebind only after drop dispatch; do not replace views during the drag.
                 if (accepted) handler.post { if (active && !isDestroyed) filterApps() }
@@ -1302,8 +1324,11 @@ class LauncherActivity : Activity() {
 
     private inner class AppsAdapter : BaseAdapter() {
         var items = emptyList<LauncherApp>()
-        override fun getCount() = items.size
-        override fun getItem(position: Int) = items.getOrNull(position)
+        var cells = emptyList<LauncherApp?>()
+        var cellComponents = emptyList<ComponentName?>()
+        private val sparse: Boolean get() = appearance.desktop && !drawer
+        override fun getCount() = if (sparse) cells.size else items.size
+        override fun getItem(position: Int) = if (sparse) cells.getOrNull(position) else items.getOrNull(position)
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val tile = (convertView as? LinearLayout) ?: vertical().apply {
@@ -1314,7 +1339,25 @@ class LauncherActivity : Activity() {
                 addView(ImageView(this@LauncherActivity), LinearLayout.LayoutParams(dp(appearance.iconSize), dp(appearance.iconSize)))
                 addView(label("", 12f).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
             }
-            val app = items[position]
+            val app = getItem(position)
+            val image = tile.getChildAt(0) as ImageView
+            val caption = tile.getChildAt(1) as TextView
+            if (app == null) {
+                // Invalidate asynchronous icon binding before recycling a tile into a vacant cell.
+                image.tag = null
+                val vacant = cellComponents.getOrNull(position) == null
+                image.setImageDrawable(null)
+                image.visibility = if (organizing) View.VISIBLE else View.INVISIBLE
+                if (organizing) image.setImageResource(if (vacant) android.R.drawable.ic_input_add else android.R.drawable.sym_def_app_icon)
+                caption.text = if (organizing && !vacant) "Indisponível" else ""
+                wallpaperLabel(caption, design.muted)
+                caption.visibility = if (drawer || appearance.showLabels) View.VISIBLE else View.GONE
+                tile.contentDescription = if (organizing) "Posição ${position + 1}: ${if (vacant) "vazia" else "indisponível"}" else null
+                tile.importantForAccessibility = if (organizing) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                return tile
+            }
+            image.visibility = View.VISIBLE
+            tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             icons.bind(tile.getChildAt(0) as ImageView, app.component)
             (tile.getChildAt(1) as TextView).apply {
                 text = app.label
