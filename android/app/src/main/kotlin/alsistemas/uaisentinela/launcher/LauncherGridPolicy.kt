@@ -32,6 +32,28 @@ internal object LauncherGridPolicy {
     }
     fun pageSize(columns: Int, height: Int, tile: Int, gap: Int): Int =
         columns.coerceAtLeast(1) * ((height.coerceAtLeast(0) + gap) / (tile + gap).coerceAtLeast(1)).coerceAtLeast(1)
+    /** Pixels throughout. Explicit rows use compact labels before shrinking icons. */
+    data class DrawerRows(val rows: Int, val height: Int, val icon: Int, val lines: Int, val padding: Int)
+    fun drawerRows(requested: Int, height: Int, gap: Int, icon: Int, minIcon: Int,
+                   lineHeight: Int, padding: Int, minTouch: Int): DrawerRows {
+        val h = height.coerceAtLeast(0)
+        val g = gap.coerceAtLeast(0)
+        val i = icon.coerceAtLeast(1)
+        val small = minIcon.coerceIn(1, i)
+        val line = lineHeight.coerceAtLeast(1)
+        val pad = padding.coerceAtLeast(0)
+        val touch = minTouch.coerceAtLeast(1)
+        fun minimum(size: Int, lines: Int) = maxOf(touch, size + line * lines + pad * 2)
+        val natural = minimum(i, 2)
+        fun capacity(cell: Int) = ((h + g) / (cell + g)).coerceAtLeast(1)
+        val target = if (requested > 0) requested.coerceAtMost(capacity(minimum(small, 1))) else capacity(natural)
+        val budget = ((h - g * (target - 1)) / target).coerceAtLeast(0)
+        // Prefer full-size icons and two lines, then one line; shrink only if necessary.
+        val lines = if (budget >= natural || requested == 0) 2 else 1
+        val size = if (requested == 0 || budget >= minimum(i, lines)) i
+            else (budget - line * lines - pad * 2).coerceIn(small, i)
+        return DrawerRows(target, maxOf(budget, minimum(size, lines)), size, lines, pad)
+    }
     fun pageCount(total: Int, size: Int) = ((total.coerceAtLeast(0) + size.coerceAtLeast(1) - 1) / size.coerceAtLeast(1)).coerceAtLeast(1)
     fun validPack(value: String) = value.isEmpty() || (value.length <= 255 && value.split('.').size >= 2 && value.split('.').all { part -> part.isNotEmpty() && part.first().isLetter() && part.all { it.isLetterOrDigit() || it == '_' } })
 }

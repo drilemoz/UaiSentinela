@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/appearance_settings_service.dart';
+import '../widgets/uaisentinela_ui.dart';
+import '../widgets/uaisentinela_settings_ui.dart';
+import '../widgets/help_button.dart';
 
 class AppearanceSettingsScreen extends StatelessWidget {
   const AppearanceSettingsScreen({super.key});
@@ -17,11 +20,14 @@ class AppearanceSettingsScreen extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
-            const _Header(
+            const UaiSentinelaSectionHeading(
               title: 'Tema',
               subtitle: 'Escolha o tema geral do Sentinela e da tela inicial.',
             ),
-            SegmentedButton<AppThemePreference>(
+            const SizedBox(height: 10),
+            LayoutBuilder(builder: (context, constraints) => SegmentedButton<AppThemePreference>(
+              direction: constraints.maxWidth < 360 || MediaQuery.textScalerOf(context).scale(14) > 16
+                  ? Axis.vertical : Axis.horizontal,
               segments: const [
                 ButtonSegment(
                   value: AppThemePreference.system,
@@ -43,12 +49,14 @@ class AppearanceSettingsScreen extends StatelessWidget {
               onSelectionChanged: (selection) {
                 unawaited(appearance.setThemePreference(selection.first));
               },
-            ),
+            )),
             const SizedBox(height: 24),
-            const _Header(
+            const UaiSentinelaSectionHeading(
               title: 'Cor principal',
-              subtitle: 'A cor principal é compartilhada com a tela inicial. Os controles nativos do Android podem manter as cores do sistema.',
+              subtitle: 'Compartilhada com a tela inicial.',
+              trailing: HelpButton(title: 'Cor principal', message: 'Os controles do sistema Android podem manter as próprias cores.'),
             ),
+            const SizedBox(height: 10),
             ...AppAccentColor.values.map(
               (color) => _AccentTile(
                 color: color,
@@ -61,25 +69,6 @@ class AppearanceSettingsScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.subtitle});
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 3),
-            Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-      );
 }
 
 class _AccentTile extends StatelessWidget {
@@ -95,7 +84,6 @@ class _AccentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final appearance = AppearanceSettingsService.instance;
     final preview = switch (color) {
       AppAccentColor.turquoise => const Color(0xFF20BFA9),
       AppAccentColor.blue => const Color(0xFF3B82F6),
@@ -109,16 +97,19 @@ class _AccentTile extends StatelessWidget {
       AppAccentColor.orange => 'Laranja',
     };
     return Card(
-      child: ListTile(
+      margin: const EdgeInsets.only(bottom: 4),
+      child: UaiSentinelaSettingsTile(
+        icon: Icons.palette_outlined,
         onTap: onTap,
+        selected: selected,
         leading: Container(
           width: 34,
           height: 34,
           decoration: BoxDecoration(color: preview, shape: BoxShape.circle),
         ),
-        title: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: label,
         trailing: selected
-            ? Icon(Icons.check_circle_rounded, color: appearance.seedColor)
+            ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary)
             : const Icon(Icons.circle_outlined),
       ),
     );

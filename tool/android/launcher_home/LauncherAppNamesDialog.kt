@@ -44,7 +44,7 @@ internal object LauncherAppNamesDialog {
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
         }
-        val search = ui.searchField().apply { hint = "Buscar aplicativo"; contentDescription = "Buscar aplicativo" }
+        val search = ui.searchField("Buscar aplicativo")
         root.addView(search)
         val count = ui.label("", 13f, true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         root.addView(count)

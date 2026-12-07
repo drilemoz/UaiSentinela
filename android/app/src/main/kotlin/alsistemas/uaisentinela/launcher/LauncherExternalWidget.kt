@@ -181,7 +181,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
         }
-        val search = ui.searchField().apply { hint = "Buscar widget"; contentDescription = "Buscar widget" }
+        val search = ui.searchField("Buscar widget")
         root.addView(search)
         val resultCount = ui.label("${adapter.getCount()} widgets", 13f, true).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE

@@ -1,4 +1,22 @@
-# Arquitetura — Uai Sentinela 1.0.477+477
+# Arquitetura — Uai Sentinela 1.0.479+479
+
+## 1.0.479+479 — Grade adaptativa e diálogos
+
+- Grade da gaveta calcula linhas efetivas, com modo automático e compactação adaptativa.
+- Sete menus antigos migrados para listas de ações compartilhadas; seletores longos em formato vertical.
+- Preferências, rotas, integração AL Sistemas, SDK 36, dependências e workflow preservados.
+- Base exclusiva 1.0.478.
+
+[Notas](RELEASE-1.0.479.md) · [Validação](VALIDATION-1.0.479.md)
+
+## 1.0.478+478 — Componentes visuais compartilhados
+
+- Componentes nativos compartilhados para campos, ajuda, estados, botões e seletores.
+- Configurações Flutter com seções reutilizáveis, tema e seleção adaptados a fontes grandes.
+- Preferências, rotas e integração AL Sistemas preservadas.
+- Base exclusiva 1.0.477; SDK 36, dependências e workflow mantidos.
+
+[Notas](RELEASE-1.0.478.md) · [Validação](VALIDATION-1.0.478.md)
 
 ## 1.0.477+477 — Listas e seletores
 

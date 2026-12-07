@@ -31,7 +31,7 @@ internal object LauncherWidgetSettings {
         val choices = HomeWidget.values().toList()
         val widget = ui.selector(form, "Conteúdo", choices.map { it.label }, choices.indexOf(current.widget))
         form.addView(ui.heading("Atalhos rápidos"))
-        val count = ui.label("", 14f, true)
+        val count = ui.status("")
         ui.append(form, count)
         val checks = HomeShortcut.values().map { shortcut ->
             shortcut to ui.switch(form, shortcut.label, shortcut in current.shortcuts)
@@ -43,7 +43,7 @@ internal object LauncherWidgetSettings {
         }
         checks.forEach { (_, control) -> control.setOnCheckedChangeListener { _, _ -> refresh() } }
         refresh()
-        ui.append(form, ui.navigationRow("?", "Sobre os atalhos") {
+        ui.append(form, ui.helpRow("Sobre os atalhos") {
             ui.help("Widgets e atalhos", "Escolha um widget interno e até quatro atalhos. O relógio e o widget externo têm ajustes próprios. As escolhas só são aplicadas ao salvar.")
         })
         val dialog = AlertDialog.Builder(ui.context).setTitle("Widgets e atalhos")

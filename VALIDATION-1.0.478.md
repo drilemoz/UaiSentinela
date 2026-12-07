@@ -1,0 +1,10 @@
+# Validação Uai Sentinela 1.0.478+478
+
+- Base exclusiva: ZIP local 1.0.477, versão confirmada no pubspec; AGENTS, README, ARCHITECTURE, CHANGELOG, release e validação anterior consultados. Sem consulta ou alteração remota, conforme solicitação de base exclusiva.
+- 318 testes estáticos do launcher aprovados (5 novos), sem modificar contratos históricos. Verificação de versão, catálogo e base aprovadas após corrigir índice VALIDATION.md inicialmente desatualizado.
+- verify_project.sh iniciado com limite de 35 segundos; log termina em Terminated, 29 grupos de testes com OK, sem erro registrado antes da interrupção. Não é validação integral.
+- Flutter/Dart e Android SDK indisponíveis. Dois cenários Flutter de teste de widget adicionados (claro/escuro), não executados. Analyze, flutter test, compilação e homologação em aparelho pendentes.
+- 1918 arquivos da base inalterados, 40 modificados, 5 adicionados incluindo este relatório; nenhum excluído. Espelhos Kotlin verificados; manifesto, SDK 36, workflow, dependências, código de integração AL Sistemas, rotas e persistência não alterados. User-Agent de mapas atualizado apenas para a versão.
+- Componentes nativos: três hierarquias de ação, ajuda, status, campo de edição/pesquisa, radio e seletores com cores e opções adaptativas; busca reaproveitada também na gaveta. Flutter: seções recolhíveis e linhas de configurações reutilizadas, tema dos controles, seleção de tema vertical em telas estreitas ou fonte ampliada, ajuda rolável. Escolhas e callbacks originais preservados.
+- Limites: temas e tokens semânticos compartilhados conceitualmente, não uma única implementação entre Kotlin e Flutter. Menus ancorados, diálogos restantes, controles do sistema e interfaces especializadas fora do escopo desta rodada. Verificar contraste, fontes ampliadas, teclado, seleção, rotação e toque em aparelho. Não há prova de compilação.
+- Progresso estimado de implementação: 85%. Próxima etapa 1.0.479: diálogos personalizáveis restantes e menus de pastas/toque prolongado.

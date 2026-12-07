@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release479 = _ReleaseCard(
+          version: '1.0.479',
+          current: true,
+          changes: [
+            'Grade da gaveta calcula linhas efetivas, com modo automático e compactação adaptativa.',
+            'Sete menus antigos migrados para listas de ações compartilhadas; seletores longos em formato vertical.',
+            'Preferências, rotas, integração AL Sistemas, SDK 36, dependências e workflow preservados.',
+          ],
+        );
+
+const _release478 = _ReleaseCard(
+          version: '1.0.478',
+          current: false,
+          changes: [
+            'Componentes nativos compartilhados para campos, ajuda, estados, botões e seletores.',
+            'Configurações Flutter com seções reutilizáveis, tema e seleção adaptados a fontes grandes.',
+            'Preferências, rotas e integração AL Sistemas preservadas.',
+          ],
+        );
+
 const _release477 = _ReleaseCard(
           version: '1.0.477',
-          current: true,
+          current: false,
           changes: [
             'Seletor compartilhado de aplicativos com ícones, nomes, pesquisa e seleção múltipla na HOME.',
             'Pastas com pesquisa e remoção por identificador interno, sem exibir nomes de pacote.',

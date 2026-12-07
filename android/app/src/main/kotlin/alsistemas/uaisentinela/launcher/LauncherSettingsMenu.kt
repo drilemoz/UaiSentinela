@@ -23,14 +23,14 @@ internal object LauncherSettingsMenu {
         val header = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL }
         val title = ui.label("Configurações do launcher", 20f).apply { setTypeface(null, android.graphics.Typeface.BOLD) }
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(ui.button("?", "Ajuda sobre configurações") {
+        header.addView(ui.helpButton("Ajuda sobre configurações") {
             ui.help("Configurações do launcher", "Escolha uma categoria ou pesquise pelo nome da opção. Cada ajuste mantém sua forma de salvar. As autorizações de sincronização ficam na central AL Sistemas.")
         }, LinearLayout.LayoutParams(ui.dp(48), -2))
         root.addView(header)
         val search = ui.searchField()
         val searchRow = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL }
         searchRow.addView(search, LinearLayout.LayoutParams(0, -2, 1f))
-        val clear = ui.button("×", "Limpar pesquisa") { search.text.clear() }
+        val clear = ui.button("×", "Limpar pesquisa", LauncherSettingsUi.ActionStyle.TERTIARY) { search.text.clear() }
         searchRow.addView(clear, LinearLayout.LayoutParams(ui.dp(48), -2).apply { marginStart = ui.dp(4) })
         root.addView(searchRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6); bottomMargin = ui.dp(4) })
         val back = ui.button("‹ Categorias", "Voltar às categorias") { /* listener assigned below */ }
@@ -45,7 +45,7 @@ internal object LauncherSettingsMenu {
             val selected = selectedGroup
             title.text = selected?.let { groups[it].first } ?: "Configurações do launcher"
             back.visibility = if (selected == null) View.GONE else View.VISIBLE
-            clear.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
+            clear.visibility = if (query.isEmpty()) View.INVISIBLE else View.VISIBLE
             content.removeAllViews()
             if (selected == null && query.isEmpty()) {
                 ui.append(content, ui.label("Escolha uma categoria", 13f, true))

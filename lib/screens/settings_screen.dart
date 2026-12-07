@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app/shared_module_screens.dart';
 import '../core/app_metadata.dart';
+import '../widgets/uaisentinela_settings_ui.dart';
 import '../services/export_preferences_service.dart';
 import 'access_guide_screen.dart';
 import 'api_services_setup_screen.dart';
@@ -98,36 +99,36 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final left = <Widget>[
-      _CategoryCard(
+      UaiSentinelaSettingsSection(
         icon: Icons.tune_rounded,
         title: 'Preferências',
         subtitle: 'Áudio, aparência e opções gerais do aplicativo.',
         children: [
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.home_outlined,
             title: 'Tela inicial do Android',
             subtitle: 'Experimente o launcher nativo e escolha se deseja torná-lo padrão.',
             onTap: () => _openLauncher(context),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.cloud_outlined,
             title: 'AL Sistemas',
             subtitle: 'Identificação local, endereço do servidor e estado da integração.',
             onTap: () => _openAlSystems(context),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.key_rounded,
             title: 'Serviços e APIs',
             subtitle: 'Gerencie as seis integrações, suas chaves e orientações em um só lugar.',
             onTap: () => _push(context, const ApiServicesSetupScreen()),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.library_music_outlined,
             title: 'Áudios e voz',
             subtitle: 'Ouça, troque, grave ou restaure os áudios do Uai Sentinela.',
             onTap: () => _push(context, const AudioSettingsScreen()),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.color_lens_outlined,
             title: 'Tema e cores',
             subtitle: 'Sistema, Claro ou Escuro; Turquesa, Azul, Roxo ou Laranja.',
@@ -135,24 +136,24 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-      _CategoryCard(
+      UaiSentinelaSettingsSection(
         icon: Icons.radar_rounded,
         title: 'Monitoramento',
         subtitle: 'Modo, fontes e perfis de monitoramento.',
         children: [
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.auto_awesome_motion_outlined,
             title: 'Presets',
             subtitle: 'Casa, Ausente, Noite e Personalizado.',
             onTap: () => _push(context, const PresetsScreen()),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.video_camera_front_outlined,
             title: 'Modo Câmera',
             subtitle: 'Use este celular como câmera na rede local.',
             onTap: () => _push(context, const NativeTransmitterScreen()),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.dashboard_customize_outlined,
             title: 'Alterar modo agora',
             subtitle: 'Escolha Ao vivo, Remoto ou Transmissão sem apagar dados.',
@@ -161,13 +162,13 @@ class SettingsScreen extends StatelessWidget {
               const LaunchModeScreen(manualReview: true),
             ),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.directions_bike_outlined,
             title: 'Bike e economia',
             subtitle: 'Energia, qualidade da transmissão, telemetria e alertas para uso na bike.',
             onTap: () => _push(context, const BikeModeScreen()),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.video_settings_outlined,
             title: 'Multicâmera',
             subtitle: 'Cadastre câmera local, RTSP e celulares remotos.',
@@ -175,12 +176,12 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-      _CategoryCard(
+      UaiSentinelaSettingsSection(
         icon: Icons.notifications_active_outlined,
         title: 'Alertas',
         subtitle: 'Voz, notificações, clipes e mensagens.',
         children: [
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.notifications_active_outlined,
             title: 'Alertas e clipes',
             subtitle: 'Configure voz, som, vibração, notificações e gravações locais.',
@@ -191,24 +192,24 @@ class SettingsScreen extends StatelessWidget {
     ];
 
     final right = <Widget>[
-      _CategoryCard(
+      UaiSentinelaSettingsSection(
         icon: Icons.storage_outlined,
         title: 'Armazenamento',
         subtitle: 'Histórico, espaço, limpeza, backup e estatísticas.',
         children: [
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.storage_outlined,
             title: 'Armazenamento e backup',
             subtitle: 'Retenção, limite, limpeza, backup e exportação.',
             onTap: () => _push(context, sharedModuleScreen(SharedModule.backup)),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.download_outlined,
             title: 'Local padrão de exportação',
             subtitle: 'Downloads por padrão ou perguntar onde salvar.',
             onTap: () => _configureExportDestination(context),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.query_stats_outlined,
             title: 'Estatísticas',
             subtitle: 'Resumo por período, câmera, área e horário.',
@@ -216,12 +217,12 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-      _CategoryCard(
+      UaiSentinelaSettingsSection(
         icon: Icons.settings_suggest_outlined,
         title: 'Sistema',
         subtitle: 'Saúde, permissões e estado do aparelho.',
         children: [
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.admin_panel_settings_outlined,
             title: 'Permissões do aplicativo',
             subtitle: 'Revise câmera, notificações e rede local sem repetir o onboarding.',
@@ -230,13 +231,13 @@ class SettingsScreen extends StatelessWidget {
               const AccessGuideScreen(manualReview: true),
             ),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.monitor_heart_outlined,
             title: 'Saúde do sistema',
             subtitle: 'Câmera, IA, FPS, bateria, temperatura, memória e segundo plano.',
             onTap: () => _push(context, sharedModuleScreen(SharedModule.health)),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.memory_outlined,
             title: 'Ajustes avançados da IA',
             subtitle: 'Confiança, intervalo da IA, repetição e outros parâmetros técnicos.',
@@ -244,12 +245,12 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-      _CategoryCard(
+      UaiSentinelaSettingsSection(
         icon: Icons.health_and_safety_outlined,
         title: 'Diagnóstico',
         subtitle: 'Erros, avisos, conexão e ocorrências técnicas.',
         children: [
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.bug_report_outlined,
             title: 'Abrir Diagnóstico',
             subtitle: 'Falhas e registros técnicos ficam separados do Histórico.',
@@ -257,24 +258,24 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
-      _CategoryCard(
+      UaiSentinelaSettingsSection(
         icon: Icons.info_outline_rounded,
         title: 'Sobre',
         subtitle: '${AppMetadata.name} · ${AppMetadata.version}+${AppMetadata.build}',
         children: [
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.info_outline_rounded,
             title: 'Sobre o aplicativo',
             subtitle: 'Versão, desenvolvedor e informações do projeto.',
             onTap: () => _openInfo(context, AppInfoSection.about),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.history_rounded,
             title: 'Mudanças',
             subtitle: 'Novidades e alterações das versões recentes.',
             onTap: () => _openInfo(context, AppInfoSection.changes),
           ),
-          _SettingsTile(
+          UaiSentinelaSettingsTile(
             icon: Icons.volunteer_activism_outlined,
             title: 'Doações',
             subtitle: 'PIX: ${AppMetadata.pixKey}',
@@ -338,65 +339,3 @@ class SettingsScreen extends StatelessWidget {
 
 }
 
-class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.children,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        initiallyExpanded: false,
-        leading: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: scheme.primary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Icon(icon, color: scheme.primary),
-        ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
-        subtitle: Text(subtitle),
-        childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-        children: children,
-      ),
-    );
-  }
-}
-
-class _SettingsTile extends StatelessWidget {
-  const _SettingsTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        leading: Icon(icon),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right_rounded),
-      );
-}

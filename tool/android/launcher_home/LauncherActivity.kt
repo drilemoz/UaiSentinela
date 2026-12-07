@@ -118,6 +118,7 @@ class LauncherActivity : Activity() {
     private var drawerPage = 0
     private var gridColumns = 1
     private var gridRowHeight = 0
+    private var drawerRowLayout: LauncherGridPolicy.DrawerRows? = null
     private val labelMeasure by lazy { TextView(this) }
     private var gridRowLayoutHeight = -1
     private var drawerPageSize = 1
@@ -548,17 +549,10 @@ class LauncherActivity : Activity() {
         actions.visibility = if (appearance.desktop) View.GONE else View.VISIBLE
         homePanel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
         homePanel.addView(externalWidget.view, LinearLayout.LayoutParams(-1, -2))
-        search = EditText(this).apply {
-            hint = "Buscar aplicativos"
-            setSingleLine(true)
-            textSize = 15f
-            setTextColor(design.text)
-            setHintTextColor(design.muted)
+        search = LauncherSettingsUi(this, design).searchField("Buscar aplicativos").apply {
+            // The drawer retains its existing surface and search IME behavior.
             background = design.shape(this@LauncherActivity, design.surface, radius = 24, outlined = false)
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            minHeight = dp(48)
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             setText(query)
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
@@ -861,16 +855,22 @@ class LauncherActivity : Activity() {
         val minHeight = if (listDrawer()) maxOf(dp(maxOf(48, tileIconSize() + 12)), labelHeight + dp(12)) else
             dp(tileIconSize() + 16) + (if (drawer || appearance.showLabels) labelHeight else 0)
         val gap = gridGap(true)
-        val rowHeight = if (rows > 0 && height > 0 && !listDrawer()) maxOf(minHeight, (height - gap * (rows - 1)) / rows) else minHeight
-        val size = LauncherGridPolicy.pageSize(count, height, rowHeight, gap)
-        val changed = gridColumns != count || gridRowHeight != rowHeight || drawerPageSize != size
+        val plan = if (drawer && !listDrawer()) LauncherGridPolicy.drawerRows(rows, height, gap,
+            dp(tileIconSize()), dp(32), labelMeasure.apply { includeFontPadding = false }.lineHeight,
+            dp(2), dp(48)) else null
+        // Restore the measurement mode for HOME and list; the grid uses no font padding.
+        labelMeasure.includeFontPadding = true
+        val rowHeight = plan?.height ?: if (rows > 0 && height > 0 && !listDrawer()) maxOf(minHeight, (height - gap * (rows - 1)) / rows) else minHeight
+        val size = if (plan != null) count * plan.rows else LauncherGridPolicy.pageSize(count, height, rowHeight, gap)
+        val changed = gridColumns != count || gridRowHeight != rowHeight || drawerPageSize != size || drawerRowLayout != plan
+        drawerRowLayout = plan
         gridColumns = count
         gridRowHeight = rowHeight
         gridRowLayoutHeight = grid.height
         drawerPageSize = size
         grid.numColumns = count
         if (changed) {
-            if (drawer) { filterDrawer(); renderPages() } else {
+            if (drawer) { filterDrawer(); renderPages(); if (horizontalDrawer()) grid.setSelection(0) } else {
                 adapter.notifyDataSetChanged()
                 selectGridStart()
             }
@@ -935,8 +935,7 @@ class LauncherActivity : Activity() {
         if (!drawer) return
         val keys = LauncherDrawerPolicy.sections(adapter.drawerResults.map { it.label }).keys.toList()
         if (keys.isEmpty()) return
-        AlertDialog.Builder(ui.context).setTitle("Ir para a letra")
-            .setItems(keys.toTypedArray()) { _, which ->
+        ui.choices("Ir para a letra", keys, symbol = { keys[it] }) { which ->
                 if (drawer) {
                     val position = LauncherDrawerPolicy.sections(adapter.drawerResults.map { it.label })[keys[which]]
                     if (position != null) {
@@ -946,7 +945,7 @@ class LauncherActivity : Activity() {
                         if (horizontalDrawer()) { drawerPage = position / drawerPageSize; filterDrawer(); renderPages(); grid.setSelection(0) } else grid.setSelection(position)
                     }
                 }
-            }.setNegativeButton("Cancelar", null).show().also(ui::style)
+            }
     }
 
     private fun filterApps() {
@@ -1041,7 +1040,7 @@ class LauncherActivity : Activity() {
                 }.setNegativeButton("Cancelar", null).create()
             confirm.show(); ui.style(confirm)
         })
-        ui.append(content, ui.navigationRow("?", "Como mover o relógio") {
+        ui.append(content, ui.helpRow("Como mover o relógio") {
             ui.help("Relógio", "Ajuste a posição ou arraste o relógio na área de trabalho. A grade permanece fora da área do relógio.")
         })
         dialog.show(); ui.style(dialog)
@@ -1107,8 +1106,8 @@ class LauncherActivity : Activity() {
     private fun showDesktopActions() {
         val ui = LauncherSettingsUi(this, design)
         if (drawer || organizing || localDrag != null) return
-        AlertDialog.Builder(ui.context).setTitle("Área de trabalho")
-            .setItems(arrayOf("Adicionar aplicativos", "Organizar", "Widgets externos", "Criar pasta", "Páginas", "Configurações", "Papel de parede", "Relógio")) { _, index ->
+        ui.choices("Área de trabalho", listOf("Adicionar aplicativos", "Organizar", "Widgets externos", "Criar pasta", "Páginas", "Configurações", "Papel de parede", "Relógio"),
+            negative = "Fechar", symbol = { listOf("+", "▦", "▣", "▱", "▤", "⚙", "▧", "◷")[it] }) { index ->
                 when (index) {
                     0 -> showAddApps()
                     1 -> setOrganizing(true)
@@ -1119,7 +1118,7 @@ class LauncherActivity : Activity() {
                     6 -> openWallpaperPicker()
                     7 -> showClockActions()
                 }
-            }.setNegativeButton("Fechar", null).show().also(ui::style)
+            }
     }
 
     /** Explicit multi-selection: no automatic pins and no writes until confirmation. */
@@ -1150,7 +1149,7 @@ class LauncherActivity : Activity() {
             previousPage.isEnabled = drawerPage > 0
             nextPage.isEnabled = drawerPage < pages - 1
             pageIndicator.text = "${drawerPage + 1}/$pages"
-            pageIndicator.contentDescription = "Página ${drawerPage + 1} de $pages; índice alfabético"
+            pageIndicator.contentDescription = "Página ${drawerPage + 1} de $pages; grade $gridColumns por ${drawerRowLayout?.rows ?: 1}; índice alfabético"
             return
         }
         val count = favorites.pageCount()
@@ -1233,7 +1232,7 @@ class LauncherActivity : Activity() {
                 dialog.dismiss(); managePage(index)
             })
         }
-        if (count < LauncherPagePolicy.MAX_PAGES) ui.append(form, ui.button("+ Criar página") {
+        if (count < LauncherPagePolicy.MAX_PAGES) ui.append(form, ui.button("+ Criar página", style = LauncherSettingsUi.ActionStyle.PRIMARY) {
             dialog.dismiss()
             if (favorites.addPage()) { filterApps(); selectGridStart() }
             managePages()
@@ -1260,9 +1259,7 @@ class LauncherActivity : Activity() {
         })
         if (index == 0) actions.add("Página principal fixa (relógio)" to { managePages() })
         else if (!favorites.isPageEmpty(index)) actions.add("Para excluir, retire os atalhos primeiro" to { managePage(index) })
-        AlertDialog.Builder(ui.context).setTitle("Página ${index + 1}")
-            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
-            .setNegativeButton("Voltar") { _, _ -> managePages() }.show().also(ui::style)
+        ui.choices("Página ${index + 1}", actions.map { it.first }, negative = "Voltar", onNegative = { managePages() }) { which -> actions[which].second() }
     }
 
     private fun changePageOrder(change: () -> Boolean) {
@@ -1276,13 +1273,13 @@ class LauncherActivity : Activity() {
         val ui = LauncherSettingsUi(this, design)
         val pages = (0 until favorites.pageCount()).filter { it != favorites.page() }
         if (pages.isEmpty()) return
-        AlertDialog.Builder(ui.context).setTitle(if (move) "Mover ${app.label}" else "Fixar ${app.label} em outra página")
-            .setItems(pages.map { "Página ${it + 1} (${favorites.components(it).size}/24)" }.toTypedArray()) { _, which ->
+        ui.choices(if (move) "Mover ${app.label}" else "Fixar ${app.label} em outra página",
+            pages.map { "Página ${it + 1} (${favorites.components(it).size}/24)" }, symbol = { "▤" }) { which ->
                 if (favorites.transfer(app.component, pages[which], move)) {
                     filterApps()
                     Toast.makeText(this, "Atalho na página ${pages[which] + 1}", Toast.LENGTH_SHORT).show()
                 } else Toast.makeText(this, "Destino cheio, duplicado ou indisponível", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancelar", null).show().also(ui::style)
+            }
     }
 
     /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
@@ -1689,12 +1686,8 @@ class LauncherActivity : Activity() {
 
     private fun folderNameDialog(existing: LauncherFolder? = null, app: LauncherApp? = null) {
         val ui = LauncherSettingsUi(this, design)
-        val input = EditText(ui.context).apply {
-            hint = "Nome da pasta"; contentDescription = "Nome da pasta"
-            setTextColor(design.text); setHintTextColor(design.muted)
-            setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
-            background = design.shape(ui.context, design.raised, 12)
-            setSingleLine(true)
+        val input = ui.textField("Nome da pasta").apply {
+            contentDescription = "Nome da pasta"
             filters = arrayOf(android.text.InputFilter.LengthFilter(LauncherFolderPolicy.MAX_NAME))
             setText(existing?.name.orEmpty())
             setSelection(text.length)
@@ -1723,14 +1716,13 @@ class LauncherActivity : Activity() {
         val ui = LauncherSettingsUi(this, design)
         val values = folders.all()
         val options = values.map { "${it.name} (${it.members.size})" } + "Criar nova pasta"
-        AlertDialog.Builder(ui.context).setTitle("Adicionar ${app.label} à pasta")
-            .setItems(options.toTypedArray()) { _, which ->
+        ui.choices("Adicionar ${app.label} à pasta", options, symbol = { if (it == values.size) "+" else "▱" }) { which ->
                 if (which == values.size) folderNameDialog(app = app)
                 else if (folders.add(values[which].id, app.component)) {
                     filterApps()
                     Toast.makeText(this, "Atalho na pasta ${values[which].name}", Toast.LENGTH_SHORT).show()
                 } else Toast.makeText(this, "Pasta cheia ou indisponível", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancelar", null).show().also(ui::style)
+            }
     }
 
     private fun folderItems(folder: LauncherFolder): List<LauncherAppNamesDialog.Item> = folder.members.map { key ->
@@ -1790,9 +1782,9 @@ class LauncherActivity : Activity() {
                 .setPositiveButton("Excluir") { _, _ -> folders.delete(id); filterApps() }
                 .setNegativeButton("Cancelar", null).show().also(ui::style)
         })
-        AlertDialog.Builder(ui.context).setTitle(folder.name).setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+        ui.choices(folder.name, actions.map { it.first }, negative = "Fechar") { which ->
             actions[which].second()
-        }.setNegativeButton("Fechar", null).show().also(ui::style)
+        }
     }
 
     private fun refreshAppNames() {
@@ -1815,9 +1807,8 @@ class LauncherActivity : Activity() {
     private fun renameApp(app: LauncherApp) {
         if (apps.none { it.component == app.component }) return
         val ui = LauncherSettingsUi(this, design)
-        val input = EditText(ui.context).apply {
-            setSingleLine(true); setText(app.label); selectAll()
-            setTextColor(design.text)
+        val input = ui.textField("Nome do atalho").apply {
+            setText(app.label); selectAll()
             filters = arrayOf(android.text.InputFilter.LengthFilter(LauncherNamePolicy.MAX_LENGTH))
         }
         fun save(value: String?) {
@@ -1885,7 +1876,7 @@ class LauncherActivity : Activity() {
             .setView(ScrollView(ui.context).apply { addView(body) })
             .setNegativeButton("Cancelar", null).create()
         actions.forEach { (label, action) ->
-            ui.append(body, ui.navigationRow("›", label) {
+            ui.append(body, ui.navigationRow(ui.actionSymbol(label), label) {
                 dialog.dismiss(); action(); filterApps()
             })
         }
@@ -1893,7 +1884,10 @@ class LauncherActivity : Activity() {
     }
 
     private fun showDrawerSettings() {
-        LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.DRAWER) { next ->
+        val effective = if (drawer && !listDrawer() && grid.height > 0) drawerRowLayout?.let {
+            "Grade atual: $gridColumns × ${it.rows}. Ícones: ${(it.icon / resources.displayMetrics.density).toInt()} dp; ${it.lines} linha(s) por nome."
+        } else null
+        LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.DRAWER, drawerInfo = effective) { next ->
             if (next != appearance) { next.save(this); recreate() }
         }
     }
@@ -2007,13 +2001,12 @@ class LauncherActivity : Activity() {
         val ui = LauncherSettingsUi(this, design)
         val modules = LauncherModule.values()
         val labels = listOf("Energia rápida (HOME)") + modules.map { it.label }
-        AlertDialog.Builder(ui.context).setTitle("Módulos do Sentinela")
-            .setItems(labels.toTypedArray()) { _, index ->
+        ui.choices("Módulos do Sentinela", labels, negative = "Fechar", symbol = { "▣" }) { index ->
                 when (index) {
                     0 -> showEnergy()
                     else -> modules.getOrNull(index - 1)?.let(::openModule)
                 }
-            }.setNegativeButton("Fechar", null).show().also(ui::style)
+            }
     }
 
     private fun openModule(module: LauncherModule) {
@@ -2113,17 +2106,20 @@ class LauncherActivity : Activity() {
             tile.orientation = if (isList) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             tile.gravity = if (isList) Gravity.CENTER_VERTICAL else Gravity.CENTER
             tile.layoutParams = android.widget.AbsListView.LayoutParams(-1, gridRowHeight.coerceAtLeast(dp(48)))
-            val verticalPad = dp(if (compact || sparse) 3 else 6)
+            val plan = if (drawer && !isList) drawerRowLayout else null
+            val verticalPad = plan?.padding ?: dp(if (compact || sparse) 3 else 6)
             tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)
             val app = getItem(position)
             val image = tile.getChildAt(0) as ImageView
             val caption = tile.getChildAt(1) as TextView
-            image.layoutParams = LinearLayout.LayoutParams(dp(tileIconSize()), dp(tileIconSize())).apply { if (isList) marginEnd = dp(12) }
+            val renderedIcon = plan?.icon ?: dp(tileIconSize())
+            image.layoutParams = LinearLayout.LayoutParams(renderedIcon, renderedIcon).apply { if (isList) marginEnd = dp(12) }
             caption.layoutParams = if (isList) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2)
             caption.gravity = if (isList) Gravity.CENTER_VERTICAL else Gravity.CENTER
             caption.textSize = tileLabelSize().toFloat()
-            caption.minLines = if (isList) 1 else 2
-            caption.maxLines = 2
+            caption.includeFontPadding = plan == null
+            caption.minLines = if (isList) 1 else plan?.lines ?: 2
+            caption.maxLines = plan?.lines ?: 2
             if (app == null) {
                 // Invalidate asynchronous icon binding before recycling a tile into a vacant cell.
                 image.tag = null

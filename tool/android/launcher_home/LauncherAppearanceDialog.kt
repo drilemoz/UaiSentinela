@@ -11,16 +11,16 @@ import android.widget.ScrollView
 /** The editors stage changes until Save; each scope owns only its existing preferences. */
 internal object LauncherAppearanceDialog {
 
-    fun show(activity: Activity, current: LauncherAppearance, scope: Scope, previewApps: List<LauncherApp> = emptyList(), onSave: (LauncherAppearance) -> Unit) {
+    fun show(activity: Activity, current: LauncherAppearance, scope: Scope, previewApps: List<LauncherApp> = emptyList(), drawerInfo: String? = null, onSave: (LauncherAppearance) -> Unit) {
         val ui = LauncherSettingsUi(activity, LauncherDesign.read(activity))
         val form = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
         val header = LinearLayout(ui.context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         header.addView(ui.label(scope.title, 20f).apply { setTypeface(null, android.graphics.Typeface.BOLD) },
             LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(ui.button("?", "Ajuda: ${scope.title}") {
+        header.addView(ui.helpButton("Ajuda: ${scope.title}") {
             ui.help(scope.title, when (scope) {
                 Scope.HOME -> "As linhas e colunas são limites ajustados ao espaço disponível. Os atalhos continuam nas posições salvas. Use Organizar área de trabalho para movê-los. O cartão de bateria aparece no painel; o papel de parede aparece na área de trabalho limpa."
-                Scope.DRAWER -> "Escolha como navegar pelos aplicativos. Na lista, linhas e colunas não se aplicam. Nas grades, os limites se ajustam ao espaço disponível. A busca local aceita nomes, nomes de pacote e termos sem acentos; o índice A–Z usa os nomes exibidos."
+                Scope.DRAWER -> "Escolha como navegar pelos aplicativos. Na lista, linhas e colunas não se aplicam. Nas grades, Automático calcula as fileiras pela tela. Ao escolher um número, a gaveta tenta encaixá-lo compactando os nomes e, se necessário, os ícones, sem reduzir a fonte. O espaço físico e a acessibilidade podem limitar a quantidade. A busca local aceita nomes, nomes de pacote e termos sem acentos; o índice A–Z usa os nomes exibidos."
                 Scope.DOCK -> "Personalize apenas a barra inferior. Os atalhos são preservados ao restaurar esta seção."
                 Scope.ICONS -> "O pacote vale para todo o launcher. Aplicativos sem ícone correspondente usam o original. Tema e cores ficam nos ajustes gerais."
             })
@@ -30,7 +30,7 @@ internal object LauncherAppearanceDialog {
         var editorClosed = false
         val read = when (scope) {
             Scope.HOME -> home(ui, form, current)
-            Scope.DRAWER -> drawer(ui, form, current)
+            Scope.DRAWER -> drawer(ui, form, current, drawerInfo)
             Scope.DOCK -> dock(ui, form, current)
             Scope.ICONS -> icons(activity, ui, form, current, previewApps) { next ->
                 if (editorClosed) next.destroy() else { preview?.destroy(); preview = next }
@@ -100,7 +100,7 @@ internal object LauncherAppearanceDialog {
             showBattery = battery.isChecked, systemWallpaper = wallpaper.isChecked, wallpaperShade = shades[shade.selectedItemPosition]) }
     }
 
-    private fun drawer(ui: LauncherSettingsUi, form: LinearLayout, current: LauncherAppearance): () -> LauncherAppearance {
+    private fun drawer(ui: LauncherSettingsUi, form: LinearLayout, current: LauncherAppearance, drawerInfo: String?): () -> LauncherAppearance {
         val sizes = LauncherAppearance.sizes
         val columns = LauncherAppearance.columns
         val rows = LauncherGridPolicy.rows
@@ -111,16 +111,17 @@ internal object LauncherAppearanceDialog {
         val summary = ui.label("", 13f, true).apply { setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(8)) }
         form.addView(summary)
         val drawer = ui.selector(form, "Colunas", limits(columns, "colunas"), columns.indexOf(current.drawerColumns))
-        val drawerRows = ui.selector(form, "Linhas", limits(rows, "linhas"), rows.indexOf(current.drawerRows))
+        val drawerRows = ui.selector(form, "Linhas", rows.map { if (it == 0) "Automático (ajustar à tela)" else "$it linhas" }, rows.indexOf(current.drawerRows))
+        if (drawerInfo != null) ui.append(form, ui.status(drawerInfo))
         val drawerGap = ui.selector(form, "Espaçamento", dimensions(gaps), gaps.indexOf(current.drawerGap))
         fun refreshMode() {
             val selected = LauncherGridPolicy.modes[mode.selectedItemPosition.coerceIn(LauncherGridPolicy.modes.indices)]
             val grid = selected != "list"
             drawer.isEnabled = grid; drawerRows.isEnabled = grid
             summary.text = when (selected) {
-                "horizontal" -> "Deslize para os lados entre páginas."
+                "horizontal" -> "Deslize para os lados entre páginas. A grade se ajusta à altura disponível."
                 "list" -> "Uma coluna com ícone e nome; role para baixo."
-                else -> "Role a grade para cima ou para baixo."
+                else -> "Role a grade para cima ou para baixo. Linhas ajustam a densidade da tela."
             }
         }
         mode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -134,7 +135,7 @@ internal object LauncherAppearanceDialog {
         form.addView(ui.heading("Animação"))
         val transition = ui.selector(form, "Transição ao abrir ou fechar", listOf("Sem animação", "Desvanecer"), LauncherGridPolicy.transitions.indexOf(current.drawerTransition))
         form.addView(ui.heading("Pesquisa e navegação"))
-        ui.append(form, ui.navigationRow("?", "Como pesquisar aplicativos", "Busca local e índice A–Z") {
+        ui.append(form, ui.helpRow("Como pesquisar aplicativos", "Busca local e índice A–Z") {
             ui.help("Pesquisa na gaveta", "Digite o nome do aplicativo ou do pacote. A busca ignora acentos e combina palavras. Use × para limpar ou A–Z para ir à letra desejada. A lista principal mostra ícone e nome.")
         })
         return { current.copy(drawerColumns = columns[drawer.selectedItemPosition], drawerRows = rows[drawerRows.selectedItemPosition],

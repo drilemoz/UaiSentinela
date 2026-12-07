@@ -119,12 +119,12 @@ class UaiSentinelaTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 46)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           ),
           textStyle: const WidgetStatePropertyAll(
-            TextStyle(fontWeight: FontWeight.w800),
+            TextStyle(fontWeight: FontWeight.w700),
           ),
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
@@ -135,7 +135,7 @@ class UaiSentinelaTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           ),
@@ -149,6 +149,22 @@ class UaiSentinelaTheme {
             ),
           ),
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return scheme.outline;
+          return states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.outline;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return scheme.surfaceContainerHighest;
+          return states.contains(WidgetState.selected) ? primary : scheme.surfaceContainerHigh;
+        }),
       ),
       chipTheme: ChipThemeData(
         side: BorderSide(color: borderColor),

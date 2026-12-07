@@ -13,12 +13,13 @@ class HelpButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'Ajuda',
+      tooltip: 'Ajuda: $title',
       icon: const Icon(Icons.help_outline_rounded),
       onPressed: () => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(title),
+          scrollable: true,
           content: Text(message),
           actions: [
             TextButton(
