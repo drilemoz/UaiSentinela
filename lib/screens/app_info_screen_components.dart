@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release470 = _ReleaseCard(
+          version: '1.0.470',
+          current: true,
+          changes: [
+            'Configurações do launcher com pesquisa por categoria e opção, sem depender de acentos.',
+            'Menu nativo compacto com ajuda contextual, ícones e navegação por categorias.',
+            'Componentes visuais reutilizáveis com tema e cores compartilhados; integração AL Sistemas preservada.',
+          ],
+        );
+
 const _release469 = _ReleaseCard(
           version: '1.0.469',
-          current: true,
+          current: false,
           changes: [
             'Central AL Sistemas compacta, com ajuda contextual e ações lado a lado.',
             'Aplicativos com ícones, busca, filtros e revisão antes do envio.',

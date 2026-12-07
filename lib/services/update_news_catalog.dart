@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.469', build: 469);
+      AppBuildVersion(version: '1.0.470', build: 470);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.469', build: 469),
+      version: AppBuildVersion(version: '1.0.470', build: 470),
       changes: <String>[
-        'Central AL Sistemas compacta, com ajuda contextual e ações lado a lado.',
-        'Aplicativos com ícones, busca, filtros e revisão antes do envio.',
-        'Sincronização imediata autorizada e intervalos de 5 e 10 minutos quando aceitos pelo painel.',
+        'Configurações do launcher com pesquisa por categoria e opção, sem depender de acentos.',
+        'Menu nativo compacto com ajuda contextual, ícones e navegação por categorias.',
+        'Componentes visuais reutilizáveis com tema e cores compartilhados; integração AL Sistemas preservada.',
       ],
     ),
   ]);
