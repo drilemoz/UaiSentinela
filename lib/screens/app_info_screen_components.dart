@@ -80,9 +80,59 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release418 = _ReleaseCard(
+          version: '1.0.418',
+          current: true,
+          changes: [
+            'Tela inicial redesenhada com cartão de relógio, fundo em degradê e feedback de toque.',
+            'Estilos Painel e Compacto, com adaptação automática em janelas baixas.',
+            'Controles superiores roláveis e limitados à altura disponível, preservando espaço para a grade.',
+          ],
+        );
+
+const _release417 = _ReleaseCard(
+          version: '1.0.417',
+          current: false,
+          changes: [
+            'Painel nativo AL Sistemas com diagnóstico local da rede e estado explícito da sincronização.',
+            'Identidade aleatória da instalação, criada somente por ação do usuário e armazenada sem backup.',
+            'Descritor local versionado e atalho configurável; nenhum envio de dados ou endpoint presumido.',
+          ],
+        );
+
+const _release416 = _ReleaseCard(
+          version: '1.0.416',
+          current: false,
+          changes: [
+            'Menu nativo de módulos e sete novos atalhos configuráveis para telas existentes.',
+            'Energia e atualizações permanecem nativos; demais módulos abrem o Flutter somente ao toque.',
+            'Ponte interna de uso único, respeitando configuração inicial e modo de transmissão exclusiva.',
+          ],
+        );
+
+const _release415 = _ReleaseCard(
+          version: '1.0.415',
+          current: false,
+          changes: [
+            'Widgets internos opcionais de memória, armazenamento e tempo ligado na tela inicial.',
+            'Até quatro atalhos rápidos configuráveis para energia, atualizações e ajustes do Android.',
+            'Preferências independentes e leitura apenas quando o widget está visível, reaproveitando o ciclo existente.',
+          ],
+        );
+
+const _release414 = _ReleaseCard(
+          version: '1.0.414',
+          current: false,
+          changes: [
+            'Pastas de aplicativos na tela inicial, com criação, renomeação e exclusão confirmada.',
+            'Atalhos adicionados por menu de aplicativos, com remoção individual e ordem persistente das pastas.',
+            'Favoritos, dock, arraste e cache de ícones preservados; sem novas permissões ou dependências.',
+          ],
+        );
+
 const _release413 = _ReleaseCard(
           version: '1.0.413',
-          current: true,
+          current: false,
           changes: [
             'Modo Organizar na tela inicial, com arraste dos favoritos e do dock.',
             'Reordenação persistente e cópia entre favoritos e dock, respeitando os limites de cada área.',

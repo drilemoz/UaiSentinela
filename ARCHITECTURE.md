@@ -1,3 +1,43 @@
+# Arquitetura — Uai Sentinela 1.0.418+418
+
+- Tela inicial redesenhada com cartão de relógio, fundo em degradê e feedback de toque.
+- Estilos Painel e Compacto, com adaptação automática em janelas baixas.
+- Controles superiores roláveis e limitados à altura disponível, preservando espaço para a grade.
+
+Engrenagem → Personalizar aparência → Estilo da tela inicial. Painel é o padrão; Compacto reduz espaços e tamanho do relógio sem alterar o tamanho escolhido dos ícones. Abaixo de 600 dp de altura, o layout se compacta automaticamente. Em retrato, o painel superior pode rolar e usa até 48% da altura disponível (40% no modo compacto); em paisagem permanece na coluna lateral rolável. Nenhuma mudança na organização persistida, nos módulos, no atualizador ou na integração offline. Sem permissões ou dependências novas. A aparência ainda precisa ser verificada em aparelho, inclusive com fontes grandes e IME.
+
+# Arquitetura — Uai Sentinela 1.0.417+417
+
+- Painel nativo AL Sistemas com diagnóstico local da rede e estado explícito da sincronização.
+- Identidade aleatória da instalação, criada somente por ação do usuário e armazenada sem backup.
+- Descritor local versionado e atalho configurável; nenhum envio de dados ou endpoint presumido.
+
+Acesso em Engrenagem → AL Sistemas ou pela faixa Widgets e atalhos. A rede é avaliada pelo Android apenas ao abrir ou atualizar o painel; internet validada não significa servidor acessível. Criar ID gera um UUID v4 privado, persistente na instalação, sem identificador de hardware e sem backup. O descritor local contém esquema, ID, pacote e versão instalada. A integração online permanece desativada até validar o contrato real do AL Sistemas; não há autenticação, envio, fila de sincronização nem rastreamento implementados. Nenhuma permissão ou dependência adicional.
+
+# Arquitetura — Uai Sentinela 1.0.416+416
+
+- Menu nativo de módulos e sete novos atalhos configuráveis para telas existentes.
+- Energia e atualizações permanecem nativos; demais módulos abrem o Flutter somente ao toque.
+- Ponte interna de uso único, respeitando configuração inicial e modo de transmissão exclusiva.
+
+Acesso em Engrenagem → Módulos do Sentinela e Engrenagem → Widgets e atalhos. O limite de quatro atalhos continua válido. As sete telas Flutter só são abertas no modo normal, após a configuração inicial. A caixa de pedidos em memória expira após 120 segundos e consome um pedido por vez; não é uma rota pública ou Intent externo. Ao retornar ao launcher, os favoritos e demais preferências permanecem intactos. Não foram migradas as telas completas de mapas, viagens, câmeras, histórico, Meu celular, ajustes ou saúde do sistema. Não há nova permissão ou dependência.
+
+# Arquitetura — Uai Sentinela 1.0.415+415
+
+- Widgets internos opcionais de memória, armazenamento e tempo ligado na tela inicial.
+- Até quatro atalhos rápidos configuráveis para energia, atualizações e ajustes do Android.
+- Preferências independentes e leitura apenas quando o widget está visível, reaproveitando o ciclo existente.
+
+LauncherWidgetPolicy concentra IDs estáveis, limites e formatação de tempo ligado. LauncherWidgetSettings mantém preferências privadas e edição com confirmação. LauncherWidgetStrip compõe uma faixa horizontal opcional, anterior às pastas, reutilizando o ciclo de 15 s da HOME. Os atalhos abrem os módulos nativos já existentes ou Intents de ajustes; não alteram configurações do sistema diretamente. Sem serviço adicional, permissões ou dependências. O Android AppWidgetHost e os atalhos dinâmicos de terceiros ficam fora deste lote.
+
+# Arquitetura — Uai Sentinela 1.0.414+414
+
+- Pastas de aplicativos na tela inicial, com criação, renomeação e exclusão confirmada.
+- Atalhos adicionados por menu de aplicativos, com remoção individual e ordem persistente das pastas.
+- Favoritos, dock, arraste e cache de ícones preservados; sem novas permissões ou dependências.
+
+LauncherFolderPolicy concentra a lógica pura de nomes, limites, identidade e ordem. LauncherFolders mantém JSON privado independente. LauncherActivity exibe uma faixa rolável de pastas e diálogos de gestão; sem serviços extras.
+
 # Arquitetura — Uai Sentinela 1.0.413+413
 
 - Modo Organizar na tela inicial, com arraste dos favoritos e do dock.

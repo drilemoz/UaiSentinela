@@ -1,3 +1,33 @@
+## 1.0.418+418 — Reformulação visual do launcher
+
+- Tela inicial redesenhada com cartão de relógio, fundo em degradê e feedback de toque.
+- Estilos Painel e Compacto, com adaptação automática em janelas baixas.
+- Controles superiores roláveis e limitados à altura disponível, preservando espaço para a grade.
+
+## 1.0.417+417 — Preparação AL Sistemas
+
+- Painel nativo AL Sistemas com diagnóstico local da rede e estado explícito da sincronização.
+- Identidade aleatória da instalação, criada somente por ação do usuário e armazenada sem backup.
+- Descritor local versionado e atalho configurável; nenhum envio de dados ou endpoint presumido.
+
+## 1.0.416+416 — Integração dos módulos
+
+- Menu nativo de módulos e sete novos atalhos configuráveis para telas existentes.
+- Energia e atualizações permanecem nativos; demais módulos abrem o Flutter somente ao toque.
+- Ponte interna de uso único, respeitando configuração inicial e modo de transmissão exclusiva.
+
+## 1.0.415+415 — Widgets e atalhos internos
+
+- Widgets internos opcionais de memória, armazenamento e tempo ligado na tela inicial.
+- Até quatro atalhos rápidos configuráveis para energia, atualizações e ajustes do Android.
+- Preferências independentes e leitura apenas quando o widget está visível, reaproveitando o ciclo existente.
+
+## 1.0.414+414 — Pastas de aplicativos
+
+- Pastas de aplicativos na tela inicial, com criação, renomeação e exclusão confirmada.
+- Atalhos adicionados por menu de aplicativos, com remoção individual e ordem persistente das pastas.
+- Favoritos, dock, arraste e cache de ícones preservados; sem novas permissões ou dependências.
+
 ## 1.0.413+413 — Organização por arrastar e soltar
 
 - Modo Organizar na tela inicial, com arraste dos favoritos e do dock.

@@ -45,6 +45,7 @@ import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
+import alsistemas.uaisentinela.launcher.LauncherModuleRequest
 import alsistemas.uaisentinela.meucelular.BatteryReader
 import alsistemas.uaisentinela.meucelular.BatteryWatchService
 import io.flutter.plugin.common.MethodChannel
@@ -91,6 +92,7 @@ class MainActivity : FlutterActivity() {
     private val lanScanSupport by lazy { LanScanSupport(this) }
     private var media3RtspViews: Media3RtspPlatformViewFactory? = null
     private val compassChannelName = "uaisentinela/compass"
+    private var launcherModulesChannel: MethodChannel? = null
     private var pendingNotificationPermission: MethodChannel.Result? = null
     private var pendingCameraPermission: MethodChannel.Result? = null
     private var pendingLocalNetworkPermission: MethodChannel.Result? = null
@@ -140,6 +142,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
+        launcherModulesChannel?.invokeMethod("available", null)
         media3RtspViews?.resumeAll()
         volumeControlStream = AudioManager.STREAM_MUSIC
         window.decorView.post { MonitorSystemUi.apply(window, monitorFullscreen) }
@@ -151,6 +154,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        launcherModulesChannel?.setMethodCallHandler(null)
+        launcherModulesChannel = null
         media3RtspViews?.disposeAll()
         media3RtspViews = null
         lanScanSupport.multicast(false)
@@ -170,6 +175,7 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("resume_monitor", false)) resumeMonitorRequested = true
+        launcherModulesChannel?.invokeMethod("available", null)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -294,6 +300,13 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+
+        launcherModulesChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LauncherModuleRequest.CHANNEL)
+        launcherModulesChannel?.setMethodCallHandler { call, result ->
+            if (call.method == "take") {
+                result.success(LauncherModuleRequest.take(SystemClock.elapsedRealtime()))
+            } else result.notImplemented()
+        }
 
         // Instalador seguro das atualizações publicadas no GitHub Releases.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uaisentinela/updates")

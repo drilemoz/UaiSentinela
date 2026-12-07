@@ -42,6 +42,8 @@ internal object LauncherAppearanceDialog {
         val sizes = LauncherAppearance.sizes
         val columns = LauncherAppearance.columns
         val theme = choice("Tema do launcher", listOf("Mesmo do Sentinela", "Sistema", "Claro", "Escuro"), themes.indexOf(current.theme))
+        val styles = LauncherLayoutPolicy.styles
+        val style = choice("Estilo da tela inicial", listOf("Painel", "Compacto"), styles.indexOf(current.layoutStyle))
         val icons = choice("Tamanho dos ícones", sizes.map { "$it dp" }, sizes.indexOf(current.iconSize))
         val columnLabels = columns.map { if (it == 0) "Automático" else "$it colunas (até)" }
         val home = choice("Colunas dos favoritos", columnLabels, columns.indexOf(current.homeColumns))
@@ -57,7 +59,7 @@ internal object LauncherAppearanceDialog {
             .setPositiveButton("Salvar") { _, _ ->
                 onSave(LauncherAppearance(themes[theme.selectedItemPosition], sizes[icons.selectedItemPosition],
                     columns[home.selectedItemPosition], columns[drawer.selectedItemPosition], labels.isChecked,
-                    dock.isChecked, dockLabels.isChecked, dockBackground.isChecked, battery.isChecked))
+                    dock.isChecked, dockLabels.isChecked, dockBackground.isChecked, battery.isChecked, styles[style.selectedItemPosition]))
             }
             .setNeutralButton("Restaurar") { _, _ ->
                 AlertDialog.Builder(activity).setTitle("Restaurar aparência?")

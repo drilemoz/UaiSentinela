@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.413', build: 413);
+      AppBuildVersion(version: '1.0.418', build: 418);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.413', build: 413),
+      version: AppBuildVersion(version: '1.0.418', build: 418),
       changes: <String>[
-        'Modo Organizar na tela inicial, com arraste dos favoritos e do dock.',
-        'Reordenação persistente e cópia entre favoritos e dock, respeitando os limites de cada área.',
-        'Menu de ações preservado; arrastes locais cancelados ao sair do modo ou mudar a lista de aplicativos.',
+        'Tela inicial redesenhada com cartão de relógio, fundo em degradê e feedback de toque.',
+        'Estilos Painel e Compacto, com adaptação automática em janelas baixas.',
+        'Controles superiores roláveis e limitados à altura disponível, preservando espaço para a grade.',
       ],
     ),
   ]);

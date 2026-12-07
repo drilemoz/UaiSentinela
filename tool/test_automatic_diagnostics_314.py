@@ -33,7 +33,7 @@ class Diagnostics314Tests(unittest.TestCase):
         self.assertLess(main.index('FlutterError.onError'), main.index('await SystemUiService'))
         self.assertLess(main.index('PlatformDispatcher.instance.onError'), main.index('await SystemUiService'))
         app = (ROOT/'lib/app/app.dart').read_text()
-        self.assertIn('DiagnosticRecoveryHost(child: _StartupGate())', app)
+        self.assertIn('DiagnosticRecoveryHost(child: _StartupGate(onReady: _enableModuleRequests))', app)
         native = (ROOT/'tool/android/AppDiagnostics.kt').read_text()
         self.assertLess(native.index('putString("incidents", incidents.toString())'), native.index('startedAt = System.currentTimeMillis()'))
         self.assertIn('finally {', native)

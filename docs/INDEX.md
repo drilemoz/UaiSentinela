@@ -7,6 +7,7 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 ## Guias técnicos
 
 - [Migração para launcher nativo](LAUNCHER-MIGRATION.md)
+- [Preparação de sincronização AL Sistemas](AL-SISTEMAS-SYNC.md)
 
 - [ANDROID-SIGNING](ANDROID-SIGNING.md)
 - [MCRP_V1](MCRP_V1.md)
@@ -20,6 +21,12 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 - [TRANSMITTER_EXCLUSIVE_290](TRANSMITTER_EXCLUSIVE_290.md)
 
 ## Notas de release
+
+- [RELEASE-1.0.417](../RELEASE-1.0.417.md) · [Validação](../VALIDATION-1.0.417.md)
+
+- [RELEASE-1.0.416](../RELEASE-1.0.416.md) · [Validação](../VALIDATION-1.0.416.md)
+- [RELEASE-1.0.415](../RELEASE-1.0.415.md) · [Validação](../VALIDATION-1.0.415.md)
+- [RELEASE-1.0.414](../RELEASE-1.0.414.md) · [Validação](../VALIDATION-1.0.414.md)
 
 - [RELEASE-1.0.413](../RELEASE-1.0.413.md) · [Validação](../VALIDATION-1.0.413.md)
 

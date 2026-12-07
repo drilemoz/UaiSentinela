@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.content.res.ColorStateList
 import android.util.TypedValue
 import org.json.JSONObject
 import java.io.File
@@ -25,6 +27,13 @@ internal data class LauncherDesign(val dark: Boolean) {
             cornerRadius = dp(context, radius).toFloat()
             if (outlined) setStroke(dp(context, 1), border)
         }
+
+    fun interactive(context: Context, color: Int = raised, radius: Int = 14, outlined: Boolean = true) =
+        RippleDrawable(ColorStateList.valueOf((primary and 0x00FFFFFF) or 0x26000000),
+            shape(context, color, radius, outlined), shape(context, Color.WHITE, radius, false))
+
+    fun backdrop() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(raised, background, background))
 
     companion object {
         fun read(context: Context, appearance: LauncherAppearance = LauncherAppearance.read(context)): LauncherDesign {

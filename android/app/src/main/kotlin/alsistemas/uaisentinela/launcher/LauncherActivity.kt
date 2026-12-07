@@ -63,6 +63,11 @@ class LauncherActivity : Activity() {
     private lateinit var search: EditText
     private lateinit var adapter: AppsAdapter
     private lateinit var empty: TextView
+    private lateinit var widgetStrip: LauncherWidgetStrip
+    private lateinit var widgetConfig: LauncherWidgetConfig
+    private lateinit var folders: LauncherFolders
+    private lateinit var folderStrip: android.widget.HorizontalScrollView
+    private lateinit var folderRow: LinearLayout
     private lateinit var favorites: LauncherFavorites
     private lateinit var dock: LauncherDock
     private lateinit var dockPanel: LinearLayout
@@ -72,6 +77,7 @@ class LauncherActivity : Activity() {
     private lateinit var modeButton: Button
     private lateinit var sectionTitle: TextView
     private lateinit var updates: LauncherUpdateCenter
+    private lateinit var syncCenter: LauncherSyncCenter
     private var energyDialog: LauncherEnergyDialog? = null
     private lateinit var organizeButton: Button
     private var organizing = false
@@ -104,6 +110,7 @@ class LauncherActivity : Activity() {
         override fun run() {
             if (!active) return
             refreshTelemetry()
+            widgetStrip.refresh()
             handler.postDelayed(this, 15_000)
         }
     }
@@ -115,6 +122,7 @@ class LauncherActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         updates = LauncherUpdateCenter(this)
+        syncCenter = LauncherSyncCenter(this)
         icons = LauncherIcons(this, dp(appearance.iconSize).coerceIn(1, 256))
         val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -127,6 +135,8 @@ class LauncherActivity : Activity() {
             ContextCompat.registerReceiver(this, packageChanges, packages, ContextCompat.RECEIVER_NOT_EXPORTED)
             true
         }.getOrDefault(false)
+        widgetConfig = LauncherWidgetSettings.read(this)
+        folders = LauncherFolders(this)
         favorites = LauncherFavorites(this)
         dock = LauncherDock(this)
         drawer = savedInstanceState?.getBoolean("drawer") ?: false
@@ -144,6 +154,11 @@ class LauncherActivity : Activity() {
             return
         }
         refreshRole()
+        val nextWidgets = LauncherWidgetSettings.read(this)
+        if (nextWidgets != widgetConfig) {
+            widgetConfig = nextWidgets
+            widgetStrip.render(widgetConfig, drawer)
+        }
         handler.removeCallbacks(tick)
         handler.post(tick)
         loadApps()
@@ -154,6 +169,7 @@ class LauncherActivity : Activity() {
         cancelOrganizationDrag()
         if (organizing) setOrganizing(false)
         updates.onPause()
+        syncCenter.close()
         active = false
         energyDialog?.dialog?.dismiss()
         energyDialog = null
@@ -166,6 +182,7 @@ class LauncherActivity : Activity() {
 
     override fun onDestroy() {
         updates.destroy()
+        syncCenter.close()
         energyDialog?.dialog?.dismiss()
         energyDialog = null
         generation++
@@ -192,6 +209,8 @@ class LauncherActivity : Activity() {
     }
 
     private fun dp(value: Int) = LauncherDesign.dp(this, value)
+    private val compact: Boolean get() = LauncherLayoutPolicy.compact(appearance.layoutStyle, resources.configuration.screenHeightDp)
+    private fun gap() = if (compact) 6 else 10
     private fun label(value: String, size: Float, color: Int = design.text, bold: Boolean = false) =
         TextView(this).apply {
             text = value
@@ -205,7 +224,7 @@ class LauncherActivity : Activity() {
         isAllCaps = false
         textSize = 14f
         setTextColor(design.primary)
-        background = design.shape(this@LauncherActivity, design.raised)
+        background = design.interactive(this@LauncherActivity, design.raised)
         minHeight = dp(48)
         setPadding(dp(8), dp(8), dp(8), dp(8))
         setOnClickListener { onClick() }
@@ -223,13 +242,14 @@ class LauncherActivity : Activity() {
             isAppearanceLightNavigationBars = !design.dark
         }
         root = vertical().apply {
-            setBackgroundColor(design.background)
+            background = design.backdrop()
             isFocusableInTouchMode = true
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
-            view.setPadding(dp(16) + bars.left, dp(10) + bars.top, dp(16) + bars.right, dp(10) + maxOf(bars.bottom, keyboard.bottom))
+            val horizontal = dp(if (compact) 12 else 16)
+            view.setPadding(horizontal + bars.left, dp(gap()) + bars.top, horizontal + bars.right, dp(gap()) + maxOf(bars.bottom, keyboard.bottom))
             insets
         }
         setContentView(root)
@@ -242,7 +262,21 @@ class LauncherActivity : Activity() {
             val scroll = android.widget.ScrollView(this).apply { addView(controls) }
             root.addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(16) })
         } else {
-            root.addView(controls, LinearLayout.LayoutParams(-1, -2))
+            // Measure against actual available height, including IME and multi-window insets.
+            val scroll = object : android.widget.ScrollView(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val mode = View.MeasureSpec.getMode(heightMeasureSpec)
+                    val size = View.MeasureSpec.getSize(heightMeasureSpec)
+                    val bounded = if (mode == View.MeasureSpec.UNSPECIFIED || size <= 0) heightMeasureSpec
+                        else View.MeasureSpec.makeMeasureSpec(LauncherLayoutPolicy.controlLimit(size, compact), View.MeasureSpec.AT_MOST)
+                    super.onMeasure(widthMeasureSpec, bounded)
+                }
+            }.apply {
+                isFillViewport = false
+                isVerticalScrollBarEnabled = true
+                addView(controls)
+            }
+            root.addView(scroll, LinearLayout.LayoutParams(-1, -2))
         }
         val heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         modeButton = button("Aplicativos") { showDrawer(!drawer) }
@@ -253,24 +287,35 @@ class LauncherActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(52), dp(48)))
         add(heading)
         homePanel = vertical()
-        add(homePanel, 8)
-        clock = label("", 44f, bold = true)
-        date = label("", 14f, design.muted)
-        homePanel.addView(clock)
-        homePanel.addView(date)
+        add(homePanel, gap())
+        val hero = vertical().apply {
+            background = design.shape(this@LauncherActivity, design.surface, radius = 22)
+            setPadding(dp(14), dp(if (compact) 6 else 12), dp(14), dp(if (compact) 6 else 12))
+        }
+        clock = label("", if (compact) 32f else 44f, bold = true).apply {
+            setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+            minHeight = dp(48)
+            gravity = Gravity.CENTER_VERTICAL
+            contentDescription = "Relógio; abrir aplicativos"
+        }
+        date = label("", 13f, design.muted)
+        hero.addView(clock)
+        hero.addView(date)
+        homePanel.addView(hero)
         battery = label("Lendo bateria…", 15f, bold = true).apply {
-            background = design.shape(this@LauncherActivity)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = design.interactive(this@LauncherActivity, design.surface, radius = 16)
+            setPadding(dp(14), dp(gap()), dp(14), dp(gap()))
+            minimumHeight = dp(48)
             isFocusable = true
             setOnClickListener { showEnergy() }
         }
         battery.visibility = if (appearance.showBattery) View.VISIBLE else View.GONE
-        homePanel.addView(battery, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        homePanel.addView(battery, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
         val actions = LinearLayout(this)
         actions.addView(button("Abrir Sentinela") { openSentinela() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         role = button("Definir início") { requestHome() }
         actions.addView(role, LinearLayout.LayoutParams(0, -2, 1f))
-        homePanel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        homePanel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
         search = EditText(this).apply {
             hint = "Buscar aplicativos"
             setSingleLine(true)
@@ -282,13 +327,13 @@ class LauncherActivity : Activity() {
             minHeight = dp(48)
             setText(query)
         }
-        add(search, 10)
+        add(search, gap())
         sectionTitle = label("Favoritos", 15f, design.muted, true)
         val sectionRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         sectionRow.addView(sectionTitle, LinearLayout.LayoutParams(0, -2, 1f))
         organizeButton = button("Organizar") { setOrganizing(!organizing) }
         sectionRow.addView(organizeButton, LinearLayout.LayoutParams(-2, -2))
-        add(sectionRow, 12)
+        add(sectionRow, gap())
         empty = label("Carregando aplicativos…", 14f, design.muted)
         add(empty, 6)
         adapter = AppsAdapter()
@@ -296,7 +341,7 @@ class LauncherActivity : Activity() {
             numColumns = GridView.AUTO_FIT
             columnWidth = tileWidth()
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
-            verticalSpacing = dp(8)
+            verticalSpacing = dp(if (compact) 4 else 8)
             horizontalSpacing = dp(4)
             gravity = Gravity.CENTER
             adapter = this@LauncherActivity.adapter
@@ -324,16 +369,27 @@ class LauncherActivity : Activity() {
         val workspace = vertical()
         root.addView(workspace, if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
             else LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        widgetStrip = LauncherWidgetStrip(this, design, { showEnergy() }, { updates.show() }, ::openModule, { syncCenter.show() }) { intent ->
+            launchSafely(intent, "Configurações indisponíveis")
+        }
+        workspace.addView(widgetStrip.view, LinearLayout.LayoutParams(-1, -2))
+        folderRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        folderStrip = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(folderRow, android.widget.FrameLayout.LayoutParams(-2, -2))
+        }
+        workspace.addView(folderStrip, LinearLayout.LayoutParams(-1, -2))
         workspace.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
         dockPanel = vertical().apply {
             background = if (appearance.dockBackground) design.shape(this@LauncherActivity) else null
-            setPadding(dp(6), dp(5), dp(6), dp(5))
+            setPadding(dp(6), dp(if (compact) 3 else 7), dp(6), dp(if (compact) 3 else 7))
         }
         dockRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
         dockRow.setOnDragListener { _, event -> handleOrganizationDrop(event, Area.DOCK) }
         dockPanel.addView(dockRow, LinearLayout.LayoutParams(-1, -2))
         workspace.addView(dockPanel, LinearLayout.LayoutParams(-1, -2))
         gestureHandle = label("", 13f, design.muted, true).apply {
+            background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, radius = 16, outlined = false)
             gravity = Gravity.CENTER
             minHeight = dp(48)
             isFocusable = true
@@ -415,6 +471,7 @@ class LauncherActivity : Activity() {
         gestureHandle.text = if (drawer) "⌄  Início" else "⌃  Todos os aplicativos"
         gestureHandle.contentDescription = if (drawer) "Voltar ao início; deslize para baixo" else "Abrir aplicativos; deslize para cima"
         updateBackCallback(drawer)
+        widgetStrip.render(widgetConfig, drawer)
         filterApps()
     }
 
@@ -453,6 +510,7 @@ class LauncherActivity : Activity() {
             else favorites.components().mapNotNull { key -> appsByComponent[key] }
         adapter.notifyDataSetChanged()
         renderDock()
+        renderFolders()
         empty.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
         empty.text = when {
             !loaded -> "Carregando aplicativos…"
@@ -511,6 +569,7 @@ class LauncherActivity : Activity() {
             val tile = vertical().apply {
                 gravity = Gravity.CENTER
                 minimumHeight = dp(56)
+                background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, radius = 14, outlined = false)
                 isFocusable = true
                 contentDescription = app.label
                 addView(ImageView(this@LauncherActivity).apply {
@@ -604,6 +663,102 @@ class LauncherActivity : Activity() {
         return true
     }
 
+    private fun renderFolders() {
+        val values = if (drawer) emptyList() else folders.all()
+        folderStrip.visibility = if (values.isEmpty()) View.GONE else View.VISIBLE
+        folderRow.removeAllViews()
+        values.forEach { folder ->
+            val tile = button("▦  ${folder.name} (${folder.members.size})") {
+                if (organizing) manageFolder(folder.id) else openFolder(folder.id)
+            }.apply {
+                maxWidth = dp(220)
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                contentDescription = "Pasta ${folder.name}, ${folder.members.size} atalhos"
+                setOnLongClickListener { manageFolder(folder.id); true }
+            }
+            folderRow.addView(tile, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6); bottomMargin = dp(6) })
+        }
+    }
+
+    private fun folderNameDialog(existing: LauncherFolder? = null, app: LauncherApp? = null) {
+        val input = EditText(this).apply {
+            hint = "Nome da pasta"
+            setSingleLine(true)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(LauncherFolderPolicy.MAX_NAME))
+            setText(existing?.name.orEmpty())
+            setSelection(text.length)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (existing == null) "Nova pasta" else "Renomear pasta")
+            .setView(input).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = input.text.toString()
+                val ok = if (existing == null) folders.create(name, app?.component) else folders.rename(existing.id, name)
+                if (ok) { dialog.dismiss(); filterApps() }
+                else input.error = "Nome inválido, repetido ou limite de 12 pastas atingido"
+            }
+        }
+        dialog.show()
+    }
+
+    private fun addToFolder(app: LauncherApp) {
+        val values = folders.all()
+        val options = values.map { "${it.name} (${it.members.size})" } + "Criar nova pasta"
+        AlertDialog.Builder(this).setTitle("Adicionar ${app.label} à pasta")
+            .setItems(options.toTypedArray()) { _, which ->
+                if (which == values.size) folderNameDialog(app = app)
+                else if (folders.add(values[which].id, app.component)) {
+                    filterApps()
+                    Toast.makeText(this, "Atalho na pasta ${values[which].name}", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this, "Pasta cheia ou indisponível", Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Cancelar", null).show()
+    }
+
+    private fun folderMemberLabel(key: String): String {
+        val component = ComponentName.unflattenFromString(key)
+        return component?.let { appsByComponent[it]?.label } ?: "${component?.packageName ?: key} (indisponível)"
+    }
+
+    private fun openFolder(id: String) {
+        val folder = folders.all().firstOrNull { it.id == id } ?: return
+        val builder = AlertDialog.Builder(this).setTitle(folder.name)
+        if (folder.members.isEmpty()) builder.setMessage("Pasta vazia. Pressione um aplicativo na gaveta e escolha Adicionar à pasta.")
+        else builder.setItems(folder.members.map(::folderMemberLabel).toTypedArray()) { _, which ->
+            val app = ComponentName.unflattenFromString(folder.members[which])?.let { appsByComponent[it] }
+            if (app != null) launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+            else Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
+        }
+        builder.setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null).show()
+    }
+
+    private fun manageFolder(id: String) {
+        val values = folders.all()
+        val folder = values.firstOrNull { it.id == id } ?: return
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        actions.add("Abrir pasta" to { openFolder(id) })
+        actions.add("Renomear" to { folderNameDialog(existing = folder) })
+        if (folder.members.isNotEmpty()) actions.add("Remover atalho" to {
+            AlertDialog.Builder(this).setTitle("Remover atalho de ${folder.name}")
+                .setItems(folder.members.map(::folderMemberLabel).toTypedArray()) { _, which ->
+                    folders.remove(id, folder.members[which]); filterApps(); manageFolder(id)
+                }.setNegativeButton("Cancelar", null).show()
+        })
+        val index = values.indexOf(folder)
+        if (index > 0) actions.add("Mover pasta para antes" to { folders.move(id, -1); filterApps() })
+        if (index < values.lastIndex) actions.add("Mover pasta para depois" to { folders.move(id, 1); filterApps() })
+        actions.add("Excluir pasta" to {
+            AlertDialog.Builder(this).setTitle("Excluir ${folder.name}?")
+                .setMessage("Somente a pasta e seus atalhos serão removidos. Aplicativos, favoritos e dock serão preservados.")
+                .setPositiveButton("Excluir") { _, _ -> folders.delete(id); filterApps() }
+                .setNegativeButton("Cancelar", null).show()
+        })
+        AlertDialog.Builder(this).setTitle(folder.name).setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+            actions[which].second()
+        }.setNegativeButton("Fechar", null).show()
+    }
+
     private fun showAppActions(app: LauncherApp) {
         val pinned = favorites.contains(app.component)
         val docked = app.component in dock.components()
@@ -614,6 +769,7 @@ class LauncherActivity : Activity() {
         actions.add((if (docked) "Remover do dock" else "Adicionar ao dock") to {
             if (!dock.toggle(app.component)) Toast.makeText(this, "Limite de 4 aplicativos no dock", Toast.LENGTH_SHORT).show()
         })
+        actions.add("Adicionar à pasta" to { addToFolder(app) })
         val fi = favorites.components().indexOf(app.component)
         if (fi > 0) actions.add("Favoritos: mover para antes" to { favorites.move(app.component, -1) })
         if (fi >= 0 && fi < favorites.components().lastIndex) actions.add("Favoritos: mover para depois" to { favorites.move(app.component, 1) })
@@ -630,7 +786,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun showLauncherSettings() {
-        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações")
+        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas")
         AlertDialog.Builder(this).setTitle("Tela inicial").setItems(actions) { _, which ->
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance) { next ->
@@ -641,6 +797,14 @@ class LauncherActivity : Activity() {
                 3 -> openSentinela()
                 5 -> showEnergy()
                 6 -> updates.show()
+                7 -> folderNameDialog()
+                8 -> LauncherWidgetSettings.show(this, widgetConfig) { next ->
+                    LauncherWidgetSettings.save(this, next)
+                    widgetConfig = next
+                    widgetStrip.render(widgetConfig, drawer)
+                }
+                9 -> showModules()
+                10 -> syncCenter.show()
                 4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
                     .setMessage("Os favoritos e aplicativos instalados serão preservados.")
                     .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
@@ -667,7 +831,33 @@ class LauncherActivity : Activity() {
     }
 
     private fun openHomeSettings() = launchSafely(Intent(Settings.ACTION_HOME_SETTINGS), "Abra os aplicativos padrão nos Ajustes do Android")
-    private fun openSentinela() = launchSafely(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "Não foi possível abrir o Sentinela")
+    private fun openSentinela() {
+        LauncherModuleRequest.clear()
+        launchSafely(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "Não foi possível abrir o Sentinela")
+    }
+
+    private fun showModules() {
+        val modules = LauncherModule.values()
+        val labels = listOf("Energia (nativo)", "Atualizações (nativo)") + modules.map { it.label }
+        AlertDialog.Builder(this).setTitle("Módulos do Sentinela")
+            .setItems(labels.toTypedArray()) { _, index ->
+                when (index) {
+                    0 -> showEnergy()
+                    1 -> updates.show()
+                    else -> modules.getOrNull(index - 2)?.let(::openModule)
+                }
+            }.setNegativeButton("Fechar", null).show()
+    }
+
+    private fun openModule(module: LauncherModule) {
+        LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime())
+        runCatching {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure {
+            LauncherModuleRequest.clear()
+            Toast.makeText(this, "Não foi possível abrir ${module.label}", Toast.LENGTH_SHORT).show()
+        }
+    }
     private fun launchSafely(intent: Intent, message: String) {
         runCatching { startActivity(intent) }.onFailure { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
     }
@@ -675,6 +865,7 @@ class LauncherActivity : Activity() {
     private fun refreshTelemetry() {
         val now = Date()
         clock.text = android.text.format.DateFormat.getTimeFormat(this).format(now)
+        clock.contentDescription = "${clock.text}; abrir aplicativos"
         date.text = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
         if (energyDialog == null && (!appearance.showBattery || drawer)) return
         val snapshot = runCatching { BatteryReader.snapshot(this) }.getOrNull()
@@ -704,7 +895,9 @@ class LauncherActivity : Activity() {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val tile = (convertView as? LinearLayout) ?: vertical().apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(4), dp(6), dp(4), dp(6))
+                background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, radius = 14, outlined = false)
+                minimumHeight = dp(48)
+                setPadding(dp(4), dp(if (compact) 3 else 6), dp(4), dp(if (compact) 3 else 6))
                 addView(ImageView(this@LauncherActivity), LinearLayout.LayoutParams(dp(appearance.iconSize), dp(appearance.iconSize)))
                 addView(label("", 12f).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
             }

@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'launcher_module_routes.dart';
 
 import '../core/uaisentinela_design.dart';
 import '../screens/access_guide_screen.dart';
@@ -39,23 +42,91 @@ class UaiSentinelaApp extends StatefulWidget {
 class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
   bool _checkingForeground = false;
+  static const _moduleChannel = MethodChannel('uaisentinela/launcher_modules');
+  bool _moduleReady = false;
+  bool _checkingModule = false;
+  bool _moduleCheckAgain = false;
+  MaterialPageRoute<void>? _moduleRoute;
+
+  void _enableModuleRequests() {
+    _moduleReady = true;
+    unawaited(_checkModuleRequest());
+  }
+
+  Future<void> _checkModuleRequest() async {
+    if (!mounted || !_moduleReady ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    if (_checkingModule) {
+      _moduleCheckAgain = true;
+      return;
+    }
+    _checkingModule = true;
+    try {
+      final id = await _moduleChannel.invokeMethod<String>('take');
+      if (id == null || !mounted) return;
+      final screen = launcherModuleScreen(id);
+      if (screen == null) return;
+      final completed = await NativePlatformService.instance.onboardingCompleted();
+      if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+      final navigator = _navigatorKey.currentState;
+      if (navigator == null || !completed) return;
+      // Do not bypass role selection, monitor mode or transmitter isolation.
+      if (AppLaunchModeService.instance.mode != AppLaunchMode.normal ||
+          TransmitterExclusivePolicy.enabled) {
+        ScaffoldMessenger.maybeOf(navigator.context)?.showSnackBar(
+          const SnackBar(content: Text('Atalhos dos módulos disponíveis no modo normal.')),
+        );
+        return;
+      }
+      final name = 'launcher-module/$id';
+      if (_moduleRoute?.isCurrent == true && _moduleRoute?.settings.name == name) return;
+      final route = MaterialPageRoute<void>(
+        settings: RouteSettings(name: name),
+        builder: (_) => screen,
+      );
+      _moduleRoute = route;
+      // Keep the existing stack, including any unsaved editor state.
+      unawaited(navigator.push<void>(route).then<void>((_) {
+        if (identical(_moduleRoute, route)) _moduleRoute = null;
+      }));
+    } on MissingPluginException {
+      // Non-Android platforms and tests have no launcher bridge.
+    } on PlatformException {
+      // A failed bridge must not block normal startup.
+    } finally {
+      _checkingModule = false;
+      if (_moduleCheckAgain) {
+        _moduleCheckAgain = false;
+        unawaited(_checkModuleRequest());
+      }
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _moduleChannel.setMethodCallHandler((call) async {
+      if (call.method == 'available') unawaited(_checkModuleRequest());
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForeground());
   }
 
   @override
   void dispose() {
+    _moduleChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkForeground();
+    if (state == AppLifecycleState.resumed) {
+      _checkForeground();
+      unawaited(_checkModuleRequest());
+    }
   }
 
   void _checkForeground() {
@@ -122,7 +193,7 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
         themeMode: appearance.themeMode,
         theme: _theme(brightness: Brightness.light, seed: appearance.seedColor),
         darkTheme: _theme(brightness: Brightness.dark, seed: appearance.seedColor),
-        home: const DiagnosticRecoveryHost(child: _StartupGate()),
+        home: DiagnosticRecoveryHost(child: _StartupGate(onReady: _enableModuleRequests)),
       ),
     );
   }
@@ -130,7 +201,9 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
 
 
 class _StartupGate extends StatefulWidget {
-  const _StartupGate();
+  const _StartupGate({required this.onReady});
+
+  final VoidCallback onReady;
 
   @override
   State<_StartupGate> createState() => _StartupGateState();
@@ -197,6 +270,10 @@ class _StartupGateState extends State<_StartupGate> {
       _apiSetupPending = apiSetupPending;
       _launchMode = launchMode;
       _launchModeLoaded = true;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onReady();
     });
 
     final initialSection = switch (launchMode) {

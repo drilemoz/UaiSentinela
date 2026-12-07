@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 python3 tool/check_release_consistency.py
 python3 tool/check_version_sync.py
+# Native launcher regression contracts.
+python3 -m unittest discover -s tool -p "test_launcher_*.py" -q
 # Logical sources for legacy grep checks; actual files stay modular.
 SOURCE_CHECK_DIR="$(mktemp -d)"
 trap 'rm -rf "$SOURCE_CHECK_DIR"' EXIT

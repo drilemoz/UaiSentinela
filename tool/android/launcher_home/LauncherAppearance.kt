@@ -13,6 +13,7 @@ internal data class LauncherAppearance(
     val dockLabels: Boolean = true,
     val dockBackground: Boolean = true,
     val showBattery: Boolean = true,
+    val layoutStyle: String = "panel",
 ) {
     fun save(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -20,7 +21,7 @@ internal data class LauncherAppearance(
             .putInt("homeColumns", homeColumns).putInt("drawerColumns", drawerColumns)
             .putBoolean("showLabels", showLabels).putBoolean("showDock", showDock)
             .putBoolean("dockLabels", dockLabels).putBoolean("dockBackground", dockBackground)
-            .putBoolean("showBattery", showBattery).apply()
+            .putBoolean("showBattery", showBattery).putString("layoutStyle", layoutStyle).apply()
     }
 
     companion object {
@@ -45,6 +46,7 @@ internal data class LauncherAppearance(
                 dockLabels = runCatching { prefs.getBoolean("dockLabels", true) }.getOrDefault(true),
                 dockBackground = runCatching { prefs.getBoolean("dockBackground", true) }.getOrDefault(true),
                 showBattery = runCatching { prefs.getBoolean("showBattery", true) }.getOrDefault(true),
+                layoutStyle = LauncherLayoutPolicy.normalize(runCatching { prefs.getString("layoutStyle", "panel") }.getOrNull()),
             )
         }
 
