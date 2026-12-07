@@ -16,6 +16,7 @@ class AppearanceSettingsService extends ChangeNotifier {
   AppAccentColor _accentColor = AppAccentColor.turquoise;
   File? _file;
   bool _initialized = false;
+  Future<void> _writeQueue = Future<void>.value();
 
   AppThemePreference get themePreference => _themePreference;
   AppAccentColor get accentColor => _accentColor;
@@ -63,6 +64,7 @@ class AppearanceSettingsService extends ChangeNotifier {
   }
 
   Future<void> setThemePreference(AppThemePreference value) async {
+    await initialize();
     if (_themePreference == value) return;
     _themePreference = value;
     notifyListeners();
@@ -70,25 +72,62 @@ class AppearanceSettingsService extends ChangeNotifier {
   }
 
   Future<void> setAccentColor(AppAccentColor value) async {
+    await initialize();
     if (_accentColor == value) return;
     _accentColor = value;
     notifyListeners();
     await _persist();
   }
 
-  Future<void> _persist() async {
+  Future<Map<String, Object?>> exportPortableAppearance() async {
     await initialize();
+    return <String, Object?>{
+      'version': 1,
+      'theme': _themePreference.name,
+      'accent': _accentColor.name,
+    };
+  }
+
+  static void validatePortableAppearance(Map<String, dynamic> raw) {
+    if (raw['version'] != 1 ||
+        !AppThemePreference.values.any((value) => value.name == raw['theme']) ||
+        !AppAccentColor.values.any((value) => value.name == raw['accent'])) {
+      throw const FormatException('Aparência incompatível.');
+    }
+  }
+
+  Future<void> importPortableAppearance(Map<String, dynamic> raw) async {
+    validatePortableAppearance(raw);
+    await initialize();
+    final oldTheme = _themePreference;
+    final oldAccent = _accentColor;
+    _themePreference = AppThemePreference.values.byName(raw['theme'] as String);
+    _accentColor = AppAccentColor.values.byName(raw['accent'] as String);
+    try {
+      await _persist();
+    } catch (_) {
+      _themePreference = oldTheme;
+      _accentColor = oldAccent;
+      rethrow;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persist() {
+    final snapshot = jsonEncode(<String, Object?>{
+      'version': 1,
+      'theme': _themePreference.name,
+      'accent': _accentColor.name,
+    });
     final file = _file!;
-    final temp = File('${file.path}.tmp');
-    await temp.writeAsString(
-      jsonEncode(<String, Object?>{
-        'version': 1,
-        'theme': _themePreference.name,
-        'accent': _accentColor.name,
-      }),
-      flush: true,
-    );
-    if (await file.exists()) await file.delete();
-    await temp.rename(file.path);
+    // Serialize writes and replace the file atomically on Android. The HOME
+    // never reads an intermediate empty file or writes this shared preference.
+    final pending = _writeQueue.then((_) async {
+      final temp = File('${file.path}.tmp');
+      await temp.writeAsString(snapshot, flush: true);
+      await temp.rename(file.path);
+    });
+    _writeQueue = pending.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return pending;
   }
 }

@@ -255,6 +255,17 @@ class DiagnosticReport {
     if (recordedUi == 0) buffer.writeln('Nenhuma interação de interface persistida.');
     buffer.writeln('Regiões de toque são aproximadas. Entradas de texto e teclado não são gravados.');
 
+    buffer.writeln('\n=== HOME E CICLO DE VIDA ===');
+    buffer.writeln('Observação do próprio processo, não de aplicativos externos.');
+    if (automaticDiagnostics['recoveryBlocked'] == true) {
+      buffer.writeln('Recuperação incompleta: evidências anteriores preservadas; gravação suspensa nesta sessão.');
+    }
+    final home = automaticDiagnostics['home'];
+    if (home is Map && home.isNotEmpty) {
+      buffer.writeln('Último estado HOME observado: ${jsonEncode(home)}');
+    } else {
+      buffer.writeln('Estado HOME não observado nesta sessão.');
+    }
     buffer..writeln('\n=== DIAGNÓSTICO AUTOMÁTICO / SESSÕES ===')
       ..writeln(const JsonEncoder.withIndent('  ').convert(automaticDiagnostics));
     return DiagnosticRedactor.text(buffer.toString());

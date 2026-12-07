@@ -53,11 +53,19 @@ class UaiSentinelaTheme {
     final surface = dark ? UaiSentinelaColors.surfaceDark : Colors.white;
     final raised = dark ? UaiSentinelaColors.surfaceRaisedDark : const Color(0xFFEAF1F8);
     final strong = dark ? UaiSentinelaColors.surfaceStrongDark : const Color(0xFFDDE8F3);
-    final primary = dark ? UaiSentinelaColors.cyan : const Color(0xFF006FA8);
+    // Same semantic primary palette as the native HOME. Other Material
+    // roles remain generated from the selected seed.
+    final primary = switch (seed.toARGB32()) {
+      0xFF3B82F6 => dark ? UaiSentinelaColors.cyan : const Color(0xFF006FA8),
+      0xFF8B5CF6 => dark ? const Color(0xFFD0BCFF) : const Color(0xFF6545B0),
+      0xFFF59E0B => dark ? const Color(0xFFFFB84D) : const Color(0xFF965000),
+      _ => dark ? const Color(0xFF53DCC8) : const Color(0xFF006B60),
+    };
     final secondary = dark ? UaiSentinelaColors.blue : const Color(0xFF315BC8);
 
     final scheme = baseScheme.copyWith(
       primary: primary,
+      onPrimary: dark ? const Color(0xFF06111E) : Colors.white,
       secondary: secondary,
       tertiary: UaiSentinelaColors.green,
       surface: surface,

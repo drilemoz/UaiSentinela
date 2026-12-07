@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -216,7 +215,7 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
       return null;
     }
     _lastAutomaticCheck = now;
-    await check();
+    await check(force: false);
     final release = latest;
     if (status == UaiSentinelaUpdateStatus.available &&
         release != null && _dismissedVersion != release.tag) {
@@ -229,32 +228,16 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
     _dismissedVersion = release.tag;
   }
 
-  Future<void> check() async {
+  Future<void> check({bool force = true}) async {
     if (status == UaiSentinelaUpdateStatus.checking || downloading) return;
     status = UaiSentinelaUpdateStatus.checking;
     message = null;
     notifyListeners();
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
-      final uri = Uri.https('api.github.com',
-          '/repos/${UaiSentinelaGitHubReleasePolicy.repository}/releases',
-          const {'per_page': '20'});
-      final request = await client.getUrl(uri).timeout(const Duration(seconds: 10));
-      request.headers.set(HttpHeaders.userAgentHeader, 'UaiSentinela/${AppMetadata.version}');
-      request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
-      final response = await request.close().timeout(const Duration(seconds: 12));
-      if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('GitHub respondeu HTTP ${response.statusCode}');
-      }
-      final bytes = BytesBuilder(copy: false);
-      await for (final part in response.timeout(const Duration(seconds: 12))) {
-        bytes.add(part);
-        if (bytes.length > UaiSentinelaGitHubReleasePolicy.maxResponseBytes) {
-          throw const FormatException('Resposta do GitHub muito grande');
-        }
-      }
+      final body = await _native.invokeMethod<String>('releaseBody', {'force': force});
+      if (body == null) throw const FormatException('Resposta vazia do GitHub');
       final release = UaiSentinelaGitHubReleasePolicy.newest(
-        utf8.decode(bytes.takeBytes()),
+        body,
         supportedAbis: await _readSupportedAbis(),
       );
       latest = release;
@@ -264,7 +247,6 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
       status = UaiSentinelaUpdateStatus.error;
       message = _errorMessage(error);
     } finally {
-      client.close(force: true);
       notifyListeners();
     }
   }

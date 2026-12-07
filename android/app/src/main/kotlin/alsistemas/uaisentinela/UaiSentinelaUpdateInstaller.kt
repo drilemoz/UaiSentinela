@@ -10,6 +10,8 @@ import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import alsistemas.uaisentinela.launcher.LauncherUpdateClient
+import java.util.concurrent.Executors
 import java.io.File
 import java.security.MessageDigest
 
@@ -18,6 +20,8 @@ internal object UaiSentinelaUpdateInstaller {
     private const val authoritySuffix = ".updates"
     private const val apkName = "uaisentinela-update.apk"
     private const val maxBytes = 600L * 1024L * 1024L
+
+    private val releaseWorker = Executors.newSingleThreadExecutor()
 
     fun handle(activity: FlutterActivity, call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -28,6 +32,16 @@ internal object UaiSentinelaUpdateInstaller {
                     result.success(null)
                 } catch (error: Exception) {
                     result.error("browser", "Não foi possível abrir o GitHub.", null)
+                }
+            }
+            "releaseBody" -> {
+                val force = call.argument<Boolean>("force") == true
+                releaseWorker.execute {
+                    try {
+                        result.success(LauncherUpdateClient.releases(force))
+                    } catch (error: Exception) {
+                        result.error("release_query", "Não foi possível consultar o GitHub.", null)
+                    }
                 }
             }
             "supportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())

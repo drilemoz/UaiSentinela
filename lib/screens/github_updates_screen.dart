@@ -22,7 +22,7 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> {
   void initState() {
     super.initState();
     if (_updates.status == UaiSentinelaUpdateStatus.idle) {
-      unawaited(_updates.check());
+      unawaited(_updates.check(force: false));
     }
   }
 

@@ -11,7 +11,7 @@ import android.text.format.DateFormat
 import java.util.Date
 
 /** Uses the HOME telemetry tick; never starts Flutter, a service or a second timer. */
-internal class LauncherEnergyDialog(private val activity: Activity, private val design: LauncherDesign, private val refresh: () -> Unit, openSettings: () -> Unit) {
+internal class LauncherEnergyDialog(private val activity: Activity, private val design: LauncherDesign, private val refresh: () -> Unit, openSettings: () -> Unit, private val openDevice: () -> Unit) {
     private fun dp(n: Int) = LauncherDesign.dp(activity, n)
     private val body = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -30,6 +30,11 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
         text = "A potência é líquida no terminal da bateria, não a produção do painel solar. A previsão varia conforme o consumo."
     }
     private val updated = label(12f, design.muted)
+    private val fullModule = android.widget.Button(activity).apply {
+        text = "Abrir Meu celular — histórico e testes"
+        setAllCaps(false)
+        body.addView(this, LinearLayout.LayoutParams(-1, -2))
+    }
     val dialog: AlertDialog = AlertDialog.Builder(activity).setTitle("Energia do celular")
         .setView(ScrollView(activity).apply { addView(body) })
         .setPositiveButton("Fechar", null)
@@ -38,6 +43,7 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
         .create()
     fun show() {
         dialog.show()
+        fullModule.setOnClickListener { dialog.dismiss(); openDevice() }
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { refresh() }
     }
     fun render(reading: LauncherEnergyReading, timestamp: Long?) {

@@ -1,5 +1,6 @@
 package alsistemas.uaisentinela.launcher
 
+import android.os.SystemClock
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -19,10 +20,17 @@ internal object LauncherUpdateClient {
         connectTimeout = 10_000
         readTimeout = 15_000
         instanceFollowRedirects = false
-        setRequestProperty("User-Agent", "UaiSentinela/Launcher")
+        setRequestProperty("User-Agent", "UaiSentinela/Android")
         setRequestProperty("Accept-Encoding", "identity")
     }
-    fun check(installed: LauncherUpdatePolicy.Version, abis: List<String>): LauncherRelease? {
+    private val sharedQuery = SharedReleaseQuery(SystemClock::elapsedRealtime, ::fetchReleaseBody)
+
+    fun releases(force: Boolean = false): String = sharedQuery.query(force, SystemClock.elapsedRealtime())
+
+    fun check(installed: LauncherUpdatePolicy.Version, abis: List<String>): LauncherRelease? =
+        select(JSONArray(releases()), installed, abis)
+
+    private fun fetchReleaseBody(): String {
         val c = connection(URI("https://api.github.com/repos/${policy.repository}/releases?per_page=20"))
         try {
             c.setRequestProperty("Accept", "application/vnd.github+json")
@@ -37,7 +45,7 @@ internal object LauncherUpdateClient {
                     body.write(buffer, 0, n)
                 }
             }
-            return select(JSONArray(body.toString("UTF-8")), installed, abis)
+            return body.toString("UTF-8")
         } finally { c.disconnect() }
     }
     internal fun select(entries: JSONArray, installed: LauncherUpdatePolicy.Version, abis: List<String>): LauncherRelease? {

@@ -36,6 +36,9 @@ internal object AppDiagnostics {
     private var session = ""
     private var unhandled = false
     private var recoveryNeedsSaving = false
+    private var recoveryBlocked = false
+    private var recoveredFatalKeys = emptyList<String>()
+    private var recoveredUiKeys = emptyList<String>()
     private var persistenceOk = true
     private var recoveryReady = false
     private var recoveryError: String? = null
@@ -55,6 +58,13 @@ internal object AppDiagnostics {
     @Volatile private var launcherStageAt = 0L
     private val activityStates = java.util.IdentityHashMap<Activity, String>() // main thread only
     @Volatile private var activitySnapshot = "none"
+    @Volatile private var homeSnapshot = "{}"
+
+    fun homeState(roleHeld: Boolean?, isDefault: Boolean, known: Boolean, taskRoot: Boolean) {
+        homeSnapshot = JSONObject().put("at", System.currentTimeMillis())
+            .put("roleHeld", roleHeld ?: JSONObject.NULL).put("isDefault", isDefault)
+            .put("resolvedKnown", known).put("taskRoot", taskRoot).toString()
+    }
 
     fun launcherStage(stage: String) {
         lastLauncherStage = stage
@@ -74,7 +84,7 @@ internal object AppDiagnostics {
         if (state == "destroyed") activityStates.remove(activity) else activityStates[activity] = state
         activitySnapshot = activityStates.entries.map { "${it.key.javaClass.simpleName}=${it.value}" }
             .sorted().joinToString(", ").ifEmpty { "none" }
-        event("launcher-lifecycle", "$name:$state")
+        event("launcher-lifecycle", "$name:$state root=${activity.isTaskRoot} changingConfig=${activity.isChangingConfigurations} finishing=${activity.isFinishing}")
     }
     private val prefs get() = app.getSharedPreferences("automatic_diagnostics_v314", Context.MODE_PRIVATE)
     private val incidentPrefs get() = app.getSharedPreferences("automatic_incidents_v314", Context.MODE_PRIVATE)
@@ -85,10 +95,10 @@ internal object AppDiagnostics {
     fun checkpointUiAction(detail: String) {
         if (!::app.isInitialized) return
         runCatching {
-            uiPrefs.edit().putString("last", JSONObject()
-                .put("at", System.currentTimeMillis())
-                .put("session", session)
-                .put("detail", DiagnosticPolicy.safe(detail, 256)).toString()).commit()
+            val checkpoint = JSONObject().put("at", System.currentTimeMillis())
+                .put("session", session).put("detail", DiagnosticPolicy.safe(detail, 256)).toString()
+            uiPrefs.edit().putString("last", checkpoint)
+                .putString(DiagnosticPolicy.uiKey(session), checkpoint).commit()
         }
     }
 
@@ -111,7 +121,7 @@ internal object AppDiagnostics {
                     val trace = generateSequence(error) { it.cause }.take(4).joinToString("\nCaused by: ") {
                         it.javaClass.name + "\n" + it.stackTrace.take(35).joinToString("\n")
                     }
-                    crashPrefs.edit().putString("fatal", JSONObject()
+                    crashPrefs.edit().putString(DiagnosticPolicy.fatalKey(session), JSONObject()
                         .put("at", System.currentTimeMillis()).put("thread", DiagnosticPolicy.safe(thread.name, 100))
                         .put("trace", trace.take(12000)).put("launcherStage", lastLauncherStage)
                         .put("launcherStageAt", launcherStageAt).put("activities", activitySnapshot)
@@ -134,7 +144,10 @@ internal object AppDiagnostics {
         })
         worker.execute {
             try { recoverAndStart() }
-            catch (error: Exception) { recoveryError = DiagnosticPolicy.safe(error.javaClass.simpleName, 100) }
+            catch (error: Exception) {
+                recoveryBlocked = true; persistenceOk = false
+                recoveryError = DiagnosticPolicy.safe(error.javaClass.simpleName, 100)
+            }
             finally { recoveryReady = true }
         }
         worker.scheduleWithFixedDelay({ runCatching {
@@ -155,12 +168,19 @@ internal object AppDiagnostics {
     private fun recoverAndStart() {
         previous = json(prefs.getString("current", null))
         incidents = runCatching { JSONArray(incidentPrefs.getString("incidents", "[]")) }.getOrDefault(JSONArray())
-        val fatal = json(crashPrefs.getString("fatal", null))
+        // Capture only old keys; a new fatal write uses a different session key.
+        val oldFatal = crashPrefs.all.filterKeys { DiagnosticPolicy.isPriorFatalKey(it, session) }
+        recoveredFatalKeys = oldFatal.keys.toList()
+        val fatal = oldFatal.values.map { json(it as? String) }
+            .filter { it.has("at") && it.optLong("at") >= previous.optLong("startedAt") }
+            .maxByOrNull { it.optLong("at") } ?: JSONObject()
         val fatalSession = json(fatal.optString("session"))
         if (fatalSession.has("session")) previous = fatalSession
-        // Congela o último clique da sessão encerrada antes do próximo
-        // MaterialApp emitir eventos de navegação na sessão recém-aberta.
-        val lastUi = json(uiPrefs.getString("last", null))
+        // A new UI action cannot replace the checkpoint of the previous session.
+        val priorId = previous.optString("session")
+        val oldUi = uiPrefs.all
+        recoveredUiKeys = oldUi.keys.filter { DiagnosticPolicy.isPriorUiKey(it, session) }
+        val lastUi = json((oldUi[DiagnosticPolicy.uiKey(priorId)] ?: oldUi["last"]) as? String)
         if (previous.optString("session").isNotEmpty() &&
             lastUi.optString("session") == previous.optString("session")) {
             previous.put("lastUiActionBeforeExit", lastUi)
@@ -233,9 +253,27 @@ internal object AppDiagnostics {
         // Save frozen evidence BEFORE replacing the prior session or clearing fatal.
         val persisted = incidentPrefs.edit().putString("incidents", incidents.toString()).commit()
         recoveryNeedsSaving = !persisted
-        if (persisted) crashPrefs.edit().remove("fatal").commit()
+        persistenceOk = persisted
+        if (persisted) clearRecoveredEvidence()
         PhoneStreamDiagnostics.initialize(app)
-        sample()
+        runCatching { sample() }.onFailure { persistenceOk = false }
+    }
+
+    private fun clearRecoveredEvidence() {
+        // Remove exactly the keys captured during recovery, never the current session.
+        if (recoveredFatalKeys.isNotEmpty()) {
+            val edit = crashPrefs.edit()
+            recoveredFatalKeys.forEach { edit.remove(it) }
+            if (edit.commit()) recoveredFatalKeys = emptyList()
+        }
+    }
+
+    private fun clearRecoveredUi() {
+        if (recoveredUiKeys.isNotEmpty()) {
+            val edit = uiPrefs.edit()
+            recoveredUiKeys.forEach { edit.remove(it) }
+            if (edit.commit()) recoveredUiKeys = emptyList()
+        }
     }
 
     fun event(source: String, detail: String, isUnhandled: Boolean = false, urgent: Boolean = false) {
@@ -271,6 +309,7 @@ internal object AppDiagnostics {
         worker.execute {
             val result = runCatching { JSONObject().put("automatic", true).put("sampleIntervalSeconds", 10).put("backgroundSampleIntervalSeconds", 30)
                 .put("recoveryReady", recoveryReady).put("recoveryError", recoveryError)
+                .put("recoveryBlocked", recoveryBlocked).put("home", json(homeSnapshot))
                 .put("retainedSamples", 60).put("retainedEvents", 120).put("uiActionsImmediate", true).put("persistenceOk", persistenceOk)
                 .put("pendingIncidents", incidents)
                 .put("lastExit", lastExit).put("lastUiAction", json(uiPrefs.getString("last", null)))
@@ -283,6 +322,7 @@ internal object AppDiagnostics {
 
     fun acknowledge(id: String, callback: (Boolean) -> Unit) {
         worker.execute {
+            if (recoveryBlocked || recoveryNeedsSaving) { main.post { callback(false) }; return@execute }
             val retained = JSONArray()
             for (i in 0 until incidents.length()) if (incidents.getJSONObject(i).optString("id") != id) retained.put(incidents.getJSONObject(i))
             val ok = runCatching { incidentPrefs.edit().putString("incidents", retained.toString()).putString("acknowledged", id).commit() }.getOrDefault(false)
@@ -336,12 +376,12 @@ internal object AppDiagnostics {
     }
 
     private fun persist() {
-        if (session.isEmpty()) return
+        if (session.isEmpty() || recoveryBlocked) return
         if (recoveryNeedsSaving) {
             persistenceOk = incidentPrefs.edit().putString("incidents", incidents.toString()).commit()
             if (!persistenceOk) return // Never overwrite the only previous-session evidence.
             recoveryNeedsSaving = false
-            crashPrefs.edit().remove("fatal").commit()
+            clearRecoveredEvidence()
         }
         lastPersistAt = SystemClock.uptimeMillis()
         val info = app.packageManager.getPackageInfo(app.packageName, 0)
@@ -352,10 +392,11 @@ internal object AppDiagnostics {
             .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT)
             .put("abis", JSONArray(Build.SUPPORTED_ABIS.toList())).put("unhandled", unhandled)
             .put("launcherStage", lastLauncherStage).put("launcherStageAt", launcherStageAt).put("activities", activitySnapshot)
-            .put("events", JSONArray(events.toList())).put("samples", JSONArray(samples.toList()))
+            .put("home", json(homeSnapshot)).put("events", JSONArray(events.toList())).put("samples", JSONArray(samples.toList()))
             .put("transmission", DiagnosticPolicy.safe(PhoneCameraBackgroundService.automaticReport(), 24000))
             .put("rtspStage", app.getSharedPreferences("rtsp_diagnostics", Context.MODE_PRIVATE).getString("stage", "none"))
             .toString()
         persistenceOk = prefs.edit().putString("current", cachedSession).commit() // worker only, bounded to 60 samples/120 events
+        if (persistenceOk) clearRecoveredUi()
     }
 }

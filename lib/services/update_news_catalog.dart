@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.440', build: 440);
+      AppBuildVersion(version: '1.0.446', build: 446);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.440', build: 440),
+      version: AppBuildVersion(version: '1.0.446', build: 446),
       changes: <String>[
-        'Relatórios do launcher não aparecem após minimizar a HOME.',
-        'Diagnóstico distingue instâncias simultâneas e registra o horário real dos eventos.',
-        'Revisão de regressões e roteiro de teste de aplicativos recentes no Android 12.',
+        'Diagnóstico geral acessível pela HOME, com estado do launcher no relatório compartilhado.',
+        'Registros de falhas e ações separados por sessão para proteger evidências durante a recuperação.',
+        'Ciclo de vida registra raiz da tarefa, recriação e finalização sem identificar aplicativos externos.',
       ],
     ),
   ]);

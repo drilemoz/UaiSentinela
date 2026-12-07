@@ -31,7 +31,7 @@ class Launcher405(unittest.TestCase):
 
     def test_design_tokens_and_preference(self):
         dart = (ROOT/'lib/core/uaisentinela_design.dart').read_text()
-        kotlin = (NATIVE/'launcher/LauncherDesign.kt').read_text()
+        kotlin = (NATIVE/'launcher/LauncherDesign.kt').read_text() + (NATIVE/'launcher/SharedAppearancePolicy.kt').read_text()
         for token in ['0xFF06111E', '0xFF0C1A29', '0xFF102338', '0xFF16B8FF', '0xFFF3F7FB', '0xFF006FA8']:
             self.assertIn(token, dart)
             self.assertIn(token, kotlin)

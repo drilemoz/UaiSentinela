@@ -38,10 +38,12 @@ internal object LauncherAppearanceDialog {
             minimumHeight = dp(48)
             form.addView(this, LinearLayout.LayoutParams(-1, -2))
         }
-        val themes = LauncherAppearance.themes
         val sizes = LauncherAppearance.sizes
         val columns = LauncherAppearance.columns
-        val theme = choice("Tema do launcher", listOf("Mesmo do Sentinela", "Sistema", "Claro", "Escuro"), themes.indexOf(current.theme))
+        form.addView(TextView(activity).apply {
+            text = "Tema e cores são definidos nos ajustes gerais do Sentinela."
+            setPadding(0, dp(8), 0, dp(8))
+        })
         val styles = LauncherLayoutPolicy.styles
         val style = choice("Estilo da tela inicial", listOf("Painel", "Compacto"), styles.indexOf(current.layoutStyle))
         val icons = choice("Tamanho dos ícones", sizes.map { "$it dp" }, sizes.indexOf(current.iconSize))
@@ -61,7 +63,7 @@ internal object LauncherAppearanceDialog {
         AlertDialog.Builder(activity).setTitle("Aparência da tela inicial")
             .setView(scroll)
             .setPositiveButton("Salvar") { _, _ ->
-                onSave(LauncherAppearance(themes[theme.selectedItemPosition], sizes[icons.selectedItemPosition],
+                onSave(LauncherAppearance(current.theme, sizes[icons.selectedItemPosition],
                     columns[home.selectedItemPosition], columns[drawer.selectedItemPosition], labels.isChecked,
                     dock.isChecked, dockLabels.isChecked, dockBackground.isChecked, battery.isChecked, styles[style.selectedItemPosition], desktop.isChecked,
                     wallpaper.isChecked, shades[shade.selectedItemPosition]))

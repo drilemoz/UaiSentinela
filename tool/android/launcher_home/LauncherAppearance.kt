@@ -2,9 +2,9 @@ package alsistemas.uaisentinela.launcher
 
 import android.content.Context
 
-/** Independent from favorites, dock contents and the Flutter appearance settings. */
+/** Workspace-only settings. Legacy theme is retained for backup compatibility, not rendering. */
 internal data class LauncherAppearance(
-    val theme: String = "inherit",
+    val theme: String = "inherit", // legacy backup field, no longer applied
     val iconSize: Int = 44,
     val homeColumns: Int = 0,
     val drawerColumns: Int = 0,

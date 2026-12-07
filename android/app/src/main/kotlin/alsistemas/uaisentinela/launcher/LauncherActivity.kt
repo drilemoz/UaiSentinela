@@ -98,6 +98,7 @@ class LauncherActivity : Activity() {
     private lateinit var previousPage: Button
     private lateinit var nextPage: Button
     private lateinit var diagnostics: LauncherDiagnostics
+    private var backupRevision = LauncherBackupStore.revision
     private lateinit var backup: LauncherBackup
     private lateinit var updates: LauncherUpdateCenter
     private lateinit var syncCenter: LauncherSyncCenter
@@ -173,7 +174,7 @@ class LauncherActivity : Activity() {
         AppDiagnostics.launcherStage("create")
         homeIntentSeen = savedInstanceState?.getBoolean("homeIntentSeen") == true || intent?.hasCategory(Intent.CATEGORY_HOME) == true
         appearance = LauncherAppearance.read(this)
-        design = LauncherDesign.read(this, appearance)
+        design = LauncherDesign.read(this)
         setTheme(if (design.dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -233,8 +234,14 @@ class LauncherActivity : Activity() {
         active = true
         lastExternalLaunchAt = null
         AppDiagnostics.launcherStage("resume")
+        if (backupRevision != LauncherBackupStore.revision) {
+            backupRevision = LauncherBackupStore.revision
+            active = false
+            recreate()
+            return
+        }
         val nextAppearance = LauncherAppearance.read(this)
-        val next = LauncherDesign.read(this, nextAppearance)
+        val next = LauncherDesign.read(this)
         if (next != design || nextAppearance != appearance) {
             active = false
             AppDiagnostics.launcherStage("recreateAppearance")
@@ -579,7 +586,7 @@ class LauncherActivity : Activity() {
         val workspace = vertical()
         root.addView(workspace, if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
             else LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
-        widgetStrip = LauncherWidgetStrip(this, design, { showEnergy() }, { updates.show() }, ::openModule, { syncCenter.show() }) { intent ->
+        widgetStrip = LauncherWidgetStrip(this, design, { showEnergy() }, { openModule(LauncherModule.UPDATES) }, ::openModule, { syncCenter.show() }) { intent ->
             launchSafely(intent, "Configurações indisponíveis")
         }
         desktopClock = vertical().apply {
@@ -1695,11 +1702,11 @@ class LauncherActivity : Activity() {
 
     private fun showLauncherSettings() {
         AppDiagnostics.launcherStage("settings")
-        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Papel de parede do Android")
+        val actions = arrayOf("Personalizar aparência da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Papel de parede do Android")
         val groups = listOf(
-            "Aparência" to listOf(0, 15), "Área de trabalho" to listOf(12, 13, 7, 16),
+            "Aparência" to listOf(20, 0, 15), "Área de trabalho" to listOf(12, 13, 7, 16),
             "Dock e gaveta" to listOf(17, 4), "Gestos" to listOf(18), "Widgets" to listOf(8, 11),
-            "Sistema e diagnóstico" to listOf(1, 2, 14), "Sentinela" to listOf(3, 5, 6, 9, 10), "Backup e restauração" to listOf(19))
+            "Sistema e diagnóstico" to listOf(1, 2, 21, 14), "Sentinela" to listOf(3, 5, 6, 9, 10), "Backup e restauração geral" to listOf(19))
         fun dispatch(which: Int) {
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance) { next ->
@@ -1709,7 +1716,7 @@ class LauncherActivity : Activity() {
                 2 -> launchSafely(Intent(Settings.ACTION_SETTINGS), "Configurações indisponíveis")
                 3 -> openSentinela()
                 5 -> showEnergy()
-                6 -> updates.show()
+                6 -> openModule(LauncherModule.UPDATES)
                 7 -> folderNameDialog()
                 8 -> LauncherWidgetSettings.show(this, widgetConfig) { next ->
                     LauncherWidgetSettings.save(this, next)
@@ -1727,14 +1734,16 @@ class LauncherActivity : Activity() {
                 16 -> { showDrawer(false); showClockActions() }
                 17 -> { showDrawer(false); chooseDockApp() }
                 18 -> LauncherGestureSettings.show(this)
-                19 -> backup.show()
+                19 -> openModule(LauncherModule.BACKUP)
+                20 -> openModule(LauncherModule.APPEARANCE)
+                21 -> openModule(LauncherModule.DIAGNOSTICS)
                 4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
                     .setMessage("Os favoritos e aplicativos instalados serão preservados.")
                     .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
                     .setNegativeButton("Cancelar", null).show()
             }
         }
-        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração")
+        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 
@@ -1755,6 +1764,7 @@ class LauncherActivity : Activity() {
 
     private fun refreshRole() {
         val status = homeStatus()
+        AppDiagnostics.homeState(status.roleHeld, status.isDefault, status.resolved != null, isTaskRoot)
         if (status.isDefault || status.roleHeld == true) homeIntentSeen = true
         role.text = if (status.isDefault) "Início padrão" else "Definir início"
         role.visibility = if (status.isDefault) View.GONE else View.VISIBLE
@@ -1785,13 +1795,12 @@ class LauncherActivity : Activity() {
 
     private fun showModules() {
         val modules = LauncherModule.values()
-        val labels = listOf("Energia (nativo)", "Atualizações (nativo)") + modules.map { it.label }
+        val labels = listOf("Energia rápida (HOME)") + modules.map { it.label }
         AlertDialog.Builder(this).setTitle("Módulos do Sentinela")
             .setItems(labels.toTypedArray()) { _, index ->
                 when (index) {
                     0 -> showEnergy()
-                    1 -> updates.show()
-                    else -> modules.getOrNull(index - 2)?.let(::openModule)
+                    else -> modules.getOrNull(index - 1)?.let(::openModule)
                 }
             }.setNegativeButton("Fechar", null).show()
     }
@@ -1833,7 +1842,7 @@ class LauncherActivity : Activity() {
         runCatching { startActivity(intent) }.onFailure { AppDiagnostics.launcherFailure("startActivity", it); Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
     }
 
-    private fun refreshTelemetry() {
+    private fun refreshTelemetry(forceBattery: Boolean = false) {
         if (dashboardClockVisible()) {
             val now = Date()
             val timeText = android.text.format.DateFormat.getTimeFormat(this).format(now)
@@ -1845,7 +1854,9 @@ class LauncherActivity : Activity() {
             if (date.text.toString() != dateText) date.text = dateText
         }
         if (energyDialog == null && !batteryVisible()) return
-        val snapshot = runCatching { BatteryReader.snapshot(this) }.getOrNull()
+        val snapshot = runCatching {
+            if (forceBattery) BatteryReader.snapshot(this) else BatteryReader.sharedSnapshot(this)
+        }.getOrNull()
         val reading = LauncherEnergyReading(snapshot)
         energyDialog?.render(reading, (snapshot?.get("updatedMs") as? Number)?.toLong())
         if (!batteryVisible()) return
@@ -1857,9 +1868,9 @@ class LauncherActivity : Activity() {
 
     private fun showEnergy() {
         if (energyDialog != null || isFinishing || isDestroyed) return
-        val panel = LauncherEnergyDialog(this, design, { refreshTelemetry() }, {
+        val panel = LauncherEnergyDialog(this, design, { refreshTelemetry(forceBattery = true) }, {
             launchSafely(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS), "Configurações de energia indisponíveis")
-        })
+        }, { openModule(LauncherModule.DEVICE) })
         energyDialog = panel
         panel.dialog.setOnDismissListener {
             if (energyDialog === panel) { energyDialog = null; restartTelemetry() }

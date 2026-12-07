@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/shared_module_screens.dart';
 import '../core/app_metadata.dart';
 import '../services/export_preferences_service.dart';
 import 'access_guide_screen.dart';
@@ -9,16 +10,11 @@ import 'advanced_settings_screen.dart';
 import 'audio_settings_screen.dart';
 import 'alerts_clips_screen.dart';
 import 'app_info_screen.dart';
-import 'appearance_settings_screen.dart';
 import 'bike_mode_screen.dart';
 import 'native_transmitter_screen.dart';
-import 'error_center_screen.dart';
 import 'launch_mode_screen.dart';
-import 'multi_camera_screen.dart';
 import 'presets_screen.dart';
 import 'statistics_screen.dart';
-import 'storage_backup_screen.dart';
-import 'system_health_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -113,7 +109,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.color_lens_outlined,
             title: 'Tema e cores',
             subtitle: 'Sistema, Claro ou Escuro; Turquesa, Azul, Roxo ou Laranja.',
-            onTap: () => _push(context, const AppearanceSettingsScreen()),
+            onTap: () => _push(context, sharedModuleScreen(SharedModule.appearance)),
           ),
         ],
       ),
@@ -153,7 +149,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.video_settings_outlined,
             title: 'Multicâmera',
             subtitle: 'Cadastre câmera local, RTSP e celulares remotos.',
-            onTap: () => _push(context, const MultiCameraScreen()),
+            onTap: () => _push(context, sharedModuleScreen(SharedModule.cameras)),
           ),
         ],
       ),
@@ -182,7 +178,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.storage_outlined,
             title: 'Armazenamento e backup',
             subtitle: 'Retenção, limite, limpeza, backup e exportação.',
-            onTap: () => _push(context, const StorageBackupScreen()),
+            onTap: () => _push(context, sharedModuleScreen(SharedModule.backup)),
           ),
           _SettingsTile(
             icon: Icons.download_outlined,
@@ -216,7 +212,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.monitor_heart_outlined,
             title: 'Saúde do sistema',
             subtitle: 'Câmera, IA, FPS, bateria, temperatura, memória e segundo plano.',
-            onTap: () => _push(context, const SystemHealthScreen()),
+            onTap: () => _push(context, sharedModuleScreen(SharedModule.health)),
           ),
           _SettingsTile(
             icon: Icons.memory_outlined,
@@ -235,7 +231,7 @@ class SettingsScreen extends StatelessWidget {
             icon: Icons.bug_report_outlined,
             title: 'Abrir Diagnóstico',
             subtitle: 'Falhas e registros técnicos ficam separados do Histórico.',
-            onTap: () => _push(context, const ErrorCenterScreen()),
+            onTap: () => _push(context, sharedModuleScreen(SharedModule.diagnostics)),
           ),
         ],
       ),

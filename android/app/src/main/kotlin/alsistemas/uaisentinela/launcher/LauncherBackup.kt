@@ -18,7 +18,7 @@ internal class LauncherBackup(private val activity: Activity, private val restor
     private val worker = Executors.newSingleThreadExecutor()
     private var busy = false
     private var closed = false
-    private fun prefs(section: String) = activity.getSharedPreferences(section, Context.MODE_PRIVATE)
+    private val store = LauncherBackupStore(activity)
     private fun notify(message: String) = Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
     fun close() { closed = true; worker.shutdownNow() }
     fun show() {
@@ -37,7 +37,85 @@ internal class LauncherBackup(private val activity: Activity, private val restor
         }
         runCatching { activity.startActivityForResult(intent, if (export) EXPORT else IMPORT) }.onFailure { notify("Seletor de documentos indisponível") }
     }
-    private fun snapshot(): JSONObject = JSONObject().apply {
+    private fun read(uri: Uri): JSONObject {
+        val bytes = activity.contentResolver.openInputStream(uri)?.use { input ->
+            val out = ByteArrayOutputStream(); val buf = ByteArray(8192)
+            while (true) {
+                val n = input.read(buf); if (n < 0) break
+                require(out.size() + n <= LauncherBackupPolicy.MAX_BYTES)
+                out.write(buf, 0, n)
+            }
+            out.toByteArray()
+        } ?: error("Arquivo indisponível")
+        return store.decode(bytes.toString(Charsets.UTF_8))
+    }
+    private fun restore(sections: JSONObject) {
+        try { store.restoreSections(sections); notify("Organização restaurada") }
+        catch (error: Exception) { notify(error.message ?: "Falha ao restaurar HOME") }
+        restored()
+    }
+    fun onResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != EXPORT && requestCode != IMPORT) return false
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null || closed || busy) return true
+        if (requestCode == EXPORT) {
+            val bytes = runCatching { store.export().toByteArray(Charsets.UTF_8).also { require(it.size <= LauncherBackupPolicy.MAX_BYTES) } }.getOrNull()
+            if (bytes == null) { notify("Configuração não pôde ser exportada"); return true }
+            busy = true
+            worker.execute {
+                val ok = runCatching { activity.contentResolver.openOutputStream(uri,"wt")?.use { it.write(bytes) } ?: error("Arquivo indisponível") }.isSuccess
+                activity.runOnUiThread { if (!closed && !activity.isFinishing) { busy = false; notify(if (ok) "Backup exportado" else "Falha ao exportar") } }
+            }
+        } else {
+            busy = true
+            worker.execute {
+                val sections = runCatching { read(uri) }.getOrNull()
+                activity.runOnUiThread {
+                    if (!closed && !activity.isFinishing) {
+                        busy = false
+                        if (sections == null) notify("Backup inválido ou incompatível; nada foi alterado")
+                        else AlertDialog.Builder(activity).setTitle("Restaurar organização?")
+                            .setMessage("As preferências atuais do launcher serão substituídas. Apps instalados, dados do Sentinela e widgets externos serão preservados.")
+                            .setPositiveButton("Restaurar") { _, _ -> restore(sections) }.setNegativeButton("Cancelar", null).show()
+                    }
+                }
+            }
+        }
+        return true
+    }
+}
+
+/** Shared storage engine; both backup formats use exactly the same allowlist and parser. */
+internal class LauncherBackupStore(private val context: Context) {
+    companion object {
+        // Activities share a process; force one HOME rebuild after an explicit restore.
+        var revision: Long = 0L
+            private set
+    }
+    private fun prefs(section: String) = context.getSharedPreferences(section, Context.MODE_PRIVATE)
+    fun decode(raw: String): JSONObject {
+        require(raw.toByteArray(Charsets.UTF_8).size <= LauncherBackupPolicy.MAX_BYTES)
+        return validate(JSONObject(raw))
+    }
+    fun export(): String = snapshot().let { root ->
+        validate(root)
+        root.toString().also { require(it.toByteArray(Charsets.UTF_8).size <= LauncherBackupPolicy.MAX_BYTES) }
+    }
+    // Called on the main thread by both Activities, so ordinary HOME edits cannot interleave.
+    fun restore(raw: String) = restoreSections(decode(raw))
+    fun restoreSections(sections: JSONObject) {
+        val before = snapshot().getJSONObject("sections")
+        try {
+            LauncherBackupPolicy.sections.forEach { require(replace(it, sections.getJSONObject(it))) }
+            if (sections.getJSONObject("launcher_appearance").has("dockBackground")) {
+                require(prefs("launcher_appearance").edit().putBoolean("dock_transparency_v434", true).commit())
+            }
+        } catch (error: Exception) {
+            val rollback = LauncherBackupPolicy.sections.map { runCatching { replace(it, before.getJSONObject(it)) }.getOrDefault(false) }.all { it }
+            throw IllegalStateException(if (rollback) "Falha ao restaurar HOME; preferências anteriores recuperadas" else "Falha ao restaurar HOME e recuperar preferências; confira a organização", error)
+        } finally { revision++ }
+    }
+    fun snapshot(): JSONObject = JSONObject().apply {
         put("schema", LauncherBackupPolicy.SCHEMA)
         put("format", "uaisentinela-launcher")
         val sections = JSONObject()
@@ -61,7 +139,7 @@ internal class LauncherBackup(private val activity: Activity, private val restor
         }
         return seen
     }
-    private fun validate(root: JSONObject): JSONObject {
+    fun validate(root: JSONObject): JSONObject {
         require(root.get("schema") == LauncherBackupPolicy.SCHEMA && root.getString("format") == "uaisentinela-launcher")
         val sections = root.getJSONObject("sections")
         require(sections.keys().asSequence().toSet() == LauncherBackupPolicy.sections.toSet())
@@ -107,18 +185,6 @@ internal class LauncherBackup(private val activity: Activity, private val restor
         }
         return sections
     }
-    private fun read(uri: Uri): JSONObject {
-        val bytes = activity.contentResolver.openInputStream(uri)?.use { input ->
-            val out = ByteArrayOutputStream(); val buf = ByteArray(8192)
-            while (true) {
-                val n = input.read(buf); if (n < 0) break
-                require(out.size() + n <= LauncherBackupPolicy.MAX_BYTES)
-                out.write(buf, 0, n)
-            }
-            out.toByteArray()
-        } ?: error("Arquivo indisponível")
-        return validate(JSONObject(bytes.toString(Charsets.UTF_8)))
-    }
     private fun replace(section: String, data: JSONObject): Boolean {
         val pref = prefs(section)
         val edit = pref.edit()
@@ -130,43 +196,5 @@ internal class LauncherBackup(private val activity: Activity, private val restor
             else -> error("Tipo não suportado")
         } }
         return edit.commit()
-    }
-    private fun restore(sections: JSONObject) {
-        val before = snapshot().getJSONObject("sections")
-        val success = runCatching { LauncherBackupPolicy.sections.forEach { require(replace(it, sections.getJSONObject(it))) } }.isSuccess
-        if (!success) {
-            val rollback = LauncherBackupPolicy.sections.map { runCatching { replace(it,before.getJSONObject(it)) }.getOrDefault(false) }.all { it }
-            notify(if (rollback) "Falha ao restaurar; configuração anterior recuperada" else "Falha na restauração e na recuperação; confira as configurações")
-            restored()
-        } else { notify("Organização restaurada"); restored() }
-    }
-    fun onResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        if (requestCode != EXPORT && requestCode != IMPORT) return false
-        val uri = data?.data
-        if (resultCode != Activity.RESULT_OK || uri == null || closed || busy) return true
-        if (requestCode == EXPORT) {
-            val bytes = runCatching { snapshot().let { validate(it); it.toString(2).toByteArray(Charsets.UTF_8) }.also { require(it.size <= LauncherBackupPolicy.MAX_BYTES) } }.getOrNull()
-            if (bytes == null) { notify("Configuração não pôde ser exportada"); return true }
-            busy = true
-            worker.execute {
-                val ok = runCatching { activity.contentResolver.openOutputStream(uri,"wt")?.use { it.write(bytes) } ?: error("Arquivo indisponível") }.isSuccess
-                activity.runOnUiThread { if (!closed && !activity.isFinishing) { busy = false; notify(if (ok) "Backup exportado" else "Falha ao exportar") } }
-            }
-        } else {
-            busy = true
-            worker.execute {
-                val sections = runCatching { read(uri) }.getOrNull()
-                activity.runOnUiThread {
-                    if (!closed && !activity.isFinishing) {
-                        busy = false
-                        if (sections == null) notify("Backup inválido ou incompatível; nada foi alterado")
-                        else AlertDialog.Builder(activity).setTitle("Restaurar organização?")
-                            .setMessage("As preferências atuais do launcher serão substituídas. Apps instalados, dados do Sentinela e widgets externos serão preservados.")
-                            .setPositiveButton("Restaurar") { _, _ -> restore(sections) }.setNegativeButton("Cancelar", null).show()
-                    }
-                }
-            }
-        }
-        return true
     }
 }

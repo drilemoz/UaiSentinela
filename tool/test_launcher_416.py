@@ -28,7 +28,7 @@ class Launcher416(unittest.TestCase):
 
     def test_native_user_action(self):
         activity = (L/'LauncherActivity.kt').read_text()
-        for marker in ('9 -> showModules()', '0 -> showEnergy()', '1 -> updates.show()', '::openModule', 'LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime())', 'LauncherModuleRequest.clear()', 'MainActivity::class.java'):
+        for marker in ('9 -> showModules()', '0 -> showEnergy()', '6 -> openModule(LauncherModule.UPDATES)', '::openModule', 'LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime())', 'LauncherModuleRequest.clear()', 'MainActivity::class.java'):
             self.assertIn(marker, activity)
         self.assertNotIn('putExtra("launcher_module', activity)
         self.assertIn('else -> shortcut.module?.let(onModule)', (L/'LauncherWidgetStrip.kt').read_text())

@@ -54,7 +54,7 @@ class _AboutPanel extends StatelessWidget {
             subtitle: const Text('GitHub Releases · consultar, baixar e instalar com confirmação'),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const GitHubUpdatesScreen(),
+                builder: (_) => sharedModuleScreen(SharedModule.updates),
               ),
             ),
           ),
@@ -80,9 +80,69 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release446 = _ReleaseCard(
+          version: '1.0.446',
+          current: true,
+          changes: [
+            'Diagnóstico geral acessível pela HOME, com estado do launcher no relatório compartilhado.',
+            'Registros de falhas e ações separados por sessão para proteger evidências durante a recuperação.',
+            'Ciclo de vida registra raiz da tarefa, recriação e finalização sem identificar aplicativos externos.',
+          ],
+        );
+
+const _release445 = _ReleaseCard(
+          version: '1.0.445',
+          current: false,
+          changes: [
+            'Bateria e temperatura da HOME e Saúde do sistema reutilizam amostras recentes do leitor existente.',
+            'RAM e armazenamento usam um único leitor nativo compartilhado.',
+            'Painel rápido de energia encaminha ao Meu celular, preservando amostras novas nos testes e alertas.',
+          ],
+        );
+
+const _release444 = _ReleaseCard(
+          version: '1.0.444',
+          current: false,
+          changes: [
+            'Backup geral reúne perfil de monitoramento, aparência e organização da HOME.',
+            'Importação e exportação JSON pela tela compartilhada, com suporte aos formatos legados.',
+            'Validação antes de restaurar, reutilização do motor nativo e atualização da HOME ao retornar.',
+          ],
+        );
+
+const _release443 = _ReleaseCard(
+          version: '1.0.443',
+          current: false,
+          changes: [
+            'Tema geral e cor principal compartilhados entre a HOME e o Sentinela.',
+            'Aparência geral acessível pelo menu da HOME, sem seletor de tema duplicado.',
+            'Preferências gravadas em sequência com substituição atômica do arquivo.',
+          ],
+        );
+
+const _release442 = _ReleaseCard(
+          version: '1.0.442',
+          current: false,
+          changes: [
+            'Atualizador geral reutilizado pelo launcher, sem fluxo manual duplicado.',
+            'Consulta compartilhada de releases com cache de 60 segundos e controle de concorrência.',
+            'Verificação automática da HOME preservada, sem iniciar Flutter em segundo plano.',
+          ],
+        );
+
+const _release441 = _ReleaseCard(
+          version: '1.0.441',
+          current: false,
+          changes: [
+            'Catálogo compartilhado de telas entre a HOME e o Sentinela.',
+            'Acesso aos módulos existentes de tema, backup, diagnóstico e atualizações pela HOME.',
+            'Auditoria de duplicidades e separação explícita dos recursos exclusivos da área de trabalho.',
+          ],
+        );
+
 const _release440 = _ReleaseCard(
           version: '1.0.440',
-          current: true,
+          current: false,
           changes: [
             'Relatórios do launcher não aparecem após minimizar a HOME.',
             'Diagnóstico distingue instâncias simultâneas e registra o horário real dos eventos.',

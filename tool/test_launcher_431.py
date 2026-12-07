@@ -14,7 +14,7 @@ class Launcher431(unittest.TestCase):
             self.assertIn(x.lower(),s.lower())
     def test_activity(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for x in ('backup = LauncherBackup(this) { recreate() }','backup.onResult(requestCode, resultCode, data)','backup.close()','19 -> backup.show()'):
+        for x in ('backup = LauncherBackup(this) { recreate() }','backup.onResult(requestCode, resultCode, data)','backup.close()','19 -> openModule(LauncherModule.BACKUP)'):
             self.assertIn(x,s)
     def test_mirror(self):
         for f in L.glob('*.kt'): self.assertEqual(f.read_bytes(),(R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'/f.name).read_bytes())

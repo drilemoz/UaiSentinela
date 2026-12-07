@@ -1,3 +1,63 @@
+## 1.0.446+446 — Diagnóstico compartilhado e recuperação por sessão
+
+- Diagnóstico geral acessível pela HOME, com estado do launcher no relatório compartilhado.
+- Registros de falhas e ações separados por sessão para proteger evidências durante a recuperação.
+- Ciclo de vida registra raiz da tarefa, recriação e finalização sem identificar aplicativos externos.
+
+O coletor `AppDiagnostics` existente permanece único. O menu Sistema e diagnóstico da HOME abre o diagnóstico geral; o resumo nativo filtrado e exportação TXT continuam disponíveis sem inicializar Flutter. O relatório geral inclui o último estado HOME observado e os eventos de ciclo de vida das Activities próprias. As chaves de falhas e ações usam ID de sessão; registros legados continuam legíveis. A recuperação escolhe a falha anterior mais recente compatível com o início salvo, preserva até três incidentes e limpa somente chaves antigas capturadas após persistência; múltiplas falhas antes de uma recuperação podem ser condensadas na mais recente. Ações de sessão antiga são limpas após gravar a sessão atual. Falha inesperada na recuperação bloqueia novas gravações da sessão anterior e confirmação de incidentes; reiniciar pode permitir nova tentativa. A primeira atualização de formato ainda depende do último clique legado. O relatório não observa o processo do ChatGPT nem prova sua saída. Sem novo serviço, permissão ou dependência.
+
+[Notas](RELEASE-1.0.446.md) · [Validação](VALIDATION-1.0.446.md)
+
+## 1.0.445+445 — Energia e telemetria compartilhadas
+
+- Bateria e temperatura da HOME e Saúde do sistema reutilizam amostras recentes do leitor existente.
+- RAM e armazenamento usam um único leitor nativo compartilhado.
+- Painel rápido de energia encaminha ao Meu celular, preservando amostras novas nos testes e alertas.
+
+A HOME e a tela Saúde do sistema usam `BatteryReader.sharedSnapshot`, com idade máxima de 1 s pelo relógio monotônico. Leituras explícitas do Meu celular, monitor de alertas e compartilhamento continuam usando `snapshot` fresco; o botão Atualizar da HOME também força leitura nova. Uma leitura fresca alimenta o cache das interfaces sem alterar timestamps. Eventos explícitos invalidam o cache. Falhas não retornam uma amostra antiga. O leitor `SharedDeviceResources` coleta RAM disponível/total e volume interno disponível/total, reutilizando um snapshot por até 2 s; falhas isoladas retornam null, nunca zero inventado. PSS do próprio processo e CPU permanecem separados, pois têm semântica distinta. O diálogo rápido mantém a periodicidade anterior e inclui um acesso à tela existente Meu celular, sem novo timer, serviço, permissão ou histórico. O módulo de câmera transmissora mantém sua telemetria específica; não houve consolidação de todos os sensores. O ganho físico de bateria e latência depende de medições.
+
+[Notas](RELEASE-1.0.445.md) · [Validação](VALIDATION-1.0.445.md)
+
+## 1.0.444+444 — Backup e restauração compartilhados
+
+- Backup geral reúne perfil de monitoramento, aparência e organização da HOME.
+- Importação e exportação JSON pela tela compartilhada, com suporte aos formatos legados.
+- Validação antes de restaurar, reutilização do motor nativo e atualização da HOME ao retornar.
+
+O formato geral `uaisentinela-settings`, esquema 2, contém `profile`, `appearance` e `launcher` (Android). Aceita o esquema 1 geral sem campo format e o esquema 1 `uaisentinela-launcher`. O menu HOME abre Armazenamento e backup do Sentinela. A interface antiga foi mantida no código para limpeza futura; o motor de validação e gravação é reaproveitado. A importação de arquivo usa SAF Android (2 MiB de limite geral e 256 KiB para HOME), confirmação explícita e validação de todos os blocos antes de escrever. O backup geral não inclui arquivos de mídia, papel de parede, IDs de widgets externos, chaves de APIs, userinfo RTSP ou chave de acesso remoto; os nomes dos apps, URLs e parâmetros de conexão (inclusive consultas potencialmente sensíveis) podem estar presentes. Não é um backup completo de todos os dados do aplicativo. A exportação externa cria também uma cópia local. A restauração de perfil propaga falhas de escrita; HOME tenta rollback das próprias seções. As três persistências não formam uma transação única: uma falha de E/S após a validação pode deixar restauração parcial e é sinalizada. A HOME é recriada uma vez ao retomar após a restauração. Sem dependências, permissões ou alterações de workflow.
+
+[Notas](RELEASE-1.0.444.md) · [Validação](VALIDATION-1.0.444.md)
+
+## 1.0.443+443 — Aparência geral compartilhada
+
+- Tema geral e cor principal compartilhados entre a HOME e o Sentinela.
+- Aparência geral acessível pelo menu da HOME, sem seletor de tema duplicado.
+- Preferências gravadas em sequência com substituição atômica do arquivo.
+
+A fonte única é o arquivo `appearance_settings.json` existente, escrito pelo serviço Flutter e lido pela HOME ao iniciar e retomar. O tema geral prevalece sobre escolhas antigas específicas do launcher; a chave legada permanece no backup, mas não afeta a renderização. O padrão sem arquivo é sistema/turquesa. O novo acesso Tema e cores gerais usa o catálogo existente. As quatro cores principais usam os mesmos tokens nativos e Flutter; os demais papéis Material, componentes Android e cores de segurança podem diferir. Dock, grade, papel de parede, relógio, gestos e widgets permanecem locais. A HOME poderá recriar sua Activity quando o tema ou a cor mudar, não a cada retorno sem mudanças. Sem novo serviço, canal, permissões, SDK ou dependências. A sincronização não exige iniciar Flutter para ler as preferências. Backup geral será tratado na etapa 444.
+
+[Notas](RELEASE-1.0.443.md) · [Validação](VALIDATION-1.0.443.md)
+
+## 1.0.442+442 — Atualizador compartilhado
+
+- Atualizador geral reutilizado pelo launcher, sem fluxo manual duplicado.
+- Consulta compartilhada de releases com cache de 60 segundos e controle de concorrência.
+- Verificação automática da HOME preservada, sem iniciar Flutter em segundo plano.
+
+Os acessos da HOME, inclusive o atalho antigo `updates`, abrem a tela geral pelo catálogo permitido. A HOME consulta o GitHub sem iniciar Flutter; a consulta automática de ambos os lados reutiliza o mesmo corpo de resposta por 60 s, inclusive falhas, com serialização e atualização manual que ignora o cache (exceto solicitação concorrente). A seleção de releases permanece validada em Kotlin e Dart; download e instalação são acessíveis somente pela tela geral, mantendo confirmação e verificações de APK. A implementação de download nativa legada permanece no fonte, sem chamada na HOME, para revisão posterior. Não há migração de APKs já baixados pelo atualizador antigo; será preciso baixá-los novamente no atualizador geral. Sem mudança de SDK, dependências, permissões, engine ou afinidade.
+
+[Notas](RELEASE-1.0.442.md) · [Validação](VALIDATION-1.0.442.md)
+
+## 1.0.441+441 — Núcleo de navegação compartilhado
+
+- Catálogo compartilhado de telas entre a HOME e o Sentinela.
+- Acesso aos módulos existentes de tema, backup, diagnóstico e atualizações pela HOME.
+- Auditoria de duplicidades e separação explícita dos recursos exclusivos da área de trabalho.
+
+O registro tipado SharedModule é usado pela rota permitida do launcher, pelos ajustes Flutter e pelos acessos existentes ao atualizador. A lista da HOME passa de sete para onze destinos Flutter, sem criar telas ou serviços duplicados. Os atalhos nativos de energia, atualização, backup de layout e diagnóstico HOME continuam disponíveis; sua consolidação ocorrerá em etapas específicas. O canal, a caixa postal com TTL, o onboarding e as restrições de modo continuam inalterados. Não há migração de dados nem mudança de processo, engine, manifesto, SDK ou dependências. Consulte `docs/INTEGRACAO-MODULOS-441.md`.
+
+[Notas](RELEASE-1.0.441.md) · [Validação](VALIDATION-1.0.441.md)
+
 ## 1.0.440+440 — Revisão de estabilidade
 
 - Relatórios do launcher não aparecem após minimizar a HOME.

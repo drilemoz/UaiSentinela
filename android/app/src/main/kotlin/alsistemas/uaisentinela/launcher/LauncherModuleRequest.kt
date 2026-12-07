@@ -5,7 +5,11 @@ internal enum class LauncherModule(val id: String, val label: String) {
     MAPS("maps", "Mapas"), TRIPS("trips", "Planejamento de viagem"),
     CAMERAS("cameras", "Câmeras"), HISTORY("history", "Histórico"),
     DEVICE("device", "Meu celular"), SETTINGS("settings", "Ajustes do Sentinela"),
-    HEALTH("health", "Saúde do sistema")
+    HEALTH("health", "Saúde do sistema"),
+    APPEARANCE("appearance", "Tema e cores do Sentinela"),
+    BACKUP("backup", "Armazenamento e backup geral"),
+    DIAGNOSTICS("diagnostics", "Diagnóstico geral"),
+    UPDATES("updates", "Atualizações do Sentinela")
 }
 
 /** Process-local, one-shot mailbox. Never accepts route strings from exported Activity intents. */

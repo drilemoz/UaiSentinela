@@ -9,8 +9,23 @@ import android.os.SystemClock
 
 object BatteryReader {
     private val counterTracker = BatteryCounterMeanTracker()
+    private val recent = RecentTelemetry<Map<String, Any?>>(1_000L, SystemClock::elapsedRealtime)
+
+    /** Explicit readings (laboratory, alerts, sharing) always sample the hardware. */
     @Synchronized
     fun snapshot(context: Context, event: Intent? = null): Map<String, Any?> {
+        if (event != null) {
+            recent.clear()
+            return read(context, event)
+        }
+        return recent.read(force = true) { read(context, null) }
+    }
+
+    /** UI summaries may share a recent real sample without changing its timestamps. */
+    @Synchronized
+    fun sharedSnapshot(context: Context): Map<String, Any?> = recent.read { read(context, null) }
+
+    private fun read(context: Context, event: Intent?): Map<String, Any?> {
         val intent = event ?: context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1

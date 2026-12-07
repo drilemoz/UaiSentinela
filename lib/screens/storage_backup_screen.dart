@@ -79,6 +79,9 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
     List<String> backups;
     try {
       backups = await _backup.listSettingsBackups();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Falha ao listar backups: $error')));
+      return;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -113,7 +116,8 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
             .toList(growable: false),
       ),
     );
-    if (path == null) return;
+    if (path == null || !mounted || !await _confirmRestore()) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       await _backup.restoreSettingsBackup(path);
@@ -129,6 +133,48 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
           SnackBar(content: Text('Não foi possível restaurar: $error')),
         );
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> _confirmRestore() async {
+    return await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restaurar backup?'),
+        content: const Text('As configurações presentes no arquivo substituirão as atuais. Aplicativos instalados, mídia e IDs de widgets externos não serão alterados.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Restaurar')),
+        ],
+      ),
+    ) ?? false;
+  }
+
+  Future<void> _importFile() async {
+    setState(() => _busy = true);
+    try {
+      final bytes = await _backup.pickSettingsBackup();
+      if (bytes == null || !mounted || !await _confirmRestore()) return;
+      if (!mounted) return;
+      await _backup.restoreSettingsBytes(bytes);
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Backup restaurado.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Não foi possível restaurar: $error')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _exportFile() async {
+    setState(() => _busy = true);
+    try {
+      final saved = await _backup.exportSettingsBackup();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved == null ? 'Exportação não concluída; a cópia local foi criada.' : 'Backup exportado.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Falha na exportação: $error')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -170,8 +216,10 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
           const SizedBox(height: 5),
           const Text('Os arquivos são criados localmente na pasta de documentos do aplicativo.'),
           const SizedBox(height: 10),
-          _Action(icon: Icons.backup_outlined, title: 'Criar backup das configurações', subtitle: 'Salva regras, áreas, agenda, presets e preferências. Credenciais ficam fora do backup portátil.', onTap: _busy ? null : () => _run(_backup.createSettingsBackup, 'Backup criado')),
-          _Action(icon: Icons.restore_rounded, title: 'Restaurar configurações', subtitle: 'Escolha um dos backups locais criados pelo aplicativo.', onTap: _busy ? null : _restore),
+          _Action(icon: Icons.backup_outlined, title: 'Criar backup geral local', subtitle: 'Perfil de monitoramento, tema e organização da HOME. Credenciais e mídia ficam fora.', onTap: _busy ? null : () => _run(_backup.createSettingsBackup, 'Backup criado')),
+          _Action(icon: Icons.restore_rounded, title: 'Restaurar backup local', subtitle: 'Escolha um dos backups locais criados pelo aplicativo.', onTap: _busy ? null : _restore),
+          _Action(icon: Icons.ios_share, title: 'Exportar backup geral', subtitle: 'Escolha onde salvar uma cópia JSON portátil.', onTap: _busy ? null : _exportFile),
+          _Action(icon: Icons.file_open_outlined, title: 'Importar backup de arquivo', subtitle: 'Aceita também os backups anteriores da HOME ou do monitoramento.', onTap: _busy ? null : _importFile),
           _Action(icon: Icons.file_download_outlined, title: 'Exportar eventos', subtitle: 'Cria pasta com eventos.json, fotos e vídeos associados.', onTap: _busy ? null : () => _run(_backup.exportEvents, 'Eventos exportados')),
         ],
       ),

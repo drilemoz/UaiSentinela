@@ -26,7 +26,6 @@ import android.os.Debug
 import android.os.Environment
 import android.os.PowerManager
 import android.os.SystemClock
-import android.os.StatFs
 import android.os.VibratorManager
 import android.os.Vibrator
 import android.os.VibrationEffect
@@ -47,6 +46,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import alsistemas.uaisentinela.launcher.LauncherModuleRequest
 import alsistemas.uaisentinela.meucelular.BatteryReader
+import alsistemas.uaisentinela.meucelular.SharedDeviceResources
 import alsistemas.uaisentinela.meucelular.BatteryWatchService
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.EventChannel
@@ -105,6 +105,7 @@ class MainActivity : FlutterActivity() {
     private var pendingAudioImportSlot: String? = null
     private var pendingDocumentSaveResult: MethodChannel.Result? = null
     private var pendingOfflineMapImportResult: MethodChannel.Result? = null
+    private var pendingSettingsBackupResult: MethodChannel.Result? = null
     private var pendingApiArchiveResult: MethodChannel.Result? = null
     private var pendingDocumentBytes: ByteArray? = null
     private var pendingDocumentMimeType: String? = null
@@ -126,6 +127,7 @@ class MainActivity : FlutterActivity() {
     private val documentSaveRequestCode = 4417
     private val offlineMapImportRequestCode = 4418
     private val apiArchiveImportRequestCode = 4419
+    private val settingsBackupRequestCode = 4420
 
     private companion object {
         // A chave do Maps SDK é obtida exclusivamente do manifesto do APK.
@@ -154,6 +156,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        pendingSettingsBackupResult?.success(null)
+        pendingSettingsBackupResult = null
         launcherModulesChannel?.setMethodCallHandler(null)
         launcherModulesChannel = null
         media3RtspViews?.disposeAll()
@@ -307,6 +311,31 @@ class MainActivity : FlutterActivity() {
                 result.success(LauncherModuleRequest.take(SystemClock.elapsedRealtime()))
             } else result.notImplemented()
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uaisentinela/settings_backup")
+            .setMethodCallHandler { call, result ->
+                try {
+                    val store = alsistemas.uaisentinela.launcher.LauncherBackupStore(this)
+                    when (call.method) {
+                        "snapshotHome" -> result.success(store.export())
+                        "validateHome" -> { store.decode(call.argument<String>("json") ?: error("Backup ausente")); result.success(true) }
+                        "restoreHome" -> { store.restore(call.argument<String>("json") ?: error("Backup ausente")); result.success(true) }
+                        "pickBackup" -> {
+                            if (pendingSettingsBackupResult != null) result.success(null)
+                            else {
+                                pendingSettingsBackupResult = result
+                                try {
+                                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                        addCategory(Intent.CATEGORY_OPENABLE)
+                                        type = "*/*"
+                                    }, settingsBackupRequestCode)
+                                } catch (error: Exception) { pendingSettingsBackupResult = null; throw error }
+                            }
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) { result.error("settings_backup", "Falha na operação de backup; confira o arquivo e as preferências.", null) }
+            }
 
         // Instalador seguro das atualizações publicadas no GitHub Releases.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uaisentinela/updates")
@@ -1090,6 +1119,32 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == settingsBackupRequestCode) {
+            val pending = pendingSettingsBackupResult ?: return
+            pendingSettingsBackupResult = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) { pending.success(null); return }
+            Thread {
+                val bytes = runCatching {
+                    val buffer = ByteArrayOutputStream()
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        val chunk = ByteArray(8192)
+                        while (true) {
+                            val count = input.read(chunk)
+                            if (count < 0) break
+                            require(buffer.size() + count <= 2 * 1024 * 1024)
+                            buffer.write(chunk, 0, count)
+                        }
+                    } ?: error("Arquivo inacessível")
+                    buffer.toByteArray()
+                }.getOrNull()
+                runOnUiThread {
+                    if (bytes == null) pending.error("settings_backup_read", "Arquivo inacessível ou maior que 2 MiB.", null)
+                    else pending.success(bytes)
+                }
+            }.start()
+            return
+        }
         if (requestCode == apiArchiveImportRequestCode) {
             val pending = pendingApiArchiveResult
             pendingApiArchiveResult = null
@@ -1880,16 +1935,14 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun readSystemHealth(): Map<String, Any?> {
-        val energy = BatteryReader.snapshot(this)
+        val energy = BatteryReader.sharedSnapshot(this)
         val battery = energy["levelPercent"]
         val batteryCharging = energy["charging"]
         val powerSource = energy["powerSource"] ?: if (batteryCharging == true) "Carregando" else "Bateria"
         val batteryCurrentMa = energy["currentMa"]
 
         val processMemory = Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }
-        val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-        val deviceMemory = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
-        val stat = StatFs(filesDir.absolutePath)
+        val resources = SharedDeviceResources.snapshot(this)
 
         val overrideBrightness = bikeBrightnessOverride
         val systemBrightness = try {
@@ -1944,10 +1997,10 @@ class MainActivity : FlutterActivity() {
             "appCpuPercent" to appCpuPercent,
             "processorCount" to cores,
             "memoryUsedBytes" to processMemory.totalPss.toLong() * 1024L,
-            "memoryAvailableBytes" to deviceMemory.availMem,
-            "memoryTotalBytes" to deviceMemory.totalMem,
-            "freeStorageBytes" to stat.availableBytes,
-            "totalStorageBytes" to stat.totalBytes,
+            "memoryAvailableBytes" to resources.availableMemory,
+            "memoryTotalBytes" to resources.totalMemory,
+            "freeStorageBytes" to resources.availableStorage,
+            "totalStorageBytes" to resources.totalStorage,
             "connectionType" to activeConnectionType(),
         )
     }

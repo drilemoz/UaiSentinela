@@ -12,7 +12,8 @@ class Launcher408(unittest.TestCase):
         self.assertNotIn('.clear()', s)
     def test_theme_inheritance(self):
         s = (NATIVE/'LauncherDesign.kt').read_text()
-        self.assertIn('if (appearance.theme == "inherit") mode else appearance.theme', s)
+        self.assertIn('SharedAppearancePolicy.dark(settings?.optString("theme"), systemDark)', s)
+        self.assertNotIn('appearance.theme', s)
         self.assertIn('appearance_settings.json', s)
     def test_settings_save_cancel_and_restore(self):
         s = (NATIVE/'LauncherAppearanceDialog.kt').read_text()

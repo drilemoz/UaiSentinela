@@ -2,6 +2,13 @@ package alsistemas.uaisentinela
 
 /** Pure rules: a missing shutdown marker is not proof of a crash. */
 internal object DiagnosticPolicy {
+    fun fatalKey(session: String) = "fatal:$session"
+    fun uiKey(session: String) = "ui:$session"
+    fun isPriorFatalKey(key: String, current: String) =
+        key == "fatal" || (key.startsWith("fatal:") && key != fatalKey(current))
+    fun isPriorUiKey(key: String, current: String) =
+        key.startsWith("ui:") && key != uiKey(current)
+
     data class ExitAssessment(val reason: String, val severity: String)
 
     // On Android, REASON_SIGNALED + SIGKILL may be a low-memory kill on some

@@ -120,7 +120,7 @@ internal class LauncherDiagnostics(private val activity: Activity) {
                 }
             }
         }
-        fields(root, listOf("recoveryReady", "recoveryError", "persistenceOk") + activityKeys)
+        fields(root, listOf("recoveryReady", "recoveryError", "recoveryBlocked", "persistenceOk") + activityKeys)
         append("\nSESSÃO ATUAL (memória do processo compartilhado)\n")
         session(root.optJSONObject("currentSession"))
         append("\nÚLTIMA SAÍDA DO ANDROID (não implica crash)\n")

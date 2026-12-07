@@ -55,22 +55,22 @@ class AppSettingsService {
     return _profile;
   }
 
-  Future<void> saveProfile(PersistedMonitorProfile profile) async {
-    _profile = profile;
+  Future<void> saveProfile(PersistedMonitorProfile profile, {bool strict = false}) async {
+    if (!strict) _profile = profile;
     await _enqueue(() async {
       await initialize();
-      _profile = profile;
+      if (!strict) _profile = profile;
       final file = _file!;
       final temporary = File('${file.path}.tmp');
       final encoded = await _toJson(profile, protectSecrets: true);
       await temporary.writeAsString(jsonEncode(encoded), flush: true);
-      if (await file.exists()) await file.delete();
       await temporary.rename(file.path);
+      _profile = profile;
       await BackgroundMonitorService.configureRecovery(
         enabled: profile.settings.backgroundMonitoringEnabled,
         schedule: profile.settings.schedule,
       );
-    });
+    }, strict: strict);
   }
 
   Future<void> updateRuntime({
@@ -96,6 +96,13 @@ class AppSettingsService {
     return result;
   }
 
+  Future<void> validatePortableProfile(Map<String, dynamic> json) async {
+    if (json['source'] is! Map || json['settings'] is! Map) {
+      throw const FormatException('Perfil de monitoramento inválido.');
+    }
+    await _fromJson(json, allowProtectedSecrets: false);
+  }
+
   Future<void> importPortableProfile(Map<String, dynamic> json) async {
     final imported = await _fromJson(json, allowProtectedSecrets: false);
     final current = await initialize();
@@ -106,7 +113,7 @@ class AppSettingsService {
       ),
       remoteAccessKey: imported.source.remoteAccessKey ?? current.source.remoteAccessKey,
     );
-    await saveProfile(PersistedMonitorProfile(source: mergedSource, settings: imported.settings));
+    await saveProfile(PersistedMonitorProfile(source: mergedSource, settings: imported.settings), strict: true);
   }
 
   String? _redactRtspCredentials(String? raw) {
@@ -132,7 +139,7 @@ class AppSettingsService {
     return importedUri.replace(userInfo: currentUri.userInfo).toString();
   }
 
-  Future<void> _enqueue(Future<void> Function() operation) {
+  Future<void> _enqueue(Future<void> Function() operation, {bool strict = false}) {
     final previous = _tail;
     final completer = Completer<void>();
     _tail = () async {
@@ -143,14 +150,24 @@ class AppSettingsService {
         await operation();
         if (!completer.isCompleted) completer.complete();
       } catch (error, stackTrace) {
-        await _logs.recordException(
-          source: 'Configurações',
-          error: error,
-          stackTrace: stackTrace,
-          message: 'Não foi possível persistir as configurações.',
-          level: ErrorLogLevel.warning,
-        );
-        if (!completer.isCompleted) completer.complete();
+        try {
+          await _logs.recordException(
+            source: 'Configurações',
+            error: error,
+            stackTrace: stackTrace,
+            message: 'Não foi possível persistir as configurações.',
+            level: ErrorLogLevel.warning,
+          );
+        } catch (_) {
+          // A falha de diagnóstico não pode ocultar a falha de restauração.
+        }
+        if (!completer.isCompleted) {
+          if (strict) {
+            completer.completeError(error, stackTrace);
+          } else {
+            completer.complete();
+          }
+        }
       }
     }();
     return completer.future;

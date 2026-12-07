@@ -34,7 +34,7 @@ class Launcher415(unittest.TestCase):
 
     def test_real_readings_and_actions(self):
         s = (NATIVE/'LauncherWidgetStrip.kt').read_text()
-        for marker in ('ActivityManager.MemoryInfo()', 'manager.getMemoryInfo(info)', 'info.availMem', 'info.totalMem', 'StatFs(activity.filesDir.absolutePath)', 'stat.availableBytes', 'SystemClock.elapsedRealtime()', 'getOrDefault("indisponível")', 'HomeShortcut.ENERGY -> onEnergy()', 'HomeShortcut.UPDATES -> onUpdates()', 'Settings.Panel.ACTION_INTERNET_CONNECTIVITY', 'Settings.ACTION_BLUETOOTH_SETTINGS', 'Settings.ACTION_DISPLAY_SETTINGS', 'Settings.ACTION_SOUND_SETTINGS', 'Settings.ACTION_INTERNAL_STORAGE_SETTINGS'):
+        for marker in ('SharedDeviceResources.snapshot(activity)', 'resources.availableMemory', 'resources.totalMemory', 'resources.availableStorage', 'SystemClock.elapsedRealtime()', '"indisponível"', 'HomeShortcut.ENERGY -> onEnergy()', 'HomeShortcut.UPDATES -> onUpdates()', 'Settings.Panel.ACTION_INTERNET_CONNECTIVITY', 'Settings.ACTION_BLUETOOTH_SETTINGS', 'Settings.ACTION_DISPLAY_SETTINGS', 'Settings.ACTION_SOUND_SETTINGS', 'Settings.ACTION_INTERNAL_STORAGE_SETTINGS'):
             self.assertIn(marker,s)
         self.assertNotIn('setWifiEnabled',s)
 

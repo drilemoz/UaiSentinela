@@ -1,9 +1,8 @@
 package alsistemas.uaisentinela.launcher
 
 import android.app.Activity
-import android.app.ActivityManager
+import alsistemas.uaisentinela.meucelular.SharedDeviceResources
 import android.content.Intent
-import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.format.Formatter
@@ -102,18 +101,11 @@ internal class LauncherWidgetStrip(
     }
 
     private fun deviceText(): String {
-        val ram = runCatching {
-            val manager = activity.getSystemService(ActivityManager::class.java) ?: error("Sem serviço")
-            val info = ActivityManager.MemoryInfo()
-            manager.getMemoryInfo(info)
-            check(info.totalMem > 0L && info.availMem in 0L..info.totalMem)
-            "${size(info.availMem)} / ${size(info.totalMem)}"
-        }.getOrDefault("indisponível")
-        val storage = runCatching {
-            val stat = StatFs(activity.filesDir.absolutePath)
-            check(stat.totalBytes > 0L && stat.availableBytes in 0L..stat.totalBytes)
-            size(stat.availableBytes)
-        }.getOrDefault("indisponível")
+        val resources = SharedDeviceResources.snapshot(activity)
+        val available = resources.availableMemory
+        val total = resources.totalMemory
+        val ram = if (available != null && total != null) "${size(available)} / ${size(total)}" else "indisponível"
+        val storage = resources.availableStorage?.let(::size) ?: "indisponível"
         return "RAM disponível: $ram\nEspaço interno disponível: $storage"
     }
 

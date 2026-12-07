@@ -7,10 +7,12 @@ def read(n): return (N/n).read_text()
 class Launcher410(unittest.TestCase):
     def test_lifecycle(self):
         s=read('LauncherActivity.kt')
-        for x in ('updates.onResume()', 'updates.onPause()', 'updates.destroy()', '6 -> updates.show()'): self.assertIn(x,s)
+        for x in ('updates.onResume()', 'updates.onPause()', 'updates.destroy()', '6 -> openModule(LauncherModule.UPDATES)'): self.assertIn(x,s)
     def test_manual_actions(self):
         s=read('LauncherUpdateCenter.kt')
-        for x in ('60_000','checkRelease(automatic = true)','Baixar atualização','Cancelar download','Instalar atualização','verifyLauncher','if (foreground)','worker.execute'): self.assertIn(x,s)
+        for x in ('60_000','LauncherUpdateClient.check','if (foreground &&','worker.execute'): self.assertIn(x,s)
+        self.assertNotIn('fun show()',s)
+        self.assertNotIn('LauncherUpdateClient.download',s)
         resume=s.split('fun onResume()')[1].split('fun onPause()')[0]
         self.assertNotIn('download()',resume); self.assertNotIn('install()',resume)
     def test_download_guards(self):

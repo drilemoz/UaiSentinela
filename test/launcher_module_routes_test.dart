@@ -1,5 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uaisentinela/app/launcher_module_routes.dart';
+import 'package:uaisentinela/app/shared_module_screens.dart';
+import 'package:uaisentinela/screens/appearance_settings_screen.dart';
+import 'package:uaisentinela/screens/storage_backup_screen.dart';
+import 'package:uaisentinela/screens/error_center_screen.dart';
+import 'package:uaisentinela/screens/github_updates_screen.dart';
 import 'package:uaisentinela/modules/meu_celular/meu_celular_screen.dart';
 import 'package:uaisentinela/screens/events_screen.dart';
 import 'package:uaisentinela/screens/map_workspace_shell.dart';
@@ -9,7 +14,7 @@ import 'package:uaisentinela/screens/system_health_screen.dart';
 import 'package:uaisentinela/screens/trip_planning_screen.dart';
 
 void main() {
-  test('abre somente os sete módulos conhecidos', () {
+  test('abre somente os onze módulos conhecidos', () {
     expect(launcherModuleScreen('maps'), isA<MapWorkspaceShell>());
     expect(launcherModuleScreen('trips'), isA<TripPlanningScreen>());
     expect(launcherModuleScreen('cameras'), isA<MultiCameraScreen>());
@@ -17,10 +22,21 @@ void main() {
     expect(launcherModuleScreen('device'), isA<MeuCelularScreen>());
     expect(launcherModuleScreen('settings'), isA<SettingsScreen>());
     expect(launcherModuleScreen('health'), isA<SystemHealthScreen>());
+    expect(launcherModuleScreen('appearance'), isA<AppearanceSettingsScreen>());
+    expect(launcherModuleScreen('backup'), isA<StorageBackupScreen>());
+    expect(launcherModuleScreen('diagnostics'), isA<ErrorCenterScreen>());
+    expect(launcherModuleScreen('updates'), isA<GitHubUpdatesScreen>());
+  });
+
+  test('HOME e navegação interna usam a mesma fábrica de telas', () {
+    for (final module in SharedModule.values) {
+      expect(launcherModuleScreen(module.name).runtimeType,
+          sharedModuleScreen(module).runtimeType);
+    }
   });
 
   test('identificadores desconhecidos e rotas arbitrárias são recusados', () {
-    for (final id in <String?>[null, '', '/settings', 'MAPS', 'transmission', 'updates']) {
+    for (final id in <String?>[null, '', '/settings', 'MAPS', 'transmission', 'launcherbackup', 'unknown']) {
       expect(launcherModuleScreen(id), isNull);
     }
   });

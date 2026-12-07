@@ -19,7 +19,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
           children: [
             const _Header(
               title: 'Tema',
-              subtitle: 'Escolha se o aplicativo acompanha o Android ou usa um tema fixo.',
+              subtitle: 'Escolha o tema geral do Sentinela e da tela inicial.',
             ),
             SegmentedButton<AppThemePreference>(
               segments: const [
@@ -47,7 +47,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
             const SizedBox(height: 24),
             const _Header(
               title: 'Cor principal',
-              subtitle: 'A cor escolhida é aplicada aos botões, seleções e destaques do aplicativo inteiro.',
+              subtitle: 'A cor principal é compartilhada com a tela inicial. Os controles nativos do Android podem manter as cores do sistema.',
             ),
             ...AppAccentColor.values.map(
               (color) => _AccentTile(

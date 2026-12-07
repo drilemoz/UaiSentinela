@@ -16,7 +16,7 @@ class MeuCelularTests(unittest.TestCase):
     def test_health_uses_same_reader(self):
         native = (TEMPLATE / 'MainActivity.kt').read_text()
         self.assertIn('"myPhoneBattery"', native)
-        self.assertIn('val energy = BatteryReader.snapshot(this)', native)
+        self.assertIn('val energy = BatteryReader.sharedSnapshot(this)', native)
         self.assertIn('val batteryCurrentMa = energy["currentMa"]', native)
         self.assertNotIn('abs(it.toDouble()) / 1000.0', native)
 

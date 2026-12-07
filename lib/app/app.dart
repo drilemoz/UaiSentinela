@@ -30,7 +30,7 @@ import '../services/automatic_diagnostics_service.dart';
 import '../services/diagnostic_route_observer.dart';
 import '../widgets/diagnostic_ui_interaction_capture.dart';
 import '../services/github_release_update_service.dart';
-import '../screens/github_updates_screen.dart';
+import 'shared_module_screens.dart';
 
 class UaiSentinelaApp extends StatefulWidget {
   const UaiSentinelaApp({super.key});
@@ -164,7 +164,7 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
       service.dismiss(release);
       if (open == true && mounted) {
         _navigatorKey.currentState?.push(
-          MaterialPageRoute<void>(builder: (_) => const GitHubUpdatesScreen()),
+          MaterialPageRoute<void>(builder: (_) => sharedModuleScreen(SharedModule.updates)),
         );
       }
     } catch (_) {
