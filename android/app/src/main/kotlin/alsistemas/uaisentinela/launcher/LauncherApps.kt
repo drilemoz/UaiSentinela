@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import java.text.Collator
+import alsistemas.uaisentinela.MainActivity
 
 internal data class LauncherApp(val component: ComponentName, val label: String)
 
@@ -20,7 +21,8 @@ internal object LauncherApps {
                 LauncherApp(ComponentName(info.packageName, info.name),
                     resolved.loadLabel(pm).toString())
             }.getOrNull()
-        }.distinctBy { it.component }.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        }.plus(LauncherApp(ComponentName(context, MainActivity::class.java), "Sentinela"))
+            .distinctBy { it.component }.sortedWith { a, b -> collator.compare(a.label, b.label) }
     }
 
     fun intent(app: LauncherApp) = Intent.makeMainActivity(app.component)

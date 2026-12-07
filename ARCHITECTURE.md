@@ -1,3 +1,35 @@
+# Arquitetura — Uai Sentinela 1.0.424+424
+
+- Papel de parede do Android na área de trabalho, sem copiar imagens para o aplicativo.
+- Escurecimento configurável, nomes dos aplicativos legíveis e dock translúcido.
+- Gaveta e painel opcional preservados com fundo opaco; seletor de papel de parede pelo sistema.
+
+A área de trabalho usa FLAG_SHOW_WALLPAPER e uma superfície translúcida; não lê o arquivo da imagem nem solicita permissão de armazenamento. O escurecimento padrão é 55%, com opções 0, 20, 35, 55 e 70%. Os rótulos brancos usam sombra e voltam às cores do tema na gaveta. O dock, se habilitado, recebe fundo preto translúcido. A gaveta e o painel legado mantêm fundo opaco. O seletor usa ACTION_SET_WALLPAPER, sujeito à disponibilidade do fabricante. A renderização real, inclusive papéis animados e barras do Android 12/16, precisa de testes no aparelho.
+
+# Arquitetura — Uai Sentinela 1.0.423+423
+
+- Área de trabalho com controles planos, indicador de páginas discreto e pastas com apresentação simplificada.
+- Adição múltipla de aplicativos por seleção explícita, respeitando as vagas da página.
+- Menu de contexto da área de trabalho e estado vazio funcional, preservando a organização existente.
+
+Modo desktop: área de aplicativos com estado vazio central e ação Adicionar aplicativos; botão + discreto, gaveta e ajustes na base. Indicador de páginas sem cartões e pastas com estilo plano. O menu de contexto oferece organização, widgets, pastas, páginas e configurações. A seleção múltipla verifica duplicatas, disponibilidade e capacidade antes de persistir; cancelar não modifica a página. Nenhum preenchimento automático. Painel antigo preservado. Papel de parede, posicionamento livre e gestos globais permanecem pendentes.
+
+# Arquitetura — Uai Sentinela 1.0.422+422
+
+- Launcher Kotlin como entrada principal e diagnóstico da Activity HOME resolvida pelo Android.
+- Área de trabalho limpa por padrão, sem cartões ou botões de monitoramento fixos.
+- Sentinela disponível como ícone na gaveta e nos atalhos; organização e módulos preservados.
+
+Entrada MAIN/LAUNCHER passa para LauncherActivity em filtro separado do HOME; MainActivity continua acessível explicitamente para módulos, notificações e atalhos antigos. Diagnóstico em engrenagem; papel HOME não substitui a resolução real. Voltar na HOME confirmada não encerra a tela; prévia não padrão pode fechar. O Android continua controlando a seleção. Área limpa por padrão, painel antigo opcional em Aparência; widgets configurados permanecem visíveis. A grade ainda é sequencial, e o papel de parede do sistema, gestos globais e posicionamento livre ficam para etapas posteriores.
+
+# Arquitetura — Uai Sentinela 1.0.421+421
+
+- Até cinco páginas de favoritos com navegação por setas e gesto lateral no indicador.
+- Criação e remoção da última página vazia; cópia e movimentação de atalhos entre páginas.
+- Preservação dos favoritos existentes na primeira página e dock, pastas e widgets compartilhados.
+
+Engrenagem → Páginas da tela inicial, ou toque no indicador. Setas e gesto lateral no indicador alternam páginas; a grade mantém a rolagem vertical e seus gestos. Até 24 favoritos por página, limite total de 5 páginas. A primeira página usa a chave legada `favorites`; as novas usam `favorites_page_1` a `favorites_page_4`. A seleção persiste. A última página só pode ser excluída quando vazia; transferências usam uma única edição de preferências, rejeitam duplicatas e destinos cheios. Arraste continua restrito à página atual e dock. Pastas, widgets e dock continuam globais. Nenhuma alteração de permissões, dependências, workflow, integração offline ou inicialização Flutter.
+
 # Arquitetura — Uai Sentinela 1.0.420+420
 
 - Correção da verificação preventiva da build 19 para a inicialização atual.

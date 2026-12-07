@@ -52,6 +52,10 @@ internal object LauncherAppearanceDialog {
         val dock = toggle("Mostrar dock", current.showDock)
         val dockLabels = toggle("Mostrar nomes no dock", current.dockLabels)
         val dockBackground = toggle("Fundo do dock", current.dockBackground)
+        val desktop = toggle("Área de trabalho limpa (sem painel fixo)", current.desktop)
+        val wallpaper = toggle("Usar papel de parede do Android (área de trabalho)", current.systemWallpaper)
+        val shades = LauncherWallpaperPolicy.shades
+        val shade = choice("Escurecimento do papel de parede", shades.map { "$it%" }, shades.indexOf(current.wallpaperShade))
         val battery = toggle("Mostrar cartão de bateria", current.showBattery)
         val scroll = ScrollView(activity).apply { addView(form) }
         AlertDialog.Builder(activity).setTitle("Aparência da tela inicial")
@@ -59,7 +63,8 @@ internal object LauncherAppearanceDialog {
             .setPositiveButton("Salvar") { _, _ ->
                 onSave(LauncherAppearance(themes[theme.selectedItemPosition], sizes[icons.selectedItemPosition],
                     columns[home.selectedItemPosition], columns[drawer.selectedItemPosition], labels.isChecked,
-                    dock.isChecked, dockLabels.isChecked, dockBackground.isChecked, battery.isChecked, styles[style.selectedItemPosition]))
+                    dock.isChecked, dockLabels.isChecked, dockBackground.isChecked, battery.isChecked, styles[style.selectedItemPosition], desktop.isChecked,
+                    wallpaper.isChecked, shades[shade.selectedItemPosition]))
             }
             .setNeutralButton("Restaurar") { _, _ ->
                 AlertDialog.Builder(activity).setTitle("Restaurar aparência?")

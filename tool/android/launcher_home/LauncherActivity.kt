@@ -19,6 +19,9 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Future
 import android.graphics.Typeface
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -56,6 +59,8 @@ class LauncherActivity : Activity() {
     private lateinit var grid: GridView
     private lateinit var root: LinearLayout
     private lateinit var controls: LinearLayout
+    private lateinit var heading: LinearLayout
+    private lateinit var sectionRow: LinearLayout
     private lateinit var clock: TextView
     private lateinit var date: TextView
     private lateinit var battery: TextView
@@ -63,6 +68,11 @@ class LauncherActivity : Activity() {
     private lateinit var search: EditText
     private lateinit var adapter: AppsAdapter
     private lateinit var empty: TextView
+    private lateinit var desktopEmpty: LinearLayout
+    private lateinit var desktopEmptyLabel: TextView
+    private lateinit var desktopEmptyAdd: Button
+    private lateinit var desktopAdd: Button
+    private lateinit var desktopSettings: Button
     private lateinit var externalWidget: LauncherExternalWidget
     private lateinit var widgetStrip: LauncherWidgetStrip
     private lateinit var widgetConfig: LauncherWidgetConfig
@@ -77,6 +87,10 @@ class LauncherActivity : Activity() {
     private lateinit var homePanel: LinearLayout
     private lateinit var modeButton: Button
     private lateinit var sectionTitle: TextView
+    private lateinit var pageBar: LinearLayout
+    private lateinit var pageIndicator: Button
+    private lateinit var previousPage: Button
+    private lateinit var nextPage: Button
     private lateinit var updates: LauncherUpdateCenter
     private lateinit var syncCenter: LauncherSyncCenter
     private var energyDialog: LauncherEnergyDialog? = null
@@ -224,8 +238,13 @@ class LauncherActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             showDrawer(false)
+            if (organizing) setOrganizing(false)
+        } else if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            showDrawer(false)
+            if (organizing) setOrganizing(false)
         }
     }
 
@@ -251,12 +270,68 @@ class LauncherActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
+    /** Flat controls for the desktop; keep touch targets at least 48 dp. */
+    private fun desktopButton(value: String, description: String, onClick: () -> Unit) = button(value, onClick).apply {
+        contentDescription = description
+        textSize = 23f
+        setTextColor(design.text)
+        background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, outlined = false)
+        stateListAnimator = null
+        elevation = 0f
+        minimumWidth = dp(48)
+        minWidth = dp(48)
+        setPadding(0, 0, 0, 0)
+    }
+
     private fun vertical() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     private fun add(view: View, top: Int = 0) {
         controls.addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) })
     }
 
+    private val wallpaperVisible: Boolean get() = LauncherWallpaperPolicy.visible(appearance.desktop, appearance.systemWallpaper, drawer)
+
+    /** White labels with shadow on wallpaper; ordinary theme colors elsewhere. */
+    private fun wallpaperLabel(view: TextView, normalColor: Int) {
+        view.setTextColor(if (wallpaperVisible) Color.WHITE else normalColor)
+        if (wallpaperVisible) view.setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+        else view.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun renderWallpaper() {
+        val visible = wallpaperVisible
+        if (visible) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        root.background = if (visible) ColorDrawable(LauncherWallpaperPolicy.scrim(appearance.wallpaperShade)) else design.backdrop()
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !visible && !design.dark
+            isAppearanceLightNavigationBars = !visible && !design.dark
+        }
+        if (appearance.desktop) {
+            listOf(previousPage, pageIndicator, nextPage).forEach { wallpaperLabel(it, design.muted) }
+        }
+        wallpaperLabel(gestureHandle, design.muted)
+        wallpaperLabel(desktopAdd, design.text)
+        wallpaperLabel(desktopSettings, design.text)
+        wallpaperLabel(desktopEmptyLabel, design.muted)
+        wallpaperLabel(desktopEmptyAdd, design.primary)
+        wallpaperLabel(sectionTitle, design.muted)
+        wallpaperLabel(empty, design.muted)
+        dockPanel.background = if (!appearance.dockBackground) null else if (visible)
+            design.shape(this, LauncherWallpaperPolicy.dockColor(), radius = 24, outlined = false)
+        else design.shape(this, radius = 24, outlined = !appearance.desktop)
+    }
+
+    private fun openWallpaperPicker() {
+        launchSafely(Intent(Intent.ACTION_SET_WALLPAPER), "Seletor de papel de parede indisponível. Use as configurações do Android.")
+    }
+
     private fun buildContent(query: String) {
+        // Transparent surface, not a copied wallpaper bitmap. Opaque root in the drawer/panel.
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.setFormat(PixelFormat.TRANSLUCENT)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = !design.dark
@@ -277,7 +352,7 @@ class LauncherActivity : Activity() {
         ViewCompat.requestApplyInsets(root)
         root.requestFocus()
         controls = vertical()
-        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val landscape = !appearance.desktop && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         if (landscape) {
             root.orientation = LinearLayout.HORIZONTAL
             val scroll = android.widget.ScrollView(this).apply { addView(controls) }
@@ -299,7 +374,7 @@ class LauncherActivity : Activity() {
             }
             root.addView(scroll, LinearLayout.LayoutParams(-1, -2))
         }
-        val heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         modeButton = button("Aplicativos") { showDrawer(!drawer) }
         heading.addView(modeButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         heading.addView(button("⚙") { showLauncherSettings() }.apply {
@@ -308,7 +383,7 @@ class LauncherActivity : Activity() {
         }, LinearLayout.LayoutParams(dp(52), dp(48)))
         add(heading)
         homePanel = vertical()
-        add(homePanel, gap())
+        add(homePanel, if (appearance.desktop) 0 else gap())
         val hero = vertical().apply {
             background = design.shape(this@LauncherActivity, design.surface, radius = 22)
             setPadding(dp(14), dp(if (compact) 6 else 12), dp(14), dp(if (compact) 6 else 12))
@@ -322,6 +397,7 @@ class LauncherActivity : Activity() {
         date = label("", 13f, design.muted)
         hero.addView(clock)
         hero.addView(date)
+        hero.visibility = if (appearance.desktop) View.GONE else View.VISIBLE
         homePanel.addView(hero)
         battery = label("Lendo bateria…", 15f, bold = true).apply {
             background = design.interactive(this@LauncherActivity, design.surface, radius = 16)
@@ -330,12 +406,13 @@ class LauncherActivity : Activity() {
             isFocusable = true
             setOnClickListener { showEnergy() }
         }
-        battery.visibility = if (appearance.showBattery) View.VISIBLE else View.GONE
+        battery.visibility = if (appearance.showBattery && !appearance.desktop) View.VISIBLE else View.GONE
         homePanel.addView(battery, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
         val actions = LinearLayout(this)
         actions.addView(button("Abrir Sentinela") { openSentinela() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         role = button("Definir início") { requestHome() }
         actions.addView(role, LinearLayout.LayoutParams(0, -2, 1f))
+        actions.visibility = if (appearance.desktop) View.GONE else View.VISIBLE
         homePanel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
         homePanel.addView(externalWidget.view, LinearLayout.LayoutParams(-1, -2))
         search = EditText(this).apply {
@@ -351,7 +428,7 @@ class LauncherActivity : Activity() {
         }
         add(search, gap())
         sectionTitle = label("Favoritos", 15f, design.muted, true)
-        val sectionRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        sectionRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         sectionRow.addView(sectionTitle, LinearLayout.LayoutParams(0, -2, 1f))
         organizeButton = button("Organizar") { setOrganizing(!organizing) }
         sectionRow.addView(organizeButton, LinearLayout.LayoutParams(-2, -2))
@@ -371,7 +448,7 @@ class LauncherActivity : Activity() {
                 this@LauncherActivity.adapter.getItem(position)?.let { app ->
                     if (organizing) showAppActions(app) else {
                         showDrawer(false)
-                        launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+                        launchApp(app)
                     }
                 }
             }
@@ -401,9 +478,46 @@ class LauncherActivity : Activity() {
             addView(folderRow, android.widget.FrameLayout.LayoutParams(-2, -2))
         }
         workspace.addView(folderStrip, LinearLayout.LayoutParams(-1, -2))
-        workspace.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        pageBar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        previousPage = button("‹") { stepPage(-1) }.apply { contentDescription = "Página anterior" }
+        nextPage = button("›") { stepPage(1) }.apply { contentDescription = "Próxima página" }
+        pageIndicator = button("Página 1/1") { managePages() }
+        installPageGesture(pageIndicator)
+        if (appearance.desktop) {
+            pageBar.gravity = Gravity.CENTER
+            listOf(previousPage, pageIndicator, nextPage).forEach { control ->
+                control.background = design.interactive(this, android.graphics.Color.TRANSPARENT, outlined = false)
+                control.stateListAnimator = null
+                control.elevation = 0f
+                control.setTextColor(design.muted)
+                control.setPadding(0, 0, 0, 0)
+            }
+        }
+        pageBar.addView(previousPage, LinearLayout.LayoutParams(dp(48), dp(48)))
+        pageBar.addView(pageIndicator, if (appearance.desktop) LinearLayout.LayoutParams(-2, dp(48)) else LinearLayout.LayoutParams(0, dp(48), 1f))
+        pageBar.addView(nextPage, LinearLayout.LayoutParams(dp(48), dp(48)))
+        // The desktop has a dedicated empty-state overlay, not a dashboard heading.
+        val appSurface = android.widget.FrameLayout(this)
+        appSurface.addView(grid, android.widget.FrameLayout.LayoutParams(-1, -1))
+        desktopEmptyLabel = label("", 14f, design.muted).apply { gravity = Gravity.CENTER }
+        desktopEmptyAdd = button("Adicionar aplicativos") { showAddApps() }.apply {
+            background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, outlined = false)
+            stateListAnimator = null
+            elevation = 0f
+        }
+        desktopEmpty = vertical().apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            addView(desktopEmptyLabel, LinearLayout.LayoutParams(-1, -2))
+            addView(desktopEmptyAdd, LinearLayout.LayoutParams(-2, dp(48)))
+            setOnLongClickListener { showDesktopActions(); true }
+            visibility = View.GONE
+        }
+        appSurface.addView(desktopEmpty, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        workspace.addView(appSurface, LinearLayout.LayoutParams(-1, 0, 1f))
+        workspace.addView(pageBar, LinearLayout.LayoutParams(-1, -2))
         dockPanel = vertical().apply {
-            background = if (appearance.dockBackground) design.shape(this@LauncherActivity) else null
+            background = if (appearance.dockBackground) design.shape(this@LauncherActivity, radius = 24, outlined = !appearance.desktop) else null
             setPadding(dp(6), dp(if (compact) 3 else 7), dp(6), dp(if (compact) 3 else 7))
         }
         dockRow = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -418,7 +532,17 @@ class LauncherActivity : Activity() {
             setOnClickListener { showDrawer(!drawer) }
             installDrawerGesture(this)
         }
-        workspace.addView(gestureHandle, LinearLayout.LayoutParams(-1, -2))
+        val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        desktopAdd = desktopButton("+", "Adicionar aplicativos à página") { showAddApps() }
+        bottom.addView(desktopAdd, LinearLayout.LayoutParams(dp(48), dp(48)))
+        if (appearance.desktop) gestureHandle.textSize = 24f
+        bottom.addView(gestureHandle, LinearLayout.LayoutParams(0, dp(48), 1f))
+        desktopSettings = desktopButton("⚙", "Configurações da tela inicial") { showLauncherSettings() }
+        bottom.addView(desktopSettings, LinearLayout.LayoutParams(dp(48), dp(48)))
+        workspace.addView(bottom, LinearLayout.LayoutParams(-1, -2))
+        grid.setOnLongClickListener {
+            if (!drawer && !organizing) { if (appearance.desktop) showDesktopActions() else showLauncherSettings(); true } else false
+        }
         // Clock also acts as a gesture surface, without stealing grid scrolling.
         clock.setOnClickListener { showDrawer(true) }
         installDrawerGesture(clock)
@@ -455,6 +579,8 @@ class LauncherActivity : Activity() {
                     if (!loaded) {
                         empty.visibility = View.VISIBLE
                         empty.text = "Não foi possível atualizar a lista de aplicativos."
+                        desktopEmptyLabel.text = empty.text
+                        if (appearance.desktop && !drawer && !organizing) empty.visibility = View.GONE
                     }
                 }
             }
@@ -482,6 +608,9 @@ class LauncherActivity : Activity() {
     }
 
     private fun renderMode() {
+        renderWallpaper()
+        heading.visibility = if (appearance.desktop && !drawer) View.GONE else View.VISIBLE
+        sectionRow.visibility = if (appearance.desktop && !drawer && !organizing) View.GONE else View.VISIBLE
         homePanel.visibility = if (drawer) View.GONE else View.VISIBLE
         search.visibility = if (drawer) View.VISIBLE else View.GONE
         modeButton.text = if (drawer) "← Início" else "Aplicativos"
@@ -490,9 +619,10 @@ class LauncherActivity : Activity() {
         organizeButton.text = if (organizing) "Concluir" else "Organizar"
         dockPanel.visibility = if (drawer || !appearance.showDock) View.GONE else View.VISIBLE
         updateGridColumns()
-        gestureHandle.text = if (drawer) "⌄  Início" else "⌃  Todos os aplicativos"
+        desktopAdd.visibility = if (appearance.desktop && !drawer) View.VISIBLE else View.GONE
+        gestureHandle.text = if (drawer) "⌄" else if (appearance.desktop) "▦" else "⌃  Todos os aplicativos"
         gestureHandle.contentDescription = if (drawer) "Voltar ao início; deslize para baixo" else "Abrir aplicativos; deslize para cima"
-        updateBackCallback(drawer)
+        updateBackCallback(true)
         widgetStrip.render(widgetConfig, drawer)
         externalWidget.setDrawer(drawer)
         filterApps()
@@ -512,7 +642,7 @@ class LauncherActivity : Activity() {
     private fun updateBackCallback(enabled: Boolean) {
         if (Build.VERSION.SDK_INT >= 33) {
             if (enabled && backCallback == null) {
-                val callback = OnBackInvokedCallback { showDrawer(false) }
+                val callback = OnBackInvokedCallback { handleBack() }
                 onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
                 backCallback = callback
             } else if (!enabled) {
@@ -524,7 +654,16 @@ class LauncherActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (drawer) showDrawer(false) else super.onBackPressed()
+        handleBack()
+    }
+
+    private fun handleBack() {
+        when {
+            drawer -> showDrawer(false)
+            organizing -> setOrganizing(false)
+            !homeStatus().isDefault -> finish() // Preview: return to the user's chosen launcher.
+            else -> Unit // HOME must not finish when it is the resolved default.
+        }
     }
 
     private fun filterApps() {
@@ -532,15 +671,157 @@ class LauncherActivity : Activity() {
         adapter.items = if (drawer) apps.filter { it.label.contains(query, ignoreCase = true) }
             else favorites.components().mapNotNull { key -> appsByComponent[key] }
         adapter.notifyDataSetChanged()
+        renderPages()
         renderDock()
         renderFolders()
-        empty.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
+        empty.visibility = if (adapter.items.isEmpty() && (!appearance.desktop || drawer || organizing)) View.VISIBLE else View.GONE
+        renderDesktopEmpty()
         empty.text = when {
             !loaded -> "Carregando aplicativos…"
-            !drawer -> "Fixe seus apps: abra Aplicativos e mantenha um ícone pressionado."
+            !drawer -> "Página ${favorites.page() + 1} vazia. Abra Aplicativos e mantenha um ícone pressionado para fixá-lo."
             query.isBlank() -> "Nenhum aplicativo disponível"
             else -> "Nenhum resultado"
         }
+    }
+
+    private fun renderDesktopEmpty() {
+        val show = appearance.desktop && !drawer && !organizing && adapter.items.isEmpty()
+        desktopEmpty.visibility = if (show) View.VISIBLE else View.GONE
+        desktopEmptyLabel.text = if (loaded) "Área de trabalho vazia" else "Carregando aplicativos…"
+        desktopEmptyAdd.visibility = if (loaded) View.VISIBLE else View.GONE
+    }
+
+    private fun showDesktopActions() {
+        if (drawer || organizing || localDrag != null) return
+        AlertDialog.Builder(this).setTitle("Área de trabalho")
+            .setItems(arrayOf("Adicionar aplicativos", "Organizar", "Widgets externos", "Criar pasta", "Páginas", "Configurações", "Papel de parede")) { _, index ->
+                when (index) {
+                    0 -> showAddApps()
+                    1 -> setOrganizing(true)
+                    2 -> externalWidget.manage()
+                    3 -> folderNameDialog()
+                    4 -> managePages()
+                    5 -> showLauncherSettings()
+                    6 -> openWallpaperPicker()
+                }
+            }.setNegativeButton("Fechar", null).show()
+    }
+
+    /** Explicit multi-selection: no automatic pins and no writes until confirmation. */
+    private fun showAddApps() {
+        if (drawer || localDrag != null || !loaded) return
+        val page = favorites.page()
+        val existing = favorites.components()
+        val candidates = apps.filter { it.component !in existing }
+        val capacity = LauncherWorkspacePolicy.remaining(existing.size, LauncherFavorites.MAX_FAVORITES)
+        if (capacity == 0 || candidates.isEmpty()) {
+            Toast.makeText(this, "Página cheia ou nenhum aplicativo disponível para adicionar.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selected = linkedSetOf<ComponentName>()
+        val dialog = AlertDialog.Builder(this).setTitle("Adicionar à página ${page + 1} ($capacity vagas)")
+            .setMultiChoiceItems(candidates.map { it.label }.toTypedArray(), BooleanArray(candidates.size)) { d, index, checked ->
+                val component = candidates[index].component
+                if (!checked) selected.remove(component)
+                else if (selected.size < capacity) selected.add(component)
+                else {
+                    (d as AlertDialog).listView.setItemChecked(index, false)
+                    Toast.makeText(this, "Limite da página atingido", Toast.LENGTH_SHORT).show()
+                }
+            }.setNegativeButton("Cancelar", null).setPositiveButton("Adicionar") { _, _ ->
+                if (page == favorites.page()) {
+                    val additions = LauncherWorkspacePolicy.additions(favorites.components(), selected.toList(), appsByComponent.keys, LauncherFavorites.MAX_FAVORITES)
+                    additions.forEach { favorites.place(it, null) }
+                    filterApps()
+                }
+            }.create()
+        dialog.show()
+    }
+
+    private fun renderPages() {
+        val count = favorites.pageCount()
+        val current = favorites.page()
+        pageBar.visibility = if (drawer || (appearance.desktop && count == 1 && !organizing)) View.GONE else View.VISIBLE
+        previousPage.isEnabled = current > 0 && localDrag == null
+        nextPage.isEnabled = current < count - 1 && localDrag == null
+        pageIndicator.text = (if (appearance.desktop) "" else "Página ${current + 1}/$count · ") + (1..count).joinToString(" ") { if (it == current + 1) "●" else "○" }
+        pageIndicator.contentDescription = "Página ${current + 1} de $count; gerenciar páginas; deslize lateralmente"
+    }
+
+    private fun selectPage(index: Int) {
+        if (drawer || localDrag != null || !favorites.selectPage(index)) return
+        filterApps()
+        grid.setSelection(0)
+    }
+
+    private fun stepPage(delta: Int) = selectPage(LauncherPagePolicy.adjacent(favorites.page(), favorites.pageCount(), delta))
+
+    /** Horizontal swipe only on the page indicator: no interception of app/widget gestures. */
+    private fun installPageGesture(view: View) {
+        var startX = 0f
+        var startY = 0f
+        var tracking = false
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
+        val threshold = maxOf(dp(40), slop * 3)
+        view.setOnTouchListener { target, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.rawX; startY = event.rawY; tracking = true
+                    target.isPressed = true
+                    target.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> { tracking = false; target.isPressed = false }
+                MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.abs(event.rawX - startX) > slop || kotlin.math.abs(event.rawY - startY) > slop) target.isPressed = false
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.rawX - startX
+                    val dy = event.rawY - startY
+                    target.isPressed = false
+                    if (tracking) {
+                        if (kotlin.math.abs(dx) >= threshold && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) stepPage(if (dx < 0) 1 else -1)
+                        else if (kotlin.math.abs(dx) <= slop && kotlin.math.abs(dy) <= slop) target.performClick()
+                    }
+                    tracking = false
+                    target.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    tracking = false; target.isPressed = false
+                    target.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+            }
+            true
+        }
+    }
+
+    private fun managePages() {
+        if (localDrag != null) return
+        if (drawer) showDrawer(false)
+        val count = favorites.pageCount()
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        for (index in 0 until count) actions.add("Página ${index + 1}${if (index == favorites.page()) " (atual)" else ""}" to { selectPage(index) })
+        if (count < LauncherPagePolicy.MAX_PAGES) actions.add("+ Criar página" to {
+            if (favorites.addPage()) { filterApps(); grid.setSelection(0) }
+        })
+        if (count > 1) actions.add("Remover última página vazia" to {
+            if (favorites.removeLastPage()) { filterApps(); grid.setSelection(0) }
+            else Toast.makeText(this, "A última página deve estar vazia. Mova ou remova seus atalhos primeiro.", Toast.LENGTH_LONG).show()
+        })
+        AlertDialog.Builder(this).setTitle("Páginas da tela inicial")
+            .setItems(actions.map { it.first }.toTypedArray()) { _, index -> actions[index].second() }
+            .setNegativeButton("Fechar", null).show()
+    }
+
+    private fun transferToPage(app: LauncherApp, move: Boolean) {
+        val pages = (0 until favorites.pageCount()).filter { it != favorites.page() }
+        if (pages.isEmpty()) return
+        AlertDialog.Builder(this).setTitle(if (move) "Mover ${app.label}" else "Fixar ${app.label} em outra página")
+            .setItems(pages.map { "Página ${it + 1} (${favorites.components(it).size}/24)" }.toTypedArray()) { _, which ->
+                if (favorites.transfer(app.component, pages[which], move)) {
+                    filterApps()
+                    Toast.makeText(this, "Atalho na página ${pages[which] + 1}", Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this, "Destino cheio, duplicado ou indisponível", Toast.LENGTH_SHORT).show()
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
@@ -600,6 +881,7 @@ class LauncherActivity : Activity() {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(dp(appearance.iconSize.coerceAtMost(48)), dp(appearance.iconSize.coerceAtMost(48))))
                 if (appearance.dockLabels) addView(label(app.label, 11f).apply {
+                    wallpaperLabel(this, design.text)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
@@ -607,7 +889,7 @@ class LauncherActivity : Activity() {
                 }, LinearLayout.LayoutParams(-1, -2))
                 tag = app.component
                 setOnClickListener {
-                    if (organizing) showAppActions(app) else launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+                    if (organizing) showAppActions(app) else launchApp(app)
                 }
                 setOnLongClickListener {
                     if (organizing) beginOrganizationDrag(this, app, Area.DOCK) else showAppActions(app)
@@ -616,7 +898,8 @@ class LauncherActivity : Activity() {
             }
             dockRow.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        if (dock.components().size < LauncherDock.MAX_DOCK) {
+        dockPanel.visibility = if (appearance.desktop && visible.isEmpty() && !organizing) View.GONE else View.VISIBLE
+        if ((!appearance.desktop || organizing) && dock.components().size < LauncherDock.MAX_DOCK) {
             dockRow.addView(button(if (visible.isEmpty()) "+ Adicionar ao dock" else "+") {
                 showDrawer(true)
                 Toast.makeText(this, "Pressione um aplicativo e escolha Adicionar ao dock", Toast.LENGTH_SHORT).show()
@@ -691,10 +974,17 @@ class LauncherActivity : Activity() {
         folderStrip.visibility = if (values.isEmpty()) View.GONE else View.VISIBLE
         folderRow.removeAllViews()
         values.forEach { folder ->
-            val tile = button("▦  ${folder.name} (${folder.members.size})") {
+            val tile = button(if (appearance.desktop) "▦\n${folder.name}" else "▦  ${folder.name} (${folder.members.size})") {
                 if (organizing) manageFolder(folder.id) else openFolder(folder.id)
             }.apply {
-                maxWidth = dp(220)
+                if (appearance.desktop) {
+                    background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, outlined = false)
+                    stateListAnimator = null
+                    elevation = 0f
+                    wallpaperLabel(this, design.text)
+                    textSize = 12f
+                }
+                maxWidth = dp(if (appearance.desktop) 104 else 220)
                 maxLines = 2
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 contentDescription = "Pasta ${folder.name}, ${folder.members.size} atalhos"
@@ -750,7 +1040,7 @@ class LauncherActivity : Activity() {
         if (folder.members.isEmpty()) builder.setMessage("Pasta vazia. Pressione um aplicativo na gaveta e escolha Adicionar à pasta.")
         else builder.setItems(folder.members.map(::folderMemberLabel).toTypedArray()) { _, which ->
             val app = ComponentName.unflattenFromString(folder.members[which])?.let { appsByComponent[it] }
-            if (app != null) launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+            if (app != null) launchApp(app)
             else Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
         }
         builder.setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null).show()
@@ -787,12 +1077,16 @@ class LauncherActivity : Activity() {
         val docked = app.component in dock.components()
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         actions.add((if (pinned) "Remover dos favoritos" else "Fixar no início") to {
-            if (!favorites.toggle(app.component)) Toast.makeText(this, "Limite de 24 favoritos", Toast.LENGTH_SHORT).show()
+            if (!favorites.toggle(app.component)) Toast.makeText(this, "Limite de 24 favoritos por página", Toast.LENGTH_SHORT).show()
         })
         actions.add((if (docked) "Remover do dock" else "Adicionar ao dock") to {
             if (!dock.toggle(app.component)) Toast.makeText(this, "Limite de 4 aplicativos no dock", Toast.LENGTH_SHORT).show()
         })
         actions.add("Adicionar à pasta" to { addToFolder(app) })
+        if (favorites.pageCount() > 1) {
+            actions.add("Fixar em outra página" to { transferToPage(app, false) })
+            if (pinned) actions.add("Mover para outra página" to { transferToPage(app, true) })
+        }
         val fi = favorites.components().indexOf(app.component)
         if (fi > 0) actions.add("Favoritos: mover para antes" to { favorites.move(app.component, -1) })
         if (fi >= 0 && fi < favorites.components().lastIndex) actions.add("Favoritos: mover para depois" to { favorites.move(app.component, 1) })
@@ -809,7 +1103,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun showLauncherSettings() {
-        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos")
+        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Papel de parede do Android")
         AlertDialog.Builder(this).setTitle("Tela inicial").setItems(actions) { _, which ->
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance) { next ->
@@ -829,6 +1123,10 @@ class LauncherActivity : Activity() {
                 9 -> showModules()
                 10 -> syncCenter.show()
                 11 -> { showDrawer(false); externalWidget.manage() }
+                12 -> managePages()
+                13 -> { showDrawer(false); setOrganizing(true) }
+                14 -> showHomeDiagnostics()
+                15 -> openWallpaperPicker()
                 4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
                     .setMessage("Os favoritos e aplicativos instalados serão preservados.")
                     .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
@@ -837,11 +1135,37 @@ class LauncherActivity : Activity() {
         }.setNegativeButton("Fechar", null).show()
     }
 
+    private data class HomeStatus(val roleHeld: Boolean, val resolved: ComponentName?, val expected: ComponentName) {
+        val isDefault: Boolean get() = resolved == expected
+    }
+
+    private fun homeStatus(): HomeStatus {
+        val held = runCatching { getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true }.getOrDefault(false)
+        val resolved = runCatching {
+            packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.let {
+                ComponentName(it.packageName, it.name)
+            }
+        }.getOrNull()
+        return HomeStatus(held, resolved, ComponentName(this, LauncherActivity::class.java))
+    }
+
     private fun refreshRole() {
-        val manager = getSystemService(RoleManager::class.java)
-        val held = manager?.isRoleHeld(RoleManager.ROLE_HOME) == true
-        role.text = if (held) "Início padrão" else "Definir início"
-        role.visibility = if (held) View.GONE else View.VISIBLE
+        val status = homeStatus()
+        role.text = if (status.isDefault) "Início padrão" else "Definir início"
+        role.visibility = if (status.isDefault) View.GONE else View.VISIBLE
+    }
+
+    private fun showHomeDiagnostics() {
+        val status = homeStatus()
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "indisponível"
+        val message = "Versão: $version\nPapel HOME: ${if (status.roleHeld) "concedido" else "não concedido"}" +
+            "\nActivity resolvida: ${status.resolved?.flattenToShortString() ?: "indisponível"}" +
+            "\nActivity esperada: ${status.expected.flattenToShortString()}" +
+            "\n\n${if (status.isDefault) "Sentinela é a Activity HOME resolvida." else "HOME não confirmado. Confira a seleção nos Ajustes do Android."}"
+        AlertDialog.Builder(this).setTitle("Diagnóstico da tela inicial").setMessage(message)
+            .setPositiveButton("Ajustes de início") { _, _ -> openHomeSettings() }
+            .setNegativeButton("Fechar", null).show()
     }
 
     private fun requestHome() {
@@ -882,6 +1206,11 @@ class LauncherActivity : Activity() {
             Toast.makeText(this, "Não foi possível abrir ${module.label}", Toast.LENGTH_SHORT).show()
         }
     }
+    private fun launchApp(app: LauncherApp) {
+        if (app.component == ComponentName(this, MainActivity::class.java)) openSentinela()
+        else launchSafely(LauncherApps.intent(app), "Aplicativo indisponível")
+    }
+
     private fun launchSafely(intent: Intent, message: String) {
         runCatching { startActivity(intent) }.onFailure { Toast.makeText(this, message, Toast.LENGTH_SHORT).show() }
     }
@@ -891,7 +1220,7 @@ class LauncherActivity : Activity() {
         clock.text = android.text.format.DateFormat.getTimeFormat(this).format(now)
         clock.contentDescription = "${clock.text}; abrir aplicativos"
         date.text = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
-        if (energyDialog == null && (!appearance.showBattery || drawer)) return
+        if (energyDialog == null && (!appearance.showBattery || drawer || appearance.desktop)) return
         val snapshot = runCatching { BatteryReader.snapshot(this) }.getOrNull()
         val reading = LauncherEnergyReading(snapshot)
         energyDialog?.render(reading, (snapshot?.get("updatedMs") as? Number)?.toLong())
@@ -929,6 +1258,7 @@ class LauncherActivity : Activity() {
             icons.bind(tile.getChildAt(0) as ImageView, app.component)
             (tile.getChildAt(1) as TextView).apply {
                 text = app.label
+                wallpaperLabel(this, design.text)
                 visibility = if (drawer || appearance.showLabels) View.VISIBLE else View.GONE
             }
             tile.contentDescription = app.label

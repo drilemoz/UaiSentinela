@@ -14,7 +14,7 @@ class Launcher418(unittest.TestCase):
             self.assertIn(marker, d)
     def test_bounded_upper_pane_and_grid(self):
         s = (L/'LauncherActivity.kt').read_text()
-        for marker in ('LauncherLayoutPolicy.controlLimit(size, compact)', 'View.MeasureSpec.AT_MOST', 'View.MeasureSpec.UNSPECIFIED', 'addView(controls)', 'isVerticalScrollBarEnabled = true', 'workspace.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))', 'resources.configuration.screenHeightDp'):
+        for marker in ('LauncherLayoutPolicy.controlLimit(size, compact)', 'View.MeasureSpec.AT_MOST', 'View.MeasureSpec.UNSPECIFIED', 'addView(controls)', 'isVerticalScrollBarEnabled = true', 'workspace.addView(appSurface, LinearLayout.LayoutParams(-1, 0, 1f))', 'appSurface.addView(grid, android.widget.FrameLayout.LayoutParams(-1, -1))', 'resources.configuration.screenHeightDp'):
             self.assertIn(marker, s)
     def test_visual_feedback_and_accessibility(self):
         s = (L/'LauncherActivity.kt').read_text()

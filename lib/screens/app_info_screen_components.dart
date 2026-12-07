@@ -80,9 +80,49 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release424 = _ReleaseCard(
+          version: '1.0.424',
+          current: true,
+          changes: [
+            'Papel de parede do Android na área de trabalho, sem copiar imagens para o aplicativo.',
+            'Escurecimento configurável, nomes dos aplicativos legíveis e dock translúcido.',
+            'Gaveta e painel opcional preservados com fundo opaco; seletor de papel de parede pelo sistema.',
+          ],
+        );
+
+const _release423 = _ReleaseCard(
+          version: '1.0.423',
+          current: false,
+          changes: [
+            'Área de trabalho com controles planos, indicador de páginas discreto e pastas com apresentação simplificada.',
+            'Adição múltipla de aplicativos por seleção explícita, respeitando as vagas da página.',
+            'Menu de contexto da área de trabalho e estado vazio funcional, preservando a organização existente.',
+          ],
+        );
+
+const _release422 = _ReleaseCard(
+          version: '1.0.422',
+          current: false,
+          changes: [
+            'Launcher Kotlin como entrada principal e diagnóstico da Activity HOME resolvida pelo Android.',
+            'Área de trabalho limpa por padrão, sem cartões ou botões de monitoramento fixos.',
+            'Sentinela disponível como ícone na gaveta e nos atalhos; organização e módulos preservados.',
+          ],
+        );
+
+const _release421 = _ReleaseCard(
+          version: '1.0.421',
+          current: false,
+          changes: [
+            'Até cinco páginas de favoritos com navegação por setas e gesto lateral no indicador.',
+            'Criação e remoção da última página vazia; cópia e movimentação de atalhos entre páginas.',
+            'Preservação dos favoritos existentes na primeira página e dock, pastas e widgets compartilhados.',
+          ],
+        );
+
 const _release420 = _ReleaseCard(
           version: '1.0.420',
-          current: true,
+          current: false,
           changes: [
             'Correção da verificação preventiva da build 19 para a inicialização atual.',
             'Preservação da ordem de novidades e lembrete de permissões e do modo exclusivo.',

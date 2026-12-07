@@ -14,8 +14,8 @@ class Launcher405(unittest.TestCase):
         home = activities['.launcher.LauncherActivity']
         self.assertEqual(home.get(A+'exported'), 'true')
         self.assertNotEqual(home.get(A+'taskAffinity'), activities['.MainActivity'].get(A+'taskAffinity'))
-        self.assertEqual({c.get(A+'name') for c in home.findall('intent-filter/category')}, {'android.intent.category.HOME', 'android.intent.category.DEFAULT'})
-        self.assertIn('android.intent.category.LAUNCHER', {c.get(A+'name') for c in activities['.MainActivity'].findall('intent-filter/category')})
+        self.assertEqual({c.get(A+'name') for c in home.findall('intent-filter/category')}, {'android.intent.category.HOME', 'android.intent.category.DEFAULT', 'android.intent.category.LAUNCHER'})
+        self.assertNotIn('android.intent.category.LAUNCHER', {c.get(A+'name') for c in activities['.MainActivity'].findall('intent-filter/category')})
 
     def test_scoped_visibility(self):
         manifest = ET.parse(ROOT / 'android/app/src/main/AndroidManifest.xml').getroot()

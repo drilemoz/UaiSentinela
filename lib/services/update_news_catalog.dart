@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.420', build: 420);
+      AppBuildVersion(version: '1.0.424', build: 424);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.420', build: 420),
+      version: AppBuildVersion(version: '1.0.424', build: 424),
       changes: <String>[
-        'Correção da verificação preventiva da build 19 para a inicialização atual.',
-        'Preservação da ordem de novidades e lembrete de permissões e do modo exclusivo.',
-        'Testes antecipados do contrato de inicialização, incluindo mutações de regressão.',
+        'Papel de parede do Android na área de trabalho, sem copiar imagens para o aplicativo.',
+        'Escurecimento configurável, nomes dos aplicativos legíveis e dock translúcido.',
+        'Gaveta e painel opcional preservados com fundo opaco; seletor de papel de parede pelo sistema.',
       ],
     ),
   ]);

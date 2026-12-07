@@ -14,6 +14,9 @@ internal data class LauncherAppearance(
     val dockBackground: Boolean = true,
     val showBattery: Boolean = true,
     val layoutStyle: String = "panel",
+    val desktop: Boolean = true,
+    val systemWallpaper: Boolean = true,
+    val wallpaperShade: Int = LauncherWallpaperPolicy.DEFAULT_SHADE,
 ) {
     fun save(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -21,7 +24,9 @@ internal data class LauncherAppearance(
             .putInt("homeColumns", homeColumns).putInt("drawerColumns", drawerColumns)
             .putBoolean("showLabels", showLabels).putBoolean("showDock", showDock)
             .putBoolean("dockLabels", dockLabels).putBoolean("dockBackground", dockBackground)
-            .putBoolean("showBattery", showBattery).putString("layoutStyle", layoutStyle).apply()
+            .putBoolean("showBattery", showBattery).putString("layoutStyle", layoutStyle)
+            .putBoolean("desktop", desktop).putBoolean("systemWallpaper", systemWallpaper)
+            .putInt("wallpaperShade", wallpaperShade).apply()
     }
 
     companion object {
@@ -46,6 +51,9 @@ internal data class LauncherAppearance(
                 dockLabels = runCatching { prefs.getBoolean("dockLabels", true) }.getOrDefault(true),
                 dockBackground = runCatching { prefs.getBoolean("dockBackground", true) }.getOrDefault(true),
                 showBattery = runCatching { prefs.getBoolean("showBattery", true) }.getOrDefault(true),
+                desktop = runCatching { prefs.getBoolean("desktop", true) }.getOrDefault(true),
+                systemWallpaper = runCatching { prefs.getBoolean("systemWallpaper", true) }.getOrDefault(true),
+                wallpaperShade = LauncherWallpaperPolicy.normalize(runCatching { prefs.getInt("wallpaperShade", LauncherWallpaperPolicy.DEFAULT_SHADE) }.getOrNull()),
                 layoutStyle = LauncherLayoutPolicy.normalize(runCatching { prefs.getString("layoutStyle", "panel") }.getOrNull()),
             )
         }
