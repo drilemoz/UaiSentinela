@@ -19,8 +19,8 @@ class Launcher416(unittest.TestCase):
     def test_bridge_and_mirror(self):
         native = (NATIVE/'MainActivity.kt').read_text()
         self.assertEqual(native, (ROOT/'tool/android/MainActivity.kt').read_text())
-        self.assertIn('LauncherModuleRequest.take(SystemClock.elapsedRealtime())', native)
-        self.assertIn('if (call.method == "take")', native)
+        self.assertIn('LauncherModuleRequest.peek(SystemClock.elapsedRealtime())', native)
+        self.assertIn('"acknowledge" ->', native)
         self.assertEqual(native.count('launcherModulesChannel?.invokeMethod("available", null)'), 2)
         self.assertIn('launcherModulesChannel?.setMethodCallHandler(null)', native)
         self.assertNotIn('getStringExtra("launcher_module', native)
@@ -39,7 +39,7 @@ class Launcher416(unittest.TestCase):
         self.assertIn('if (mounted) widget.onReady()', app)
         self.assertIn('_moduleChannel.setMethodCallHandler(null)', app)
         drain = app.split('Future<void> _checkModuleRequest() async {',1)[1].split('@override',1)[0]
-        for marker in ('!_moduleReady', 'AppLifecycleState.resumed', '_checkingModule', "invokeMethod<String>('take')", 'onboardingCompleted()', 'AppLaunchMode.normal', 'TransmitterExclusivePolicy.enabled', 'navigator.push<void>(route)', '_moduleRoute?.isCurrent', 'identical(_moduleRoute, route)'):
+        for marker in ('!_moduleReady', 'AppLifecycleState.resumed', '_checkingModule', "invokeMapMethod<String, String>('peek')", 'onboardingCompleted()', 'AppLaunchMode.normal', 'TransmitterExclusivePolicy.enabled', 'navigator.push<void>(route)', '_moduleRoute?.isCurrent', 'identical(_moduleRoute, route)'):
             self.assertIn(marker, drain)
         self.assertLess(drain.index('onboardingCompleted()'), drain.index('navigator.push<void>'))
         self.assertLess(drain.index('TransmitterExclusivePolicy.enabled'), drain.index('navigator.push<void>'))

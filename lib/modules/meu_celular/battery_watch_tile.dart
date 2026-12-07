@@ -46,13 +46,15 @@ class _BatteryWatchTileState extends State<BatteryWatchTile> with WidgetsBinding
     if (_busy) return;
     try {
       final details = await _channel.invokeMapMethod<String, dynamic>('myPhoneWatchDetails');
-      if (mounted && !_busy) setState(() {
-        _active = details?['active'] as bool?;
-        _requested = details?['requested'] == true;
-        _testActive = details?['testActive'] == true;
-        _restricted = details?['restricted'] == true;
-        _notifications = details?['notifications'] == true;
-      });
+      if (mounted && !_busy) {
+        setState(() {
+          _active = details?['active'] as bool?;
+          _requested = details?['requested'] == true;
+          _testActive = details?['testActive'] == true;
+          _restricted = details?['restricted'] == true;
+          _notifications = details?['notifications'] == true;
+        });
+      }
     } catch (_) {
       if (mounted && !_busy) setState(() => _active = null);
     }

@@ -64,33 +64,51 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
     }
     _checkingModule = true;
     try {
-      final id = await _moduleChannel.invokeMethod<String>('take');
-      if (id == null || !mounted) return;
-      final screen = launcherModuleScreen(id);
-      if (screen == null) return;
+      // Finish asynchronous startup checks before inspecting the mailbox.
       final completed = await NativePlatformService.instance.onboardingCompleted();
-      if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+      if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      final request = await _moduleChannel.invokeMapMethod<String, String>('peek');
+      if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      final id = request?['id'];
+      final token = request?['token'];
       final navigator = _navigatorKey.currentState;
-      if (navigator == null || !completed) return;
+      if (id == null || token == null || navigator == null) {
+        return;
+      }
+      final screen = launcherModuleScreen(id);
       // Do not bypass role selection, monitor mode or transmitter isolation.
-      if (AppLaunchModeService.instance.mode != AppLaunchMode.normal ||
+      if (!completed || screen == null ||
+          AppLaunchModeService.instance.mode != AppLaunchMode.normal ||
           TransmitterExclusivePolicy.enabled) {
-        ScaffoldMessenger.maybeOf(navigator.context)?.showSnackBar(
-          const SnackBar(content: Text('Atalhos dos módulos disponíveis no modo normal.')),
-        );
+        if (completed && screen != null) {
+          ScaffoldMessenger.maybeOf(navigator.context)?.showSnackBar(
+            const SnackBar(content: Text('Atalhos dos módulos disponíveis no modo normal.')),
+          );
+        }
+        await _acknowledgeModule(token);
         return;
       }
       final name = 'launcher-module/$id';
-      if (_moduleRoute?.isCurrent == true && _moduleRoute?.settings.name == name) return;
+      if (_moduleRoute?.isCurrent == true && _moduleRoute?.settings.name == name) {
+        await _acknowledgeModule(token);
+        return;
+      }
       final route = MaterialPageRoute<void>(
         settings: RouteSettings(name: name),
         builder: (_) => screen,
       );
-      _moduleRoute = route;
       // Keep the existing stack, including any unsaved editor state.
-      unawaited(navigator.push<void>(route).then<void>((_) {
+      final popped = navigator.push<void>(route);
+      _moduleRoute = route;
+      unawaited(popped.then<void>((_) {
         if (identical(_moduleRoute, route)) _moduleRoute = null;
       }));
+      // A newer shortcut must survive acknowledgement of this one.
+      await _acknowledgeModule(token);
     } on MissingPluginException {
       // Non-Android platforms and tests have no launcher bridge.
     } on PlatformException {
@@ -102,6 +120,10 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
         unawaited(_checkModuleRequest());
       }
     }
+  }
+
+  Future<void> _acknowledgeModule(String token) async {
+    await _moduleChannel.invokeMethod<bool>('acknowledge', <String, String>{'token': token});
   }
 
   @override

@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release450 = _ReleaseCard(
+          version: '1.0.450',
+          current: true,
+          changes: [
+            'Remove a interface antiga de backup da HOME, preservando o motor e a leitura de arquivos legados.',
+            'Remove o download nativo desativado e a entrada de instalação antiga, mantendo o atualizador geral e suas verificações.',
+            'Preserva navegação, telemetria, monitoramento de bateria e configurações existentes.',
+          ],
+        );
+
+const _release449 = _ReleaseCard(
+          version: '1.0.449',
+          current: false,
+          changes: [
+            'Corrige curly_braces_in_flow_control_structures do APK 32 sem alterar o workflow.',
+            'Abertura dos módulos usa leitura não destrutiva e confirmação por identificador, preservando pedidos durante perda de foco.',
+            'Mantém pilha de navegação, modo normal e isolamento de aplicativos externos.',
+          ],
+        );
+
 const _release448 = _ReleaseCard(
           version: '1.0.448',
-          current: true,
+          current: false,
           changes: [
             'Corrige unnecessary_underscores da análise estática do APK 31 sem relaxar o workflow.',
             'AL Sistemas usa o mesmo painel nativo nas configurações gerais e na HOME, com identidade local preservada.',

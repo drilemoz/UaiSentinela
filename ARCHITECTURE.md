@@ -1,3 +1,25 @@
+# Arquitetura — Uai Sentinela 1.0.450+450 — Remoção de redundâncias da HOME
+
+- Remove a interface antiga de backup da HOME, preservando o motor e a leitura de arquivos legados.
+- Remove o download nativo desativado e a entrada de instalação antiga, mantendo o atualizador geral e suas verificações.
+- Preserva navegação, telemetria, monitoramento de bateria e configurações existentes.
+
+O fluxo nativo legado de seleção de documento e download de APK foi retirado, incluindo executor de backup e callbacks da HOME. O armazenamento compartilhado, revisão da HOME, validação e formatos antigos continuam disponíveis. O único caminho de instalação usa o arquivo privado do atualizador geral e valida hash, pacote, versão e assinatura. A consulta automática leve da HOME continua ativa; a seleção de releases Kotlin e Dart ainda é distinta. Não apaga backups ou APKs antigos do armazenamento do aparelho.
+
+Base: ZIP local 1.0.449+449 confirmado; GitHub main 1.0.448; buscas Drive vazias. Nenhuma alteração remota.
+
+# Arquitetura — Uai Sentinela 1.0.449+449 — Correção APK 32 e navegação compartilhada
+
+- Corrige curly_braces_in_flow_control_structures do APK 32 sem alterar o workflow.
+- Abertura dos módulos usa leitura não destrutiva e confirmação por identificador, preservando pedidos durante perda de foco.
+- Mantém pilha de navegação, modo normal e isolamento de aplicativos externos.
+
+APK 32: `lib/modules/meu_celular/battery_watch_tile.dart:49:30`, info `curly_braces_in_flow_control_structures`, exit 1. Adicionadas chaves ao if que envolve setState. Sem mudança no comportamento nem nos flags fatal-infos/fatal-warnings.
+
+A caixa de pedidos nativa mantém o prazo original de 120 segundos e a lista de destinos permitidos. Flutter verifica onboarding e foco antes de consultar `peek`, verifica foco novamente após a resposta, e confirma `acknowledge` somente depois de encaminhar ou rejeitar deliberadamente o pedido. O token monotônico impede a confirmação antiga de remover um pedido mais novo. A rota atual igual não é empilhada novamente; rotas anteriores e edições são preservadas. O mailbox é volátil e mantém somente o pedido mais recente. Se um novo pedido chegar durante a entrega do anterior, ambos podem ser abertos sequencialmente. Não muda affinities, processo, atividades de terceiros ou serviço de bateria. Não mantém Flutter residente à força. Não garante eliminação de recargas causadas pelo Android.
+
+Base: ZIP 1.0.448+448 e GitHub main 1.0.448 confirmados; buscas Drive vazias. Nenhuma alteração remota.
+
 # Arquitetura — Uai Sentinela 1.0.448+448 — Correção APK 31 e AL Sistemas compartilhado
 
 - Corrige unnecessary_underscores da análise estática do APK 31 sem relaxar o workflow.

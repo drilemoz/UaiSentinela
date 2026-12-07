@@ -324,9 +324,13 @@ class MainActivity : FlutterActivity() {
 
         launcherModulesChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LauncherModuleRequest.CHANNEL)
         launcherModulesChannel?.setMethodCallHandler { call, result ->
-            if (call.method == "take") {
-                result.success(LauncherModuleRequest.take(SystemClock.elapsedRealtime()))
-            } else result.notImplemented()
+            when (call.method) {
+                "peek" -> result.success(LauncherModuleRequest.peek(SystemClock.elapsedRealtime()))
+                "acknowledge" -> result.success(call.argument<String>("token")?.let {
+                    LauncherModuleRequest.acknowledge(it, SystemClock.elapsedRealtime())
+                } ?: false)
+                else -> result.notImplemented()
+            }
         }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uaisentinela/settings_backup")

@@ -99,7 +99,6 @@ class LauncherActivity : Activity() {
     private lateinit var nextPage: Button
     private lateinit var diagnostics: LauncherDiagnostics
     private var backupRevision = LauncherBackupStore.revision
-    private lateinit var backup: LauncherBackup
     private lateinit var updates: LauncherUpdateCenter
     private lateinit var syncCenter: LauncherSyncCenter
     private var energyDialog: LauncherEnergyDialog? = null
@@ -179,7 +178,6 @@ class LauncherActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         diagnostics = LauncherDiagnostics(this)
-        backup = LauncherBackup(this) { recreate() }
         updates = LauncherUpdateCenter(this)
         syncCenter = LauncherSyncCenter(this)
         icons = LauncherIcons(this, dp(appearance.iconSize).coerceIn(1, 256))
@@ -225,7 +223,6 @@ class LauncherActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (diagnostics.onResult(requestCode, resultCode, data)) return
-        if (backup.onResult(requestCode, resultCode, data)) return
         if (externalWidget.onResult(requestCode, resultCode, data)) externalWidget.setDrawer(drawer)
     }
 
@@ -292,7 +289,6 @@ class LauncherActivity : Activity() {
         active = false
         cancelClockDrag()
         diagnostics.close()
-        backup.close()
         externalWidget.destroy()
         updates.destroy()
         syncCenter.close()

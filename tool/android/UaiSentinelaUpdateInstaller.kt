@@ -62,10 +62,6 @@ internal object UaiSentinelaUpdateInstaller {
             result.error("update_rejected", error.message ?: "Atualização não permitida", null)
         }
     }
-    // Distinct cache file prevents native and Flutter downloads from overwriting each other.
-    fun verifyLauncher(activity: Activity, expectedBuild: Long, sha256: String): File =
-        verify(activity, expectedBuild, sha256, "launcher-update-$expectedBuild-$sha256.apk")
-
     private fun verify(activity: Activity, expectedBuild: Long, sha256: String, fileName: String): File {
             if (!sha256.matches(Regex("[a-f0-9]{64}"))) {
                 throw IllegalArgumentException("SHA-256 inválido")
@@ -108,7 +104,7 @@ internal object UaiSentinelaUpdateInstaller {
         return apk
     }
 
-    fun openInstaller(activity: Activity, apk: File): String {
+    private fun openInstaller(activity: Activity, apk: File): String {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 !activity.packageManager.canRequestPackageInstalls()) {
                 activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,

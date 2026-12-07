@@ -12,20 +12,44 @@ internal enum class LauncherModule(val id: String, val label: String) {
     UPDATES("updates", "Atualizações do Sentinela")
 }
 
-/** Process-local, one-shot mailbox. Never accepts route strings from exported Activity intents. */
+/** Process-local mailbox. Only the matching receipt can remove a request.
+ * No route strings are accepted from exported Activity intents. */
 internal object LauncherModuleRequest {
     const val CHANNEL = "uaisentinela/launcher_modules"
     private const val TTL_MS = 120_000L
-    private var pending: Pair<LauncherModule, Long>? = null
+    private data class Request(val module: LauncherModule, val created: Long, val token: String)
+    private var pending: Request? = null
+    private var sequence = 0L
 
     @Synchronized fun offer(module: LauncherModule, now: Long) {
-        pending = module to now
+        pending = Request(module, now, (++sequence).toString())
     }
 
-    @Synchronized fun take(now: Long): String? {
+    private fun valid(now: Long): Request? {
         val request = pending ?: return null
+        if (now < request.created || now - request.created > TTL_MS) {
+            pending = null
+            return null
+        }
+        return request
+    }
+
+    @Synchronized fun peek(now: Long): Map<String, String>? = valid(now)?.let {
+        mapOf("id" to it.module.id, "token" to it.token)
+    }
+
+    @Synchronized fun acknowledge(token: String, now: Long): Boolean {
+        val request = valid(now) ?: return false
+        if (request.token != token) return false
         pending = null
-        return request.first.id.takeIf { now >= request.second && now - request.second <= TTL_MS }
+        return true
+    }
+
+    // Legacy destructive read kept for compatibility with existing policy tests.
+    @Synchronized fun take(now: Long): String? {
+        val request = valid(now) ?: return null
+        pending = null
+        return request.module.id
     }
 
     @Synchronized fun clear() { pending = null }

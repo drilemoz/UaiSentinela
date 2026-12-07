@@ -3,10 +3,8 @@ package alsistemas.uaisentinela.launcher
 import android.os.SystemClock
 import org.json.JSONArray
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.net.URI
 import java.net.HttpURLConnection
-import java.security.MessageDigest
 
 internal data class LauncherRelease(
     val version: LauncherUpdatePolicy.Version, val tag: String, val notes: String,
@@ -75,53 +73,5 @@ internal object LauncherUpdateClient {
             chosen = LauncherRelease(version, tag, entry.optString("body").take(1800), asset)
         }
         return chosen
-    }
-    fun download(release: LauncherRelease, cache: File, cancelled: () -> Boolean, progress: (Long) -> Unit) {
-        val asset = release.asset ?: error("Sem APK verificável")
-        check(policy.validAssetUrl(asset.url, release.tag, asset.name))
-        check(asset.size in 1L..policy.maxApkBytes)
-        val dir = File(cache, "UaiSentinela").apply { mkdirs() }
-        val pending = File.createTempFile("launcher-pending-", ".apk", dir)
-        val verified = File(dir, "launcher-update-${release.version.build}-${asset.sha256}.apk")
-        var c: HttpURLConnection? = null
-        try {
-            var uri = URI(asset.url)
-            for (i in 0..5) {
-                if (cancelled()) error("Download cancelado")
-                check(policy.validRedirect(uri)) { "Redirecionamento não autorizado" }
-                val next = connection(uri)
-                c = next
-                val status = next.responseCode
-                if (status in listOf(301, 302, 303, 307, 308)) {
-                    val location = next.getHeaderField("Location") ?: error("Redirecionamento inválido")
-                    uri = uri.resolve(location)
-                    next.disconnect(); c = null
-                    continue
-                }
-                if (status != 200) error("Download HTTP $status")
-                break
-            }
-            val response = c ?: error("Limite de redirecionamentos")
-            if (response.contentLengthLong >= 0 && response.contentLengthLong != asset.size) error("Tamanho publicado não confere")
-            val digest = MessageDigest.getInstance("SHA-256")
-            var count = 0L
-            response.inputStream.use { input -> pending.outputStream().buffered().use { output ->
-                val buffer = ByteArray(32768)
-                while (true) {
-                    if (cancelled()) error("Download cancelado")
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    count += n
-                    if (count > asset.size) error("APK excede tamanho publicado")
-                    output.write(buffer, 0, n); digest.update(buffer, 0, n); progress(count)
-                }
-            } }
-            val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
-            if (cancelled()) error("Download cancelado")
-            if (count != asset.size || actual != asset.sha256) error("Tamanho ou SHA-256 não confere")
-            // Atomic replacement; no partial file is offered to the installer.
-            java.nio.file.Files.move(pending.toPath(), verified.toPath(),
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        } finally { c?.disconnect(); pending.delete() }
     }
 }

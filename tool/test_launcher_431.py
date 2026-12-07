@@ -10,11 +10,15 @@ class Launcher431(unittest.TestCase):
         self.assertIn('else -> false',s)
     def test_saf_and_validation(self):
         s=(L/'LauncherBackup.kt').read_text()
-        for x in ('Intent.ACTION_CREATE_DOCUMENT','Intent.ACTION_OPEN_DOCUMENT','MAX_BYTES','return validate(JSONObject','LauncherBackupPolicy.validScalar','require(sections.keys()','setPositiveButton("Restaurar")','edit.commit()','before.getJSONObject(it)','backup inválido'.lower()):
+        for x in ('MAX_BYTES','return validate(JSONObject','LauncherBackupPolicy.validScalar','require(sections.keys()','edit.commit()','before.getJSONObject(it)'):
             self.assertIn(x.lower(),s.lower())
     def test_activity(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for x in ('backup = LauncherBackup(this) { recreate() }','backup.onResult(requestCode, resultCode, data)','backup.close()','19 -> openModule(LauncherModule.BACKUP)'):
+        for x in ('backupRevision != LauncherBackupStore.revision','19 -> openModule(LauncherModule.BACKUP)'):
             self.assertIn(x,s)
+        self.assertNotIn('backup.onResult(',s)
+        bridge=(R/'tool/android/MainActivity.kt').read_text()
+        for marker in ('ACTION_CREATE_DOCUMENT','ACTION_OPEN_DOCUMENT','LauncherBackupStore(this)'):
+            self.assertIn(marker,bridge)
     def test_mirror(self):
         for f in L.glob('*.kt'): self.assertEqual(f.read_bytes(),(R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'/f.name).read_bytes())

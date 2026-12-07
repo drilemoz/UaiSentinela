@@ -7,9 +7,9 @@ class SharedBackup444(unittest.TestCase):
     def test_shared_native_engine(self):
         native=read('tool/android/launcher_home/LauncherBackup.kt')
         bridge=read('tool/android/MainActivity.kt')
-        for marker in ('class LauncherBackupStore', 'store.export()', 'store.decode(', 'store.restoreSections(sections)', 'LauncherBackupPolicy.sections', 'before.getJSONObject(it)', 'finally { revision++ }'):
+        for marker in ('class LauncherBackupStore', 'LauncherBackupPolicy.sections', 'before.getJSONObject(it)', 'finally { revision++ }'):
             self.assertIn(marker,native)
-        for marker in ('LauncherBackupStore(this)','"snapshotHome"','"validateHome"','"restoreHome"','"pickBackup"','2 * 1024 * 1024'):
+        for marker in ('LauncherBackupStore(this)','store.export()', 'store.decode(', 'store.restore(', '"snapshotHome"','"validateHome"','"restoreHome"','"pickBackup"','2 * 1024 * 1024'):
             self.assertIn(marker,bridge)
     def test_formats_and_prevalidation(self):
         service=read('lib/services/backup_export_service.dart')

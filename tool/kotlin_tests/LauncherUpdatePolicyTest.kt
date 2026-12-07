@@ -26,8 +26,8 @@ fun main() {
     test(!p.validAssetUrl(url+"?x=1",tag,name))
     test(!p.validAssetUrl(url.replace("https:", "http:"),tag,name))
     test(!p.validAssetUrl(url.replace("github.com", "github.com:443"),tag,name))
-    test(p.validRedirect(java.net.URI("https://release-assets.githubusercontent.com/asset?token=1")))
-    test(!p.validRedirect(java.net.URI("https://evil.test/asset")))
-    test(!p.validRedirect(java.net.URI("http://release-assets.githubusercontent.com/asset")))
+    test(!p.validAssetUrl(url + "#fragment",tag,name))
+    test(!p.validAssetUrl(url.replace("github.com", "user@github.com"),tag,name))
+    test(!p.validAssetUrl(url.replace("/releases/download/", "/releases%2fdownload/"),tag,name))
     println("$tests verificações de política Kotlin aprovadas")
 }

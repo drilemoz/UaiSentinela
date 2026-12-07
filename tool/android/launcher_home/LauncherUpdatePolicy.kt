@@ -2,7 +2,7 @@ package alsistemas.uaisentinela.launcher
 
 import java.net.URI
 
-/** Pure policy shared by discovery and download validation. */
+/** Pure policy for release discovery. */
 internal object LauncherUpdatePolicy {
     const val repository = "drilemoz/UaiSentinela"
     const val maxApkBytes = 600L * 1024 * 1024
@@ -32,7 +32,4 @@ internal object LauncherUpdatePolicy {
             uri.path == "/$repository/releases/download/$tag/$name" &&
             !uri.rawPath.contains("%2f", ignoreCase = true)
     }.getOrDefault(false)
-    fun validRedirect(uri: URI) = uri.scheme == "https" && uri.userInfo == null &&
-        uri.port == -1 && uri.rawFragment == null && uri.host in
-        setOf("github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com")
 }
