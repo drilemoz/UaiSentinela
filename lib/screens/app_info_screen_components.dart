@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release429 = _ReleaseCard(
+          version: '1.0.429',
+          current: true,
+          changes: [
+            'Área de trabalho sem botões fixos de adição e ajustes, com relógio removível e dock inicial.',
+            'Arraste local da gaveta para a área de trabalho, dock e pastas, com proteção dos atalhos existentes.',
+            'Configurações em categorias e nomes personalizados por componente, com restauração do nome original.',
+          ],
+        );
+
+const _release428 = _ReleaseCard(
+          version: '1.0.428',
+          current: false,
+          changes: [
+            'Redimensionamento vertical de widgets externos com controle deslizante e confirmação de altura.',
+            'Limites de tamanho definidos pelo provedor, com opção de restaurar a altura padrão.',
+            'Preservação do vínculo existente e ajuste da dimensão comunicada ao Android.',
+          ],
+        );
+
 const _release427 = _ReleaseCard(
           version: '1.0.427',
-          current: true,
+          current: false,
           changes: [
             'Arraste de atalhos da área de trabalho ou dock para pastas existentes, preservando a origem.',
             'Alvo Nova pasta no modo Organizar, com confirmação de nome antes de gravar.',

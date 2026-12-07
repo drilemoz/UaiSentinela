@@ -536,3 +536,13 @@ Histórico original mantido nos caminhos legados para não quebrar os verificado
 
 - [Release](../RELEASE-1.0.427.md)
 - [Validação](../VALIDATION-1.0.427.md)
+
+## 1.0.428 — Widgets redimensionáveis
+
+- [Release](../RELEASE-1.0.428.md)
+- [Validação](../VALIDATION-1.0.428.md)
+
+## 1.0.429 — Experiência da área de trabalho
+
+- [Release](../RELEASE-1.0.429.md)
+- [Validação](../VALIDATION-1.0.429.md)

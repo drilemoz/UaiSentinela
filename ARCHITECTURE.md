@@ -1,3 +1,19 @@
+# Arquitetura — Uai Sentinela 1.0.429+429
+
+- Área de trabalho sem botões fixos de adição e ajustes, com relógio removível e dock inicial.
+- Arraste local da gaveta para a área de trabalho, dock e pastas, com proteção dos atalhos existentes.
+- Configurações em categorias e nomes personalizados por componente, com restauração do nome original.
+
+O relógio digital com data aparece na primeira página e pode ser ocultado pelo menu da área de trabalho ou pela categoria Área de trabalho. O dock é inicializado apenas se nunca foi configurado, usando aplicativos instalados que o Android consegue resolver para telefone, mensagens, navegador e câmera; pode ter menos de quatro atalhos. Na gaveta, mantenha um ícone pressionado e arraste para a HOME; soltar em célula vazia fixa o atalho; destinos ocupados não substituem outros apps. O arraste é local e preserva origem. Leitores de tela mantêm o menu de ações. O ícone Configurações do launcher na gaveta é interno, não um APK separado. Toque prolongado em um ícone fixado ou no dock abre menu contextual compacto; Renomear atalho altera o nome exibido em todas as ocorrências do mesmo componente, sem alterar o aplicativo instalado; Restaurar remove o nome personalizado. O seletor múltiplo continua como alternativa pelo menu contextual da área de trabalho. Os controles inferiores de adicionar e ajustes foram removidos; permanece o acesso à gaveta. O relógio usa TextClock nativo, em faixa compartilhada somente na primeira página, não é widget externo arrastável. As categorias preservam todos os comandos anteriores. Sem novas permissões ou dependências.
+
+# Arquitetura — Uai Sentinela 1.0.428+428
+
+- Redimensionamento vertical de widgets externos com controle deslizante e confirmação de altura.
+- Limites de tamanho definidos pelo provedor, com opção de restaurar a altura padrão.
+- Preservação do vínculo existente e ajuste da dimensão comunicada ao Android.
+
+Em Widgets externos, selecione Redimensionar altura, ajuste o controle e confirme Salvar. Cancelar não grava; Padrão restaura a altura inicial indicada pelo provedor. O limite local é 64 a 480 dp, respeitando os limites verticais válidos do provedor dentro dessa faixa. Widgets sem redimensionamento vertical usam altura fixa. A altura antiga é mantida no journal e limitada na renderização, sem alterar o ID ou exigir nova autorização. Dimensões reais continuam informadas por updateAppWidgetSize. Um widget por vez, largura integral da faixa compartilhada, sem arraste de bordas ou posicionamento em células. Sem novas permissões ou dependências.
+
 # Arquitetura — Uai Sentinela 1.0.427+427
 
 - Arraste de atalhos da área de trabalho ou dock para pastas existentes, preservando a origem.

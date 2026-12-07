@@ -8,14 +8,18 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.os.Bundle
+import android.os.Build
 import android.util.AtomicFile
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.SeekBar
 import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
 import kotlin.math.roundToInt
+import kotlin.math.ceil
+import kotlin.math.floor
 import alsistemas.uaisentinela.launcher.LauncherExternalWidgetPolicy as Policy
 
 /** One optional external widget, with its own dedicated Android host and local journal. */
@@ -82,16 +86,69 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             state.pending > 0 -> AlertDialog.Builder(activity).setTitle("Widget pendente")
                 .setMessage("Se a configuração foi interrompida, cancele para adicionar novamente.")
                 .setPositiveButton("Cancelar adição") { _, _ -> clear() }.setNegativeButton("Voltar", null).show()
-            state.active > 0 -> AlertDialog.Builder(activity).setTitle("Widget externo")
-                .setItems(arrayOf("Altura: pequena (120 dp)", "Altura: média (180 dp)", "Altura: grande (300 dp)", "Remover widget")) { _, index ->
-                    if (index == 3) AlertDialog.Builder(activity).setTitle("Remover widget?")
-                        .setMessage("O aplicativo de origem não será removido.")
-                        .setPositiveButton("Remover") { _, _ -> clear() }.setNegativeButton("Cancelar", null).show()
-                    else if (save(state.copy(height = listOf(120, 180, 300)[index]))) render(force = true)
-                    else message("Não foi possível salvar a altura")
-                }.setNegativeButton("Fechar", null).show()
+            state.active > 0 -> manageActive()
             else -> pick()
         }
+    }
+    private fun bounds(provider: AppWidgetProviderInfo): Policy.HeightBounds {
+        val density = activity.resources.displayMetrics.density.coerceAtLeast(0.1f)
+        val max = if (Build.VERSION.SDK_INT >= 31) floor(provider.maxResizeHeight / density).toInt() else 0
+        return Policy.heightBounds(ceil(provider.minHeight / density).toInt(),
+            ceil(provider.minResizeHeight / density).toInt(), max,
+            provider.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0)
+    }
+    private fun manageActive() {
+        val range = info(state.active)?.let(::bounds)
+        val adjustable = range?.adjustable == true
+        val options = if (adjustable) arrayOf("Redimensionar altura", "Remover widget")
+            else arrayOf("Remover widget")
+        val title = if (range == null) "Widget indisponível" else
+            "Widget externo · ${range.clamp(state.height)} dp"
+        AlertDialog.Builder(activity).setTitle(title)
+            .setItems(options) { _, index ->
+                if (adjustable && index == 0 && range != null) resizeDialog(range)
+                else AlertDialog.Builder(activity).setTitle("Remover widget?")
+                    .setMessage("O aplicativo de origem não será removido.")
+                    .setPositiveButton("Remover") { _, _ -> clear() }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Fechar", null).show()
+    }
+    private fun resizeDialog(range: Policy.HeightBounds) {
+        val id = state.active
+        val dp = { n: Int -> LauncherDesign.dp(activity, n) }
+        val content = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(12))
+        }
+        val label = TextView(activity).apply { textSize = 17f }
+        val slider = SeekBar(activity).apply {
+            max = range.maximum - range.minimum
+            progress = range.clamp(state.height) - range.minimum
+            contentDescription = "Altura do widget em dp"
+        }
+        fun updateLabel(progress: Int) { label.text = "${range.minimum + progress} dp · ${range.minimum} a ${range.maximum} dp" }
+        updateLabel(slider.progress)
+        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) = updateLabel(progress)
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        content.addView(label)
+        content.addView(slider, LinearLayout.LayoutParams(-1, -2))
+        AlertDialog.Builder(activity).setTitle("Redimensionar widget")
+            .setView(content).setNegativeButton("Cancelar", null)
+            .setNeutralButton("Padrão", null).setPositiveButton("Salvar", null).create().apply {
+                setOnShowListener {
+                    getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { slider.progress = range.initial - range.minimum }
+                    getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val currentRange = if (state.active == id) info(id)?.let(::bounds) else null
+                        if (currentRange == null || !currentRange.adjustable) {
+                            message("Widget não permite redimensionamento"); dismiss()
+                        } else if (save(state.copy(height = currentRange.clamp(range.minimum + slider.progress)))) {
+                            render(force = true); dismiss()
+                        } else message("Não foi possível salvar a altura")
+                    }
+                }
+            }.show()
     }
     private fun pick() {
         val providers = runCatching { manager.installedProviders.filter {
@@ -109,7 +166,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         if (state.active > 0 || state.pending > 0) return
         val id = runCatching { host.allocateAppWidgetId() }.getOrDefault(Policy.NONE)
         if (id <= 0) { message("Não foi possível reservar o widget"); return }
-        val height = Policy.height((provider.minHeight / activity.resources.displayMetrics.density).roundToInt().coerceAtLeast(180))
+        val height = bounds(provider).initial
         if (!save(Policy.State(pending = id, stage = Policy.Stage.BIND,
                 provider = provider.provider.flattenToString(), height = height))) {
             delete(id); message("Não foi possível salvar a adição"); return
@@ -177,7 +234,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             view.addView(TextView(activity).apply { text = "Widget indisponível. Abra Gerenciar para removê-lo."; setTextColor(design.muted) })
         } else {
             shown = widget; shownId = id
-            view.addView(widget, LinearLayout.LayoutParams(-1, dp(state.height)))
+            view.addView(widget, LinearLayout.LayoutParams(-1, dp(provider?.let { bounds(it).clamp(state.height) } ?: state.height)))
             widget.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
                 if (shown !== widget) return@addOnLayoutChangeListener
                 val density = activity.resources.displayMetrics.density

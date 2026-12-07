@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.427', build: 427);
+      AppBuildVersion(version: '1.0.429', build: 429);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.427', build: 427),
+      version: AppBuildVersion(version: '1.0.429', build: 429),
       changes: <String>[
-        'Arraste de atalhos da área de trabalho ou dock para pastas existentes, preservando a origem.',
-        'Alvo Nova pasta no modo Organizar, com confirmação de nome antes de gravar.',
-        'Seletores diretos de aplicativos no dock e nas pastas, respeitando limites e duplicidades.',
+        'Área de trabalho sem botões fixos de adição e ajustes, com relógio removível e dock inicial.',
+        'Arraste local da gaveta para a área de trabalho, dock e pastas, com proteção dos atalhos existentes.',
+        'Configurações em categorias e nomes personalizados por componente, com restauração do nome original.',
       ],
     ),
   ]);

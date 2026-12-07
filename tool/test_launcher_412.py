@@ -19,7 +19,7 @@ class Launcher412(unittest.TestCase):
             self.assertIn(marker, s)
     def test_visible_bind_and_index(self):
         s = (N/'LauncherActivity.kt').read_text()
-        self.assertIn('it.associateBy { app -> app.component }', s)
+        self.assertIn('displayed.associateBy { it.component }', s)
         self.assertEqual(s.count('appsByComponent[key]'), 2)
         self.assertEqual(s.count('icons.bind('), 2)
         self.assertNotIn('app.icon', s)

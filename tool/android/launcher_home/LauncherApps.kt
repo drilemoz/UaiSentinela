@@ -22,7 +22,27 @@ internal object LauncherApps {
                     resolved.loadLabel(pm).toString())
             }.getOrNull()
         }.plus(LauncherApp(ComponentName(context, MainActivity::class.java), "Sentinela"))
+            .plus(LauncherApp(ComponentName(context, LauncherActivity::class.java), "Configurações do launcher"))
             .distinctBy { it.component }.sortedWith { a, b -> collator.compare(a.label, b.label) }
+    }
+
+    fun defaultDock(context: Context, apps: List<LauncherApp>): List<ComponentName> {
+        val pm = context.packageManager
+        val intents = listOf(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:")),
+            Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:")),
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")),
+            Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE))
+        return intents.mapNotNull { intent ->
+            val info = runCatching { pm.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo }.getOrNull()
+            val match = info?.let { resolved ->
+                apps.firstOrNull { it.component == ComponentName(resolved.packageName, resolved.name) }
+                    ?: apps.filter { it.component.packageName == resolved.packageName }.singleOrNull()
+            }
+            match?.component ?: runCatching {
+                val packages = pm.queryIntentActivities(intent, 0).mapNotNull { it.activityInfo?.packageName }.distinct()
+                apps.filter { it.component.packageName in packages }.distinctBy { it.component.packageName }.singleOrNull()?.component
+            }.getOrNull()
+        }.filter { it.packageName != context.packageName }.distinct().take(LauncherDock.MAX_DOCK)
     }
 
     fun intent(app: LauncherApp) = Intent.makeMainActivity(app.component)

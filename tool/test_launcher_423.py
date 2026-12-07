@@ -6,11 +6,11 @@ L = R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Launcher423(unittest.TestCase):
     def test_workspace_overlay(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('appSurface.addView(grid, android.widget.FrameLayout.LayoutParams(-1, -1))','appSurface.addView(desktopEmpty','appearance.desktop && !drawer && !organizing && adapter.items.isEmpty()', 'desktopEmptyAdd.visibility = if (loaded) View.VISIBLE else View.GONE', 'renderDesktopEmpty()'):
+        for marker in ('appSurface.addView(grid, android.widget.FrameLayout.LayoutParams(-1, -1))','appSurface.addView(desktopEmpty','appearance.desktop && !drawer && !organizing && adapter.items.isEmpty()', 'Deslize para cima para abrir aplicativos', 'renderDesktopEmpty()'):
             self.assertIn(marker,s)
     def test_flat_navigation(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('desktopButton("+", "Adicionar aplicativos à página")','desktopButton("⚙", "Configurações da tela inicial")','desktopAdd.visibility = if (appearance.desktop && !drawer)', 'appearance.desktop) "▦"','pageBar.gravity = Gravity.CENTER','stateListAnimator = null','outlined = !appearance.desktop'):
+        for marker in ('bottom.addView(gestureHandle', 'LauncherSettingsMenu.show(this, design', 'desktopClock.visibility = if (appearance.desktop && !drawer', 'appearance.desktop) "▦"','pageBar.gravity = Gravity.CENTER','stateListAnimator = null','outlined = !appearance.desktop'):
             self.assertIn(marker,s)
     def test_explicit_selection(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun showAddApps()')[1].split('private fun renderPages()')[0]

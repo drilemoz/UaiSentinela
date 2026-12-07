@@ -30,6 +30,10 @@ internal class LauncherIcons(context: Context, private val pixels: Int) {
     fun bind(view: ImageView, component: ComponentName) {
         val token = Any()
         view.tag = token
+        if (component.className == LauncherActivity::class.java.name) {
+            view.setImageResource(android.R.drawable.ic_menu_preferences)
+            return
+        }
         val ticket = epoch.get()
         synchronized(lock) { cache.get(component) }?.let { view.setImageBitmap(it); return }
         view.setImageResource(android.R.drawable.sym_def_app_icon)

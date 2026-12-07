@@ -40,6 +40,12 @@ internal class LauncherDock(context: Context) {
         return true
     }
 
+    fun seedIfUnconfigured(candidates: List<ComponentName>) {
+        if (prefs.contains("dock")) return
+        val defaults = LauncherNamePolicy.seed(components(), false, candidates, MAX_DOCK)
+        if (defaults.isNotEmpty()) save(defaults)
+    }
+
     fun clear() = save(emptyList())
 
     fun place(component: ComponentName, anchor: ComponentName?): Boolean {
