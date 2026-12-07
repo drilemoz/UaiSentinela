@@ -1019,24 +1019,46 @@ class LauncherActivity : Activity() {
     private fun showClockActions() {
         if (clockDrag != null || localDrag != null) return
         val visible = names.clockVisible()
-        val options = arrayOf(if (visible) "Remover relógio" else "Adicionar relógio", "Ajustar posição e tamanho", "Restaurar posição e tamanho")
-        AlertDialog.Builder(this).setTitle("Relógio da área de trabalho")
-            .setItems(options) { _, which -> when (which) {
-                0 -> { names.setClockVisible(!visible); if (!visible && !drawer) selectPage(0); renderDesktopClock() }
-                1 -> showClockEditor()
-                2 -> { names.setClockConfig(LauncherClockConfig()); renderDesktopClock() }
-            } }.setNegativeButton("Cancelar", null).show()
+        val ui = LauncherSettingsUi(this, design)
+        val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val config = names.clockConfig()
+        val toggle = ui.switch(content, "Mostrar relógio", visible)
+        ui.append(content, ui.label("${config.size} sp · posição ${config.x / 10}% × ${config.y / 10}%", 13f, true))
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Relógio da área de trabalho")
+            .setView(content).setNegativeButton("Fechar", null).create()
+        toggle.setOnCheckedChangeListener { _, checked ->
+            names.setClockVisible(checked)
+            if (checked && !drawer) selectPage(0)
+            renderDesktopClock()
+        }
+        ui.append(content, ui.navigationRow("↔", "Posição e tamanho") { dialog.dismiss(); showClockEditor() })
+        ui.append(content, ui.navigationRow("↻", "Restaurar posição e tamanho") {
+            val confirm = AlertDialog.Builder(ui.context).setTitle("Restaurar relógio?")
+                .setMessage("Somente posição e tamanho serão restaurados.")
+                .setPositiveButton("Restaurar") { _, _ ->
+                    names.setClockConfig(LauncherClockConfig()); renderDesktopClock(); dialog.dismiss()
+                }.setNegativeButton("Cancelar", null).create()
+            confirm.show(); ui.style(confirm)
+        })
+        ui.append(content, ui.navigationRow("?", "Como mover o relógio") {
+            ui.help("Relógio", "Ajuste a posição ou arraste o relógio na área de trabalho. A grade permanece fora da área do relógio.")
+        })
+        dialog.show(); ui.style(dialog)
     }
 
     private fun showClockEditor() {
         val config = names.clockConfig()
-        val content = vertical().apply { setPadding(dp(20), dp(8), dp(20), dp(8)) }
+        val ui = LauncherSettingsUi(this, design)
+        val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
         fun slider(title: String, min: Int, max: Int, value: Int): android.widget.SeekBar {
-            val label = label("$title: $value", 14f)
+            val label = ui.label("$title: $value", 14f)
             content.addView(label)
-            return android.widget.SeekBar(this).apply {
+            return android.widget.SeekBar(ui.context).apply {
                 this.max = max - min; progress = value - min
                 contentDescription = title
+                progressTintList = android.content.res.ColorStateList.valueOf(design.primary)
+                thumbTintList = android.content.res.ColorStateList.valueOf(design.primary)
+                minimumHeight = ui.dp(48)
                 setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) { label.text = "$title: ${progress + min}" }
                     override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
@@ -1048,14 +1070,15 @@ class LauncherActivity : Activity() {
         val x = slider("Horizontal (%)", 0, 100, config.x / 10)
         val y = slider("Vertical (%)", 0, 100, config.y / 10)
         val size = slider("Tamanho (sp)", LauncherClockPolicy.MIN_SIZE, LauncherClockPolicy.MAX_SIZE, config.size)
-        AlertDialog.Builder(this).setTitle("Ajustar relógio").setView(android.widget.ScrollView(this).apply { addView(content) })
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Ajustar relógio").setView(android.widget.ScrollView(ui.context).apply { addView(content) })
             .setMessage("A grade ocupa o maior espaço disponível acima ou abaixo do relógio, sem sobrepor os atalhos.")
             .setPositiveButton("Salvar") { _, _ ->
                 names.setClockConfig(LauncherClockPolicy.normalize(x.progress * 10, y.progress * 10, size.progress + LauncherClockPolicy.MIN_SIZE))
                 names.setClockVisible(true)
                 if (!drawer) selectPage(0)
                 renderDesktopClock()
-            }.setNegativeButton("Cancelar", null).show()
+            }.setNegativeButton("Cancelar", null).create()
+        dialog.show(); ui.style(dialog)
     }
 
     private fun renderDesktopEmpty() {
@@ -1451,15 +1474,16 @@ class LauncherActivity : Activity() {
         if (drawer || localDrag != null || !loaded) return
         val existing = dock.components()
         val candidates = apps.filter { it.component !in existing }
-        if (existing.size >= LauncherDock.MAX_DOCK || candidates.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Adicionar ao dock")
-            .setItems(candidates.map { names.label(it) }.toTypedArray()) { _, which ->
-                val app = candidates.getOrNull(which) ?: return@setItems
-                if (!drawer && app.component in appsByComponent && app.component !in dock.components()) {
-                    if (dock.place(app.component, null)) filterApps()
-                    else Toast.makeText(this, "Dock cheio ou indisponível", Toast.LENGTH_SHORT).show()
-                }
-            }.setNegativeButton("Cancelar", null).show()
+        if (existing.size >= LauncherDock.MAX_DOCK || candidates.isEmpty()) {
+            Toast.makeText(this, if (existing.size >= LauncherDock.MAX_DOCK) "Dock cheio: até quatro atalhos" else "Nenhum aplicativo disponível", Toast.LENGTH_SHORT).show()
+            return
+        }
+        LauncherAppNamesDialog.show(this, design, candidates.map { it.copy(label = names.label(it)) }, "Adicionar ao dock") { app ->
+            if (!drawer && app.component in appsByComponent && app.component !in dock.components()) {
+                if (dock.place(app.component, null)) filterApps()
+                else Toast.makeText(this, "Dock cheio ou indisponível", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun setOrganizing(enabled: Boolean) {
@@ -1897,10 +1921,14 @@ class LauncherActivity : Activity() {
                     if (next != appearance) { next.save(this); recreate() }
                 }
                 25 -> showAppNamesSettings()
-                4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
-                    .setMessage("Os favoritos e aplicativos instalados serão preservados.")
-                    .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
-                    .setNegativeButton("Cancelar", null).show()
+                4 -> {
+                    val ui = LauncherSettingsUi(this, design)
+                    val dialog = AlertDialog.Builder(ui.context).setTitle("Limpar dock?")
+                        .setMessage("Remove apenas os atalhos da barra inferior. Seus aplicativos e favoritos permanecem.")
+                        .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }
+                        .setNegativeButton("Cancelar", null).create()
+                    dialog.show(); ui.style(dialog)
+                }
             }
         }
         val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Configurar gestos", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos")

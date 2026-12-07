@@ -87,10 +87,11 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
     fun setDrawer(drawer: Boolean) { view.visibility = if (!drawer && state.active > 0) View.VISIBLE else View.GONE }
 
     fun manage() {
+        val ui = LauncherSettingsUi(activity, design)
         when {
-            state.pending > 0 -> AlertDialog.Builder(activity).setTitle("Widget pendente")
+            state.pending > 0 -> AlertDialog.Builder(ui.context).setTitle("Widget pendente")
                 .setMessage("Se a configuração foi interrompida, cancele para adicionar novamente.")
-                .setPositiveButton("Cancelar adição") { _, _ -> clear() }.setNegativeButton("Voltar", null).show()
+                .setPositiveButton("Cancelar adição") { _, _ -> clear() }.setNegativeButton("Voltar", null).create().also { it.show(); ui.style(it) }
             state.active > 0 -> manageActive()
             else -> pick()
         }
@@ -105,27 +106,35 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
     private fun manageActive() {
         val range = info(state.active)?.let(::bounds)
         val adjustable = range?.adjustable == true
-        val options = if (adjustable) arrayOf("Redimensionar altura", "Remover widget")
-            else arrayOf("Remover widget")
         val title = if (range == null) "Widget indisponível" else
             "Widget externo · ${range.clamp(state.height)} dp"
-        AlertDialog.Builder(activity).setTitle(title)
-            .setItems(options) { _, index ->
-                if (adjustable && index == 0 && range != null) resizeDialog(range)
-                else AlertDialog.Builder(activity).setTitle("Remover widget?")
-                    .setMessage("O aplicativo de origem não será removido.")
-                    .setPositiveButton("Remover") { _, _ -> clear() }.setNegativeButton("Cancelar", null).show()
-            }.setNegativeButton("Fechar", null).show()
+        val ui = LauncherSettingsUi(activity, design)
+        val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val dialog = AlertDialog.Builder(ui.context).setTitle(title).setView(content)
+            .setNegativeButton("Fechar", null).create()
+        if (adjustable && range != null) ui.append(content, ui.navigationRow("↕", "Redimensionar altura") {
+            dialog.dismiss(); resizeDialog(range)
+        })
+        else ui.append(content, ui.label("Altura fixa ou widget indisponível.", 13f, true))
+        ui.append(content, ui.navigationRow("×", "Remover widget") {
+            val confirm = AlertDialog.Builder(ui.context).setTitle("Remover widget?")
+                .setMessage("O aplicativo de origem não será removido.")
+                .setPositiveButton("Remover") { _, _ -> clear(); dialog.dismiss() }
+                .setNegativeButton("Cancelar", null).create()
+            confirm.show(); ui.style(confirm)
+        })
+        dialog.show(); ui.style(dialog)
     }
     private fun resizeDialog(range: Policy.HeightBounds) {
         val id = state.active
-        val dp = { n: Int -> LauncherDesign.dp(activity, n) }
-        val content = LinearLayout(activity).apply {
+        val ui = LauncherSettingsUi(activity, design)
+        val dp = { n: Int -> ui.dp(n) }
+        val content = LinearLayout(ui.context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(12), dp(24), dp(12))
         }
-        val label = TextView(activity).apply { textSize = 17f }
-        val slider = SeekBar(activity).apply {
+        val label = ui.label("", 17f)
+        val slider = SeekBar(ui.context).apply {
             max = range.maximum - range.minimum
             progress = range.clamp(state.height) - range.minimum
             contentDescription = "Altura do widget em dp"
@@ -139,10 +148,11 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         })
         content.addView(label)
         content.addView(slider, LinearLayout.LayoutParams(-1, -2))
-        AlertDialog.Builder(activity).setTitle("Redimensionar widget")
+        AlertDialog.Builder(ui.context).setTitle("Redimensionar widget")
             .setView(content).setNegativeButton("Cancelar", null)
             .setNeutralButton("Padrão", null).setPositiveButton("Salvar", null).create().apply {
                 setOnShowListener {
+                    ui.style(this)
                     getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { slider.progress = range.initial - range.minimum }
                     getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val currentRange = if (state.active == id) info(id)?.let(::bounds) else null
@@ -167,7 +177,8 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         }
         if (providers.isEmpty()) { message("Nenhum widget disponível neste perfil"); return }
         val adapter = LauncherWidgetPickerAdapter(activity, design, providers)
-        val dialog = AlertDialog.Builder(activity).setTitle("Adicionar widget externo")
+        val ui = LauncherSettingsUi(activity, design)
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Adicionar widget externo")
             .setAdapter(adapter) { selectedDialog, index ->
                 selectedDialog.dismiss()
                 providers.getOrNull(index)?.first?.let(::add)
@@ -178,7 +189,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             adapter.close()
             if (pickerDialog === dialog) { pickerDialog = null; pickerAdapter = null }
         }
-        try { dialog.show() } catch (_: Exception) {
+        try { dialog.show(); ui.style(dialog) } catch (_: Exception) {
             adapter.close(); pickerDialog = null; pickerAdapter = null
             message("Não foi possível abrir o seletor de widgets")
         }

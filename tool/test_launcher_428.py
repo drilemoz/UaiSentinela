@@ -10,7 +10,7 @@ class Launcher428(unittest.TestCase):
             self.assertIn(marker,self.s)
     def test_explicit_save(self):
         s=self.s.split('private fun resizeDialog(')[1].split('private fun pick()')[0]
-        for marker in ('SeekBar(activity)','setNegativeButton("Cancelar", null)','setNeutralButton("Padrão", null)','range.initial - range.minimum','state.active == id','currentRange.adjustable','save(state.copy(height = currentRange.clamp','render(force = true)'):
+        for marker in ('SeekBar(ui.context)','setNegativeButton("Cancelar", null)','setNeutralButton("Padrão", null)','range.initial - range.minimum','state.active == id','currentRange.adjustable','save(state.copy(height = currentRange.clamp','render(force = true)'):
             self.assertIn(marker,s)
         self.assertEqual(s.count('save(state.copy('),1)
     def test_fixed_widget_and_actual_size(self):

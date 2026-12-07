@@ -1,4 +1,13 @@
-# Arquitetura — Uai Sentinela 1.0.473+473
+# Arquitetura — Uai Sentinela 1.0.474+474
+
+## 1.0.474+474 — Widgets, relógio e dock
+
+- Widgets internos com interruptores, contador e limite de quatro atalhos.
+- Relógio com controle de visibilidade, posição e tamanho em diálogos temáticos.
+- Dock com seleção pesquisável por ícone e nome; gestão de widgets externos com visual unificado.
+- Base exclusiva 1.0.473; 26 rotas preservadas, sem alterações de persistência, permissões, SDK, dependências ou integração AL Sistemas.
+
+[Notas](RELEASE-1.0.474.md) · [Validação](VALIDATION-1.0.474.md)
 
 ## 1.0.473+473 — Ícones, nomes e organização dos menus
 

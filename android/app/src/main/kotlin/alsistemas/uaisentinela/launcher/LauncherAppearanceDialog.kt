@@ -147,13 +147,14 @@ internal object LauncherAppearanceDialog {
         val gaps = LauncherGridPolicy.gaps
         val labelSizes = LauncherGridPolicy.labelSizes
         val dockSizes = LauncherGridPolicy.dockSizes
-        form.addView(ui.heading("Dock"))
+        form.addView(ui.heading("Visibilidade e fundo"))
         val dock = ui.switch(form, "Mostrar dock", current.showDock)
+        val dockBackground = ui.switch(form, "Fundo do dock", current.dockBackground)
+        form.addView(ui.heading("Ícones e nomes"))
         val dockLabels = ui.switch(form, "Mostrar nomes no dock", current.dockLabels)
         val dockIcons = ui.selector(form, "Tamanho dos ícones do dock", dockSizes.map { if (it == 0) "Automático (HOME até 48 dp)" else "$it dp" }, dockSizes.indexOf(current.dockIconSize))
         val dockGap = ui.selector(form, "Espaçamento do dock", dimensions(gaps), gaps.indexOf(current.dockGap))
         val dockLabel = ui.selector(form, "Tamanho dos nomes do dock", labelSizes.map { "$it sp" }, labelSizes.indexOf(current.dockLabelSize))
-        val dockBackground = ui.switch(form, "Fundo do dock", current.dockBackground)
         fun refresh() {
             dockLabels.isEnabled = dock.isChecked
             dockIcons.isEnabled = dock.isChecked; dockGap.isEnabled = dock.isChecked

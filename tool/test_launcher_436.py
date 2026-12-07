@@ -12,7 +12,7 @@ class Launcher436(unittest.TestCase):
         for token in ('desktopClock.startDragAndDrop','event.localState !== token','names.setClockConfig(clockSurface.drop(event.x, event.y))','clockDrag != null -> cancelClockDrag()','desktopClock.cancelDragAndDrop()'):
             self.assertIn(token,self.s)
     def test_edit_and_removal(self):
-        for token in ('Remover relógio','Adicionar relógio','Ajustar posição e tamanho','Restaurar posição e tamanho','setPositiveButton("Salvar")','names.setClockVisible(!visible)','setAutoSizeTextTypeUniformWithConfiguration(12, config.size'):
+        for token in ('Mostrar relógio','Posição e tamanho','Restaurar posição e tamanho','setPositiveButton("Salvar")','names.setClockVisible(checked)','setAutoSizeTextTypeUniformWithConfiguration(12, config.size'):
             self.assertIn(token,self.s)
     def test_persistence_backup(self):
         names=(L/'LauncherNames.kt').read_text(); backup=(L/'LauncherBackupPolicy.kt').read_text()

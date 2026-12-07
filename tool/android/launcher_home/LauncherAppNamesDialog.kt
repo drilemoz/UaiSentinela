@@ -14,7 +14,7 @@ import android.widget.ListView
 import android.widget.TextView
 
 internal object LauncherAppNamesDialog {
-    fun show(activity: Activity, design: LauncherDesign, apps: List<LauncherApp>, onSelect: (LauncherApp) -> Unit) {
+    fun show(activity: Activity, design: LauncherDesign, apps: List<LauncherApp>, title: String = "Nomes dos aplicativos", onSelect: (LauncherApp) -> Unit) {
         val ui = LauncherSettingsUi(activity, design)
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
@@ -61,7 +61,7 @@ internal object LauncherAppNamesDialog {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = filter()
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        val dialog = AlertDialog.Builder(ui.context).setTitle("Nomes dos aplicativos").setView(root)
+        val dialog = AlertDialog.Builder(ui.context).setTitle(title).setView(root)
             .setNegativeButton("Fechar", null).create()
         list.setOnItemClickListener { _, _, position, _ ->
             items.getOrNull(position)?.let { dialog.dismiss(); onSelect(it) }

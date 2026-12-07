@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release474 = _ReleaseCard(
+          version: '1.0.474',
+          current: true,
+          changes: [
+            'Widgets internos com interruptores, contador e limite de quatro atalhos.',
+            'Relógio com controle de visibilidade, posição e tamanho em diálogos temáticos.',
+            'Dock com seleção pesquisável por ícone e nome; gestão de widgets externos com visual unificado.',
+          ],
+        );
+
 const _release473 = _ReleaseCard(
           version: '1.0.473',
-          current: true,
+          current: false,
           changes: [
             'Pacote de ícones separado do dock, com prévia de até três aplicativos.',
             'Central de nomes dos aplicativos com pesquisa e ícones originais; relógio em Widgets.',

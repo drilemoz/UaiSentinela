@@ -3,12 +3,7 @@ package alsistemas.uaisentinela.launcher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
-import android.widget.ArrayAdapter
-import android.widget.CheckBox
-import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Spinner
-import android.widget.TextView
 import android.widget.Toast
 
 /** Separate preferences; restoring appearance never changes widget choices. */
@@ -30,46 +25,40 @@ internal object LauncherWidgetSettings {
     }
 
     fun show(activity: Activity, current: LauncherWidgetConfig, onSave: (LauncherWidgetConfig) -> Unit) {
-        fun dp(value: Int) = LauncherDesign.dp(activity, value)
-        val form = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(12))
-        }
+        val ui = LauncherSettingsUi(activity, LauncherDesign.read(activity))
+        val form = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        form.addView(ui.heading("Widget interno"))
         val choices = HomeWidget.values().toList()
-        form.addView(TextView(activity).apply { text = "Widget interno da tela inicial" })
-        val widget = Spinner(activity).apply {
-            adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_item, choices.map { it.label }).also {
-                it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            }
-            setSelection(choices.indexOf(current.widget))
-            contentDescription = "Escolher widget"
-            minimumHeight = dp(48)
-        }
-        form.addView(widget, LinearLayout.LayoutParams(-1, -2))
-        form.addView(TextView(activity).apply {
-            text = "Atalhos rápidos (até ${LauncherWidgetPolicy.MAX_SHORTCUTS})"
-            setPadding(0, dp(12), 0, dp(4))
-        })
+        val widget = ui.selector(form, "Conteúdo", choices.map { it.label }, choices.indexOf(current.widget))
+        form.addView(ui.heading("Atalhos rápidos"))
+        val count = ui.label("", 14f, true)
+        ui.append(form, count)
         val checks = HomeShortcut.values().map { shortcut ->
-            shortcut to CheckBox(activity).apply {
-                text = shortcut.label
-                isChecked = shortcut in current.shortcuts
-                minimumHeight = dp(48)
-                form.addView(this, LinearLayout.LayoutParams(-1, -2))
-            }
+            shortcut to ui.switch(form, shortcut.label, shortcut in current.shortcuts)
         }
-        val dialog = AlertDialog.Builder(activity).setTitle("Widgets e atalhos")
-            .setView(ScrollView(activity).apply { addView(form) })
+        fun refresh() {
+            val total = checks.count { it.second.isChecked }
+            count.text = "$total de ${LauncherWidgetPolicy.MAX_SHORTCUTS} selecionados"
+            checks.forEach { (_, control) -> control.isEnabled = control.isChecked || total < LauncherWidgetPolicy.MAX_SHORTCUTS }
+        }
+        checks.forEach { (_, control) -> control.setOnCheckedChangeListener { _, _ -> refresh() } }
+        refresh()
+        ui.append(form, ui.navigationRow("?", "Sobre os atalhos") {
+            ui.help("Widgets e atalhos", "Escolha um widget interno e até quatro atalhos. O relógio e o widget externo têm ajustes próprios. As escolhas só são aplicadas ao salvar.")
+        })
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Widgets e atalhos")
+            .setView(ScrollView(ui.context).apply { addView(form) })
             .setPositiveButton("Salvar", null)
             .setNeutralButton("Limpar", null)
             .setNegativeButton("Cancelar", null).create()
         dialog.setOnShowListener {
+            ui.style(dialog)
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                 widget.setSelection(0)
-                checks.forEach { (_, box) -> box.isChecked = false }
+                checks.forEach { (_, control) -> control.isChecked = false }
+                refresh()
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                // Keep existing order for retained shortcuts, append new ones in display order.
                 val selected = checks.filter { it.second.isChecked }.map { it.first }
                 if (!LauncherWidgetPolicy.canSave(selected)) {
                     Toast.makeText(activity, "Selecione até quatro atalhos", Toast.LENGTH_SHORT).show()
