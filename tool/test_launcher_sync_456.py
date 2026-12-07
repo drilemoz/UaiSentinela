@@ -7,7 +7,7 @@ class LauncherSync456(unittest.TestCase):
         s=(T/'LauncherSyncClient.kt').read_text(); b=s.split('fun report(context:',1)[1].split('private fun post(',1)[0]
         for k in ('sequence','appVersion','state','sent','received','pending'):
             self.assertIn('put("'+k+'"',b)
-        for k in ('location','applications'):
+        for k in ('applications',):
             self.assertNotIn('put("'+k+'"',b)
         self.assertIn('post(origin, "report", payload, link.token)',b)
     def test_retry_and_ack(self):

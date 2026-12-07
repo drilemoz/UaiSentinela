@@ -5,7 +5,8 @@ T=R/'tool/android/launcher_home'
 class LauncherSync455(unittest.TestCase):
     def test_contract(self):
         s=(T/'LauncherSyncClient.kt').read_text()
-        for marker in ('uai-sentinela','/api/sync/v1/','"appId"','"code"','"consent", true','"Authorization", "Bearer $token"','route == "pair" || route == "capabilities"','instanceFollowRedirects = false','link.origin == origin'):
+        self.assertIn('const val SERVER_APP_ID = "uai-sentinela"',s)
+        for marker in ('/api/sync/v1/','"appId"','"code"','"consent", true','"Authorization", "Bearer $token"','route == "pair" || route == "capabilities"','instanceFollowRedirects = false','link.origin == origin'):
             self.assertIn(marker,s)
     def test_secret_and_limits(self):
         s=(T/'LauncherSyncClient.kt').read_text()

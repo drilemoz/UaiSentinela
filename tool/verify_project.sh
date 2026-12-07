@@ -1850,14 +1850,8 @@ for audio in \
   [[ -f "android/app/src/main/res/raw/$audio.m4a" ]] || fail "Audio Android ausente: $audio.m4a"
 done
 
-# Nomes tecnicos antigos nao podem voltar ao projeto atual.
-for legacy in 'Monitor IA' 'monitor-ia' 'camera_guard_offline' 'uai-sentinela'; do
-  if grep -R -F -I -n --exclude-dir=.git --exclude='*.zip' --exclude='verify_project.sh' -- "$legacy" \
-      lib android tool test pubspec.yaml app_identity.json README.md CHANGELOG.md ARCHITECTURE.md >/dev/null 2>&1; then
-    fail "Referencia antiga reapareceu: $legacy"
-  fi
-done
-
+# Identidade antiga: o identificador do protocolo AL Sistemas não é nome do app.
+python3 tool/check_legacy_identity.py || fail 'Identidade tecnica divergente.'
 
 # Evolucao de UI/permissoes e compatibilidade Flutter 3.44 - 1.0.39
 [[ -f lib/screens/access_guide_screen.dart ]] \

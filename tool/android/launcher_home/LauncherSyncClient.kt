@@ -1,6 +1,12 @@
 package alsistemas.uaisentinela.launcher
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.Manifest
+import android.location.LocationManager
+import android.os.SystemClock
+import java.time.format.DateTimeFormatterBuilder
+import kotlin.math.round
 import android.os.Build
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -93,29 +99,72 @@ internal object LauncherSyncClient {
         if (!f.baseFile.exists() && !File(f.baseFile.path + ".bak").exists())
             return JSONObject().put("deviceId", link.deviceId).put("origin", link.origin).put("sequence", 0).put("pending", JSONObject.NULL)
         val bytes = f.readFully()
-        require(bytes.size in 1..4096)
-        val saved = JSONObject(String(bytes, Charsets.UTF_8))
+        require(bytes.size in 1..8192)
+        val prefix = "US1".toByteArray(Charsets.US_ASCII)
+        val plain = if (bytes.size >= 32 && bytes.copyOfRange(0, 3).contentEquals(prefix)) {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes.copyOfRange(3, 15)))
+            cipher.updateAAD(prefix)
+            cipher.doFinal(bytes.copyOfRange(15, bytes.size))
+        } else bytes // Legacy private JSON from 1.0.459, migrated on the next write.
+        val saved = JSONObject(String(plain, Charsets.UTF_8))
         require(saved.getString("deviceId") == link.deviceId && saved.getString("origin") == link.origin)
         require(saved.getInt("sequence") in 0..1_000_000_000)
         return saved
     }
     private fun writeReport(context: Context, saved: JSONObject) {
         val f = reportFile(context)
+        val prefix = "US1".toByteArray(Charsets.US_ASCII)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key(false))
+        cipher.updateAAD(prefix)
+        require(cipher.iv.size == 12)
+        val encrypted = prefix + cipher.iv + cipher.doFinal(saved.toString().toByteArray(Charsets.UTF_8))
+        require(encrypted.size <= 8192)
         val stream = f.startWrite()
-        try { stream.write(saved.toString().toByteArray(Charsets.UTF_8)); f.finishWrite(stream) }
+        try { stream.write(encrypted); f.finishWrite(stream) }
         catch (e: Exception) { f.failWrite(stream); throw e }
-        check(f.readFully().toString(Charsets.UTF_8) == saved.toString())
+    }
+    // A user-opened preview only: never request updates, use GPS, or register a listener.
+    fun previewLocation(context: Context, origin: String): JSONObject? {
+        if (context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
+        val link = checkNotNull(read(context))
+        require(link.origin == origin)
+        val pending = readReport(context, link).optJSONObject("pending")
+        if (pending != null) return pending.optJSONObject("location")?.takeIf { locationFresh(it) }
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        if (!manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) return null
+        val fix = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) ?: return null
+        val ageMs = (SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos) / 1_000_000
+        if (ageMs !in 0L..900_000L || !fix.latitude.isFinite() || !fix.longitude.isFinite() ||
+            fix.latitude !in -90.0..90.0 || fix.longitude !in -180.0..180.0) return null
+        val accuracy = if (fix.hasAccuracy()) fix.accuracy.toDouble().takeIf { it.isFinite() && it in 0.0..98_000.0 } ?: return null else return null
+        val measured = DateTimeFormatterBuilder().appendInstant(3).toFormatter().format(Instant.ofEpochMilli(fix.time))
+        return JSONObject().put("consent", true)
+            .put("latitude", round(fix.latitude * 100) / 100)
+            .put("longitude", round(fix.longitude * 100) / 100)
+            .put("accuracyM", accuracy + 2_000.0).put("measuredAt", measured)
+            .takeIf { locationFresh(it) }
+    }
+    private fun locationFresh(sample: JSONObject): Boolean {
+        val age = System.currentTimeMillis() - Instant.parse(sample.getString("measuredAt")).toEpochMilli()
+        return age in 0L..86_400_000L
     }
     data class ReportReceipt(val sequence: Int, val duplicate: Boolean)
     class PendingScopeMismatch : Exception("Seleção diferente do relatório pendente")
-    fun report(context: Context, origin: String, appVersion: String, basicBattery: Boolean, advancedBattery: Boolean, shareResources: Boolean, shareNetwork: Boolean): ReportReceipt {
+    fun report(context: Context, origin: String, appVersion: String, basicBattery: Boolean, advancedBattery: Boolean, shareResources: Boolean, shareNetwork: Boolean, location: JSONObject? = null): ReportReceipt {
         val link = checkNotNull(read(context))
         require(link.origin == origin)
         val saved = readReport(context, link)
         val previous = saved.getInt("sequence")
         val pending = saved.optJSONObject("pending")
-        if (pending != null && (pending.has("telemetry") != basicBattery || pending.has("batteryDetails") != advancedBattery || pending.has("resources") != shareResources || pending.has("networkDetails") != shareNetwork))
+        if (pending != null && (pending.has("telemetry") != basicBattery || pending.has("batteryDetails") != advancedBattery || pending.has("resources") != shareResources || pending.has("networkDetails") != shareNetwork || pending.has("location") != (location != null)))
             throw PendingScopeMismatch()
+        if (location != null) {
+            require(context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
+            require(locationFresh(location))
+            if (pending != null && pending.getJSONObject("location").toString() != location.toString()) throw PendingScopeMismatch()
+        }
         val payload = saved.optJSONObject("pending") ?: run {
             require(previous < 1_000_000_000 && appVersion.isNotBlank() && appVersion.length <= 40)
             JSONObject().put("sequence", previous + 1).put("appVersion", appVersion)
@@ -127,6 +176,7 @@ internal object LauncherSyncClient {
                     }
                     if (shareResources) it.put("resources", resourceSnapshot(context))
                     if (shareNetwork) it.put("networkDetails", networkSnapshot(context))
+                    if (location != null) it.put("location", location)
                     saved.put("pending", it)
                     writeReport(context, saved)
                 }

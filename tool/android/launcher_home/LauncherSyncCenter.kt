@@ -158,7 +158,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
                     appendLine("Esquema local: ${data.schema}")
                 }
                 appendLine()
-                append("O pareamento só envia o convite e o consentimento ao endereço salvo. A consulta autenticada não transmite telemetria. O relatório manual envia versão, sequência e estado inativo com contadores zerados. Você pode autorizar bateria básica, detalhes de bateria, recursos e rede separadamente a cada envio. Não há coleta automática, localização ou execução remota.")
+                append("O pareamento só envia o convite e o consentimento ao endereço salvo. A consulta autenticada não transmite telemetria. O relatório manual envia versão, sequência e estado inativo com contadores zerados. Você pode autorizar bateria básica, detalhes de bateria, recursos, rede e localização aproximada separadamente a cada envio. A localização depende de uma amostra recente já disponível e será exibida antes da confirmação. Não há coleta automática ou execução remota.")
             }
             val link = runCatching { LauncherSyncClient.read(activity) }
             val origin = runCatching { serverOrigin() }.getOrNull()
@@ -227,22 +227,33 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         }
         sendReport.setOnClickListener {
             val origin = runCatching { serverOrigin() }.getOrNull() ?: return@setOnClickListener
-            val selected = booleanArrayOf(false, false, false, false)
+            val selected = booleanArrayOf(false, false, false, false, false)
             AlertDialog.Builder(activity).setTitle("Enviar relatório a $origin?")
                 .setMultiChoiceItems(arrayOf(
                     "Bateria básica: nível, temperatura e carregamento",
                     "Bateria avançada: tensão, corrente, carga restante, saúde, fonte, estado e tecnologia",
                     "Recursos: RAM, armazenamento interno e processador",
-                    "Rede: tipo, internet validada, rede tarifada, sinal Wi-Fi e banda estimada"
+                    "Rede: tipo, internet validada, rede tarifada, sinal Wi-Fi e banda estimada",
+                    "Localização aproximada: amostra pontual com prévia"
                 ), selected) { _, which, checked -> selected[which] = checked }
                 .setNegativeButton("Cancelar", null).setPositiveButton("Enviar") { _, _ ->
+                    val location = if (selected[4]) runCatching { LauncherSyncClient.previewLocation(activity, origin) }.getOrNull() else null
+                    if (selected[4] && location == null) {
+                        AlertDialog.Builder(activity).setTitle("Localização indisponível")
+                            .setMessage("Verifique a permissão de localização nas configurações do Android. É necessária uma amostra recente de rede já disponível. Nenhum relatório foi enviado. Se houver pendência incompatível ou expirada, revogue o vínculo no painel e esqueça-o aqui.")
+                            .setPositiveButton("Fechar", null).show()
+                        return@setPositiveButton
+                    }
+                    val preview = location?.let {
+                        "\n\nLocalização aproximada: ${it.getDouble("latitude")}, ${it.getDouble("longitude")}\nMargem estimada: ${it.getDouble("accuracyM").toInt()} m\nMedição: ${it.getString("measuredAt")} (UTC). O painel guarda a última amostra; não é rastreamento ao vivo."
+                    }.orEmpty()
                     AlertDialog.Builder(activity).setTitle("Confirmar envio?")
-                        .setMessage("O relatório contém versão, sequência e contadores zerados, além das categorias selecionadas. Um relatório pendente só será repetido com a mesma seleção. O servidor remove categorias omitidas em um novo relatório. Sem histórico ou envio automático.")
+                        .setMessage("O relatório contém versão, sequência e contadores zerados, além das categorias selecionadas. Um relatório pendente só será repetido com a mesma seleção. O servidor remove categorias omitidas em um novo relatório. Sem histórico ou envio automático.$preview")
                         .setNegativeButton("Cancelar", null).setPositiveButton("Confirmar") { _, _ ->
                     execute(reportAction = true) {
                         check(serverOrigin() == origin)
                         val version = activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
-                        val receipt = LauncherSyncClient.report(activity.applicationContext, origin, version, selected[0], selected[1], selected[2], selected[3])
+                        val receipt = LauncherSyncClient.report(activity.applicationContext, origin, version, selected[0], selected[1], selected[2], selected[3], location)
                         if (receipt.duplicate) "Relatório ${receipt.sequence} já aceito anteriormente; confirmação recuperada."
                         else "Relatório ${receipt.sequence} aceito pelo servidor."
                     }

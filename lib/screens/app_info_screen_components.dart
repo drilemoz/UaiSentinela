@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release461 = _ReleaseCard(
+          version: '1.0.461',
+          current: true,
+          changes: [
+            'Corrigida a verificação preventiva de identidade do build 37.',
+            'Preservado o identificador do protocolo AL Sistemas sem alterar o pacote Android.',
+            'Proteção contra nomes antigos mantida com exceções exatas e testes de regressão.',
+          ],
+        );
+
+const _release460 = _ReleaseCard(
+          version: '1.0.460',
+          current: false,
+          changes: [
+            'Compartilhamento pontual de localização aproximada com prévia e confirmação.',
+            'Relatórios pendentes protegidos por criptografia Android Keystore.',
+            'Sem rastreamento em segundo plano ou solicitação automática de localização.',
+          ],
+        );
+
 const _release459 = _ReleaseCard(
           version: '1.0.459',
-          current: true,
+          current: false,
           changes: [
             'Compartilhamento manual e opcional de conectividade com AL Sistemas.',
             'Tipo de rede, validação da internet, rede tarifada e banda estimada pelo Android.',
