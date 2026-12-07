@@ -1,3 +1,9 @@
+## 1.0.419+419 — Widgets externos
+
+- Suporte a um widget externo do Android na área rolável da tela inicial.
+- Seleção de provedores, autorização e configuração pelo sistema, com remoção e três alturas.
+- Persistência local do vínculo, limpeza de IDs órfãos e escuta limitada ao ciclo visível do launcher.
+
 ## 1.0.418+418 — Reformulação visual do launcher
 
 - Tela inicial redesenhada com cartão de relógio, fundo em degradê e feedback de toque.

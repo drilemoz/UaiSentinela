@@ -1,6 +1,14 @@
-**Versão atual:** `1.0.418+418`
+**Versão atual:** `1.0.419+419`
 
 # Uai Sentinela
+
+## 1.0.419 — Widgets externos
+
+- Suporte a um widget externo do Android na área rolável da tela inicial.
+- Seleção de provedores, autorização e configuração pelo sistema, com remoção e três alturas.
+- Persistência local do vínculo, limpeza de IDs órfãos e escuta limitada ao ciclo visível do launcher.
+
+[Notas](RELEASE-1.0.419.md) · [Validação](VALIDATION-1.0.419.md)
 
 ## 1.0.418 — Reformulação visual
 

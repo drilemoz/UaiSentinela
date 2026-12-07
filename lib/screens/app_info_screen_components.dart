@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release419 = _ReleaseCard(
+          version: '1.0.419',
+          current: true,
+          changes: [
+            'Suporte a um widget externo do Android na área rolável da tela inicial.',
+            'Seleção de provedores, autorização e configuração pelo sistema, com remoção e três alturas.',
+            'Persistência local do vínculo, limpeza de IDs órfãos e escuta limitada ao ciclo visível do launcher.',
+          ],
+        );
+
 const _release418 = _ReleaseCard(
           version: '1.0.418',
-          current: true,
+          current: false,
           changes: [
             'Tela inicial redesenhada com cartão de relógio, fundo em degradê e feedback de toque.',
             'Estilos Painel e Compacto, com adaptação automática em janelas baixas.',

@@ -63,6 +63,7 @@ class LauncherActivity : Activity() {
     private lateinit var search: EditText
     private lateinit var adapter: AppsAdapter
     private lateinit var empty: TextView
+    private lateinit var externalWidget: LauncherExternalWidget
     private lateinit var widgetStrip: LauncherWidgetStrip
     private lateinit var widgetConfig: LauncherWidgetConfig
     private lateinit var folders: LauncherFolders
@@ -135,12 +136,29 @@ class LauncherActivity : Activity() {
             ContextCompat.registerReceiver(this, packageChanges, packages, ContextCompat.RECEIVER_NOT_EXPORTED)
             true
         }.getOrDefault(false)
+        externalWidget = LauncherExternalWidget(this, design)
         widgetConfig = LauncherWidgetSettings.read(this)
         folders = LauncherFolders(this)
         favorites = LauncherFavorites(this)
         dock = LauncherDock(this)
         drawer = savedInstanceState?.getBoolean("drawer") ?: false
         buildContent(savedInstanceState?.getString("search").orEmpty())
+    }
+
+    override fun onStart() {
+        super.onStart()
+        externalWidget.onStart()
+        externalWidget.setDrawer(drawer)
+    }
+
+    override fun onStop() {
+        externalWidget.onStop()
+        super.onStop()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (externalWidget.onResult(requestCode, resultCode, data)) externalWidget.setDrawer(drawer)
     }
 
     override fun onResume() {
@@ -154,6 +172,8 @@ class LauncherActivity : Activity() {
             return
         }
         refreshRole()
+        externalWidget.render()
+        externalWidget.setDrawer(drawer)
         val nextWidgets = LauncherWidgetSettings.read(this)
         if (nextWidgets != widgetConfig) {
             widgetConfig = nextWidgets
@@ -181,6 +201,7 @@ class LauncherActivity : Activity() {
     }
 
     override fun onDestroy() {
+        externalWidget.destroy()
         updates.destroy()
         syncCenter.close()
         energyDialog?.dialog?.dismiss()
@@ -316,6 +337,7 @@ class LauncherActivity : Activity() {
         role = button("Definir início") { requestHome() }
         actions.addView(role, LinearLayout.LayoutParams(0, -2, 1f))
         homePanel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
+        homePanel.addView(externalWidget.view, LinearLayout.LayoutParams(-1, -2))
         search = EditText(this).apply {
             hint = "Buscar aplicativos"
             setSingleLine(true)
@@ -472,6 +494,7 @@ class LauncherActivity : Activity() {
         gestureHandle.contentDescription = if (drawer) "Voltar ao início; deslize para baixo" else "Abrir aplicativos; deslize para cima"
         updateBackCallback(drawer)
         widgetStrip.render(widgetConfig, drawer)
+        externalWidget.setDrawer(drawer)
         filterApps()
     }
 
@@ -786,7 +809,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun showLauncherSettings() {
-        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas")
+        val actions = arrayOf("Personalizar aparência", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos")
         AlertDialog.Builder(this).setTitle("Tela inicial").setItems(actions) { _, which ->
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance) { next ->
@@ -805,6 +828,7 @@ class LauncherActivity : Activity() {
                 }
                 9 -> showModules()
                 10 -> syncCenter.show()
+                11 -> { showDrawer(false); externalWidget.manage() }
                 4 -> AlertDialog.Builder(this).setTitle("Limpar dock?")
                     .setMessage("Os favoritos e aplicativos instalados serão preservados.")
                     .setPositiveButton("Limpar") { _, _ -> dock.clear(); filterApps() }

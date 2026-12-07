@@ -1,0 +1,195 @@
+package alsistemas.uaisentinela.launcher
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetHostView
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Intent
+import android.os.Bundle
+import android.util.AtomicFile
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+import java.io.File
+import kotlin.math.roundToInt
+import alsistemas.uaisentinela.launcher.LauncherExternalWidgetPolicy as Policy
+
+/** One optional external widget, with its own dedicated Android host and local journal. */
+internal class LauncherExternalWidget(private val activity: Activity, private val design: LauncherDesign) {
+    private val manager = AppWidgetManager.getInstance(activity)
+    private val host = AppWidgetHost(activity, Policy.HOST_ID)
+    private val journal = AtomicFile(File(activity.noBackupFilesDir, "launcher-external-widget-v1.json"))
+    private var state = read()
+    private var started = false
+    private var listening = false
+    private var shown: AppWidgetHostView? = null
+    private var shownId = Policy.NONE
+    private var lastWidth = 0
+    private var lastHeight = 0
+    val view = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+
+    private fun read(): Policy.State = runCatching {
+        val json = JSONObject(String(journal.readFully(), Charsets.UTF_8))
+        Policy.State(json.getInt("active"), json.getInt("pending"),
+            Policy.Stage.valueOf(json.getString("stage")), json.getString("provider"),
+            json.getInt("height")).also { require(it.valid()) }
+    }.getOrDefault(Policy.State())
+
+    private fun save(next: Policy.State): Boolean = runCatching {
+        require(next.valid())
+        val bytes = JSONObject().put("active", next.active).put("pending", next.pending)
+            .put("stage", next.stage.name).put("provider", next.provider).put("height", next.height)
+            .toString().toByteArray(Charsets.UTF_8)
+        val stream = journal.startWrite()
+        try { stream.write(bytes); journal.finishWrite(stream) }
+        catch (error: Exception) { journal.failWrite(stream); throw error }
+        state = next
+    }.isSuccess
+
+    private fun message(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
+    private fun owned(): IntArray? = runCatching { host.appWidgetIds }.getOrNull()
+    private fun info(id: Int): AppWidgetProviderInfo? = runCatching {
+        if (owned()?.contains(id) != true) null else manager.getAppWidgetInfo(id)
+            ?.takeIf { it.provider.flattenToString() == state.provider }
+    }.getOrNull()
+    private fun delete(id: Int) { if (id > 0) runCatching { host.deleteAppWidgetId(id) } }
+
+    fun onStart() {
+        started = true
+        owned()?.let { ids -> Policy.orphans(ids, state).forEach(::delete) }
+        startIfNeeded()
+        render()
+    }
+    private fun startIfNeeded() {
+        if (started && !listening && (state.active > 0 || state.pending > 0)) {
+            listening = runCatching { host.startListening(); true }.getOrDefault(false)
+        }
+    }
+    fun onStop() {
+        started = false
+        if (listening) runCatching { host.stopListening() }
+        listening = false
+    }
+    fun destroy() { onStop(); view.removeAllViews(); shown = null }
+    fun setDrawer(drawer: Boolean) { view.visibility = if (!drawer && state.active > 0) View.VISIBLE else View.GONE }
+
+    fun manage() {
+        when {
+            state.pending > 0 -> AlertDialog.Builder(activity).setTitle("Widget pendente")
+                .setMessage("Se a configuração foi interrompida, cancele para adicionar novamente.")
+                .setPositiveButton("Cancelar adição") { _, _ -> clear() }.setNegativeButton("Voltar", null).show()
+            state.active > 0 -> AlertDialog.Builder(activity).setTitle("Widget externo")
+                .setItems(arrayOf("Altura: pequena (120 dp)", "Altura: média (180 dp)", "Altura: grande (300 dp)", "Remover widget")) { _, index ->
+                    if (index == 3) AlertDialog.Builder(activity).setTitle("Remover widget?")
+                        .setMessage("O aplicativo de origem não será removido.")
+                        .setPositiveButton("Remover") { _, _ -> clear() }.setNegativeButton("Cancelar", null).show()
+                    else if (save(state.copy(height = listOf(120, 180, 300)[index]))) render(force = true)
+                    else message("Não foi possível salvar a altura")
+                }.setNegativeButton("Fechar", null).show()
+            else -> pick()
+        }
+    }
+    private fun pick() {
+        val providers = runCatching { manager.installedProviders.filter {
+            it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0
+        }.map { it to it.loadLabel(activity.packageManager).orEmpty() }.sortedBy { it.second.lowercase() } }.getOrElse {
+            message("Não foi possível listar widgets"); return
+        }
+        if (providers.isEmpty()) { message("Nenhum widget disponível neste perfil"); return }
+        val names = providers.map { (p, name) -> "${name.ifBlank { p.provider.shortClassName }}\n${p.provider.packageName}" }
+        AlertDialog.Builder(activity).setTitle("Adicionar widget externo")
+            .setItems(names.toTypedArray()) { _, index -> add(providers[index].first) }
+            .setNegativeButton("Cancelar", null).show()
+    }
+    private fun add(provider: AppWidgetProviderInfo) {
+        if (state.active > 0 || state.pending > 0) return
+        val id = runCatching { host.allocateAppWidgetId() }.getOrDefault(Policy.NONE)
+        if (id <= 0) { message("Não foi possível reservar o widget"); return }
+        val height = Policy.height((provider.minHeight / activity.resources.displayMetrics.density).roundToInt().coerceAtLeast(180))
+        if (!save(Policy.State(pending = id, stage = Policy.Stage.BIND,
+                provider = provider.provider.flattenToString(), height = height))) {
+            delete(id); message("Não foi possível salvar a adição"); return
+        }
+        try {
+            if (manager.bindAppWidgetIdIfAllowed(id, provider.provider)) configure()
+            else activity.startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_BIND)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, provider.provider), Policy.REQUEST_BIND)
+        } catch (_: Exception) { abort("Não foi possível vincular o widget") }
+    }
+    private fun configure() {
+        val provider = info(state.pending) ?: run { abort("Widget indisponível"); return }
+        if (provider.configure == null) { complete(); return }
+        if (!save(state.copy(stage = Policy.Stage.CONFIG))) { abort("Não foi possível salvar a configuração"); return }
+        try { host.startAppWidgetConfigureActivityForResult(activity, state.pending, 0, Policy.REQUEST_CONFIG, null) }
+        catch (_: Exception) { abort("Configuração do widget indisponível") }
+    }
+    fun onResult(request: Int, result: Int, data: Intent?): Boolean {
+        if (request != Policy.REQUEST_BIND && request != Policy.REQUEST_CONFIG) return false
+        // Ignore late or unrelated callbacks; never trust an ID supplied by another activity.
+        if (!Policy.accepts(state, request, null)) return true
+        val returnedId = data?.takeIf { it.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID) }
+            ?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, Policy.NONE)
+        if (result != Activity.RESULT_OK || !Policy.accepts(state, request, returnedId)) {
+            clear(); return true
+        }
+        if (request == Policy.REQUEST_BIND) configure() else complete()
+        return true
+    }
+    private fun complete() {
+        if (info(state.pending) == null) { abort("Vínculo não confirmado pelo Android"); return }
+        if (!save(Policy.activate(state))) { abort("Não foi possível salvar o widget"); return }
+        startIfNeeded()
+        render(force = true)
+    }
+    private fun abort(text: String) { clear(); message(text) }
+    private fun clear() {
+        val id = if (state.active > 0) state.active else state.pending
+        if (!save(Policy.State())) { message("Não foi possível salvar a remoção"); return }
+        delete(id)
+        if (listening) runCatching { host.stopListening() }
+        listening = false
+        render(force = true)
+    }
+    fun render(force: Boolean = false) {
+        val id = state.active
+        if (id <= 0) {
+            view.removeAllViews(); shown = null; shownId = Policy.NONE; view.visibility = View.GONE
+            return
+        }
+        val provider = info(id)
+        if (!force && provider != null && shownId == id && shown != null) return
+        view.removeAllViews(); shown = null; shownId = Policy.NONE
+        lastWidth = 0; lastHeight = 0
+        val dp = { n: Int -> LauncherDesign.dp(activity, n) }
+        val title = TextView(activity).apply {
+            text = "Widget externo · gerenciar"; textSize = 13f; setTextColor(design.primary)
+            minHeight = dp(48); gravity = android.view.Gravity.CENTER_VERTICAL
+            setOnClickListener { manage() }; isFocusable = true
+        }
+        view.addView(title, LinearLayout.LayoutParams(-1, -2))
+        val widget = provider?.let { runCatching { host.createView(activity, id, it) }.getOrNull() }
+        if (widget == null) {
+            view.addView(TextView(activity).apply { text = "Widget indisponível. Abra Gerenciar para removê-lo."; setTextColor(design.muted) })
+        } else {
+            shown = widget; shownId = id
+            view.addView(widget, LinearLayout.LayoutParams(-1, dp(state.height)))
+            widget.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+                if (shown !== widget) return@addOnLayoutChangeListener
+                val density = activity.resources.displayMetrics.density
+                val width = ((right - left) / density).roundToInt()
+                val height = ((bottom - top) / density).roundToInt()
+                if (width > 0 && height > 0 && (width != lastWidth || height != lastHeight)) {
+                    lastWidth = width; lastHeight = height
+                    runCatching { widget.updateAppWidgetSize(Bundle(), width, height, width, height) }
+                }
+            }
+        }
+        // Parent homePanel controls visibility when the drawer is open.
+        view.visibility = View.VISIBLE
+    }
+}
