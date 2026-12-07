@@ -28,6 +28,21 @@ internal object LauncherSyncPolicy {
         uuid.toString() == value && uuid.version() == 4 && uuid.variant() == 2
     }.getOrDefault(false)
 
+    /** Only this versioned QR envelope; never accepts a server URL or raw credential. */
+    fun invitationFromQr(raw: String): String? {
+        val prefix = "alsistemas-sync-v1:"
+        if (!raw.startsWith(prefix) || raw.length != prefix.length + 97) return null
+        val code = raw.removePrefix(prefix)
+        return code.takeIf { Regex("[a-f0-9]{32}\\.[a-f0-9]{64}").matches(it) }
+    }
+
+    /** A local expiry check is not proof of remote validity. Invalid timestamps fail closed. */
+    fun credentialCurrent(expiresAt: String, now: java.time.Instant = java.time.Instant.now()): Boolean =
+        runCatching { java.time.Instant.parse(expiresAt).isAfter(now) }.getOrDefault(false)
+
+    /** Errors requiring intervention must not trigger repeated periodic transmissions. */
+    fun requiresReview(status: Int): Boolean = status in setOf(400, 401, 403, 404, 405, 409, 413, 415, 422) || status in 300..399
+
     fun newId(): String = UUID.randomUUID().toString()
 
     /** Only an explicit HTTPS origin, never credentials, paths or query tokens. */

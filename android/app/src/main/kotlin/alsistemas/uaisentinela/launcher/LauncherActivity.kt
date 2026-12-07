@@ -248,6 +248,14 @@ class LauncherActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == LauncherSyncQrActivity.REQUEST) {
+            val code = if (resultCode == RESULT_OK) data?.getStringExtra(LauncherSyncQrActivity.EXTRA_CODE) else null
+            data?.removeExtra(LauncherSyncQrActivity.EXTRA_CODE)
+            window.decorView.post {
+                if (!isFinishing && !isDestroyed) syncCenter.show(code?.takeIf(LauncherSyncClient::validCode))
+            }
+            return
+        }
         if (diagnostics.onResult(requestCode, resultCode, data)) return
         if (externalWidget.onResult(requestCode, resultCode, data)) externalWidget.setDrawer(drawer)
     }

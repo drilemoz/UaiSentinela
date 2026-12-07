@@ -1,4 +1,32 @@
-**Versão atual:** `1.0.464+464`
+**Versão atual:** `1.0.467+467`
+
+## 1.0.467+467 — Estabilização AL Sistemas
+
+- Validade local do vínculo verificada antes de parear (resposta), consultar capacidades ou enviar relatório. A central distingue vínculo vencido de vínculo válido localmente; não comprova revogação remota. Relógio do dispositivo deve estar correto.
+- Confirmação de relatório exige sequência inteira JSON e protocolo de capacidades exige inteiro JSON, sem coerção de strings ou frações. Pendência preservada até confirmação válida.
+- Sincronização periódica pausa na sessão diante de vínculo vencido, pendência incompatível, redirecionamento ou falhas HTTP definitivas. Após corrigir, reautorizar localmente; reiniciar o processo também reinicia o estado de pausa. Falhas temporárias continuam no intervalo autorizado. Nenhuma mudança de escopo, coleta ou permissões.
+- Mensagens de formato/tamanho e acesso recusado mais específicas. QR e convite manual preservados. Base AL Sistemas 3.0.88 (3.0.87 para convite manual); sem mudança no servidor.
+- Encerramento da lista de implementação, não homologação em produção. Retomar desenvolvimento do launcher a partir deste ZIP. Drive/GitHub não consultados.
+
+[Notas](RELEASE-1.0.467.md) · [Validação](VALIDATION-1.0.467.md)
+
+## 1.0.466+466 — Pareamento por QR Code
+
+- Leitor separado usa mobile_scanner já existente, aberto explicitamente pela central AL Sistemas. Aceita somente envelope `alsistemas-sync-v1:` seguido de convite no formato do servidor. Nenhum endereço é obtido do QR; a origem HTTPS configurada continua sujeita à confirmação.
+- A leitura preenche o convite no campo protegido; o usuário ainda precisa conectar e autorizar. Sem pareamento automático por leitura, sem novas permissões ou dependências, sem alteração dos outros leitores. Entrada manual preservada. QR exibido pelo painel AL Sistemas 3.0.88, sem serviço externo. A VPS 3.0.87 continua compatível por convite manual.
+- Base local 1.0.465+465. Drive/GitHub não consultados; homologação Android/VPS pendente.
+
+[Notas](RELEASE-1.0.466.md) · [Validação](VALIDATION-1.0.466.md)
+
+
+## 1.0.465+465 — Histórico técnico e diagnóstico
+
+- Histórico opcional, desmarcado por padrão em envios manuais e nas autorizações periódicas anteriores. Requer bateria básica ou recursos; contrato `healthHistory: {consent: true}`. O servidor AL Sistemas 3.0.87 mantém até 50 amostras dos últimos sete dias, de percentual/temperatura da bateria e percentual usado de RAM/armazenamento, sem histórico de localização, rede ou inventário. Omissão em relatório novo limpa o histórico; omissão de uma fonte limpa suas métricas anteriores. Desativação local não apaga dados já enviados; enviar sem histórico ou revogar no painel.
+- Reenvio exige autorização de histórico idêntica à pendência. Preferência periódica ligada ao vínculo, sem novos serviços, coleta em segundo plano ou permissões. A seleção manual sem histórico pode limpar o histórico acumulado; a sincronização periódica continua somente em primeiro plano.
+- Diagnóstico local mostra validade declarada, rede, última sequência confirmada, instante local UTC da confirmação, reenvio duplicado, pendência manual/periódica e autorização de histórico. Não mostra credenciais ou conteúdo das amostras. Consulta autenticada de capacidades permanece separada, sem telemetria. Não há leitura do histórico administrativo no Android.
+- Base local 1.0.464+464, contrato local VPS 3.0.87. Sem consulta remota, alteração na VPS, dependências ou workflow.
+
+[Notas](RELEASE-1.0.465.md) · [Validação](VALIDATION-1.0.465.md)
 
 ## 1.0.464+464 — Sincronização periódica em primeiro plano
 

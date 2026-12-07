@@ -6,7 +6,7 @@ A=R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class InventorySync463(unittest.TestCase):
     def test_explicit_selection(self):
         c=(T/'LauncherSyncCenter.kt').read_text()
-        self.assertIn('booleanArrayOf(false, false, false, false, false, false)',c)
+        self.assertIn('booleanArrayOf(false, false, false, false, false, false, false)',c)
         self.assertIn('if (!selected[5]) { confirmReport(null);',c)
         self.assertIn('LauncherApps.load(activity).distinctBy { it.component.packageName }',c)
         self.assertIn('val picks = BooleanArray(catalog.size)',c)

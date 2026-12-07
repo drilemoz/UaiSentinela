@@ -43,6 +43,10 @@ internal object LauncherSyncClient {
         override fun toString() = "Link(redacted)"
     }
     class HttpFailure(val status: Int): Exception("HTTP $status")
+    class ExpiredLink : Exception("Validade local do vínculo encerrada")
+    private fun requireCurrent(link: Link) {
+        if (!LauncherSyncPolicy.credentialCurrent(link.expiresAt)) throw ExpiredLink()
+    }
     private fun file(context: Context) = AtomicFile(File(context.noBackupFilesDir, "al-sync-credential-v1"))
     private fun key(create: Boolean): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -185,12 +189,15 @@ internal object LauncherSyncClient {
     }
     data class ReportReceipt(val sequence: Int, val duplicate: Boolean)
     class PendingScopeMismatch : Exception("Seleção diferente do relatório pendente")
-    fun report(context: Context, origin: String, appVersion: String, basicBattery: Boolean, advancedBattery: Boolean, shareResources: Boolean, shareNetwork: Boolean, location: JSONObject? = null, applications: JSONObject? = null, periodicInterval: Int? = null, maySend: () -> Boolean = { true }): ReportReceipt {
+    fun report(context: Context, origin: String, appVersion: String, basicBattery: Boolean, advancedBattery: Boolean, shareResources: Boolean, shareNetwork: Boolean, location: JSONObject? = null, applications: JSONObject? = null, periodicInterval: Int? = null, shareHistory: Boolean = false, maySend: () -> Boolean = { true }): ReportReceipt {
         val link = checkNotNull(read(context))
         require(link.origin == origin)
+        requireCurrent(link)
         val saved = readReport(context, link)
         val previous = saved.getInt("sequence")
         val pending = saved.optJSONObject("pending")
+        require(!shareHistory || basicBattery || shareResources)
+        if (pending != null && pending.has("healthHistory") != shareHistory) throw PendingScopeMismatch()
         require(periodicInterval == null || (periodicInterval in LauncherSyncPolicy.intervals && location == null && applications == null))
         // A periodic operation may never replay a manually authorized sample.
         if (periodicInterval != null && pending != null && pending.optJSONObject("syncPolicy")?.optInt("intervalMinutes") != periodicInterval)
@@ -220,6 +227,7 @@ internal object LauncherSyncClient {
                     if (shareNetwork) it.put("networkDetails", networkSnapshot(context))
                     if (location != null) it.put("location", location)
                     if (applications != null) it.put("applications", applications)
+                    if (shareHistory) it.put("healthHistory", JSONObject().put("consent", true))
                     if (periodicInterval != null) it.put("syncPolicy", JSONObject().put("consent", true).put("intervalMinutes", periodicInterval))
                     saved.put("pending", it)
                     writeReport(context, saved)
@@ -229,11 +237,26 @@ internal object LauncherSyncClient {
         check(maySend())
         val response = post(origin, "report", payload, link.token)
         require(response.opt("accepted") == true && response.opt("duplicate") is Boolean)
+        // JSONObject.getInt coerces strings and fractional values; reject them first.
+        require(response.opt("sequence") is Int)
         require(response.getInt("sequence") == payload.getInt("sequence"))
         val receipt = ReportReceipt(payload.getInt("sequence"), response.getBoolean("duplicate"))
         saved.put("sequence", receipt.sequence).put("pending", JSONObject.NULL)
+            .put("lastConfirmedAt", Instant.now().toString()).put("lastDuplicate", receipt.duplicate)
         writeReport(context, saved)
         return receipt
+    }
+    // Read only local delivery metadata; never expose tokens, samples or application lists.
+    data class DeliveryStatus(val sequence: Int, val pendingSequence: Int?, val pendingPeriodic: Boolean,
+        val pendingHistory: Boolean, val confirmedAt: String?, val duplicate: Boolean)
+    fun deliveryStatus(context: Context, origin: String): DeliveryStatus {
+        val link = checkNotNull(read(context))
+        require(link.origin == origin)
+        val saved = readReport(context, link)
+        val pending = saved.optJSONObject("pending")
+        return DeliveryStatus(saved.getInt("sequence"), pending?.getInt("sequence"),
+            pending?.has("syncPolicy") == true, pending?.has("healthHistory") == true,
+            saved.optString("lastConfirmedAt", "").takeIf { it.isNotBlank() }, saved.optBoolean("lastDuplicate", false))
     }
     private fun batteryBasic(s: Map<String, Any?>): JSONObject = JSONObject()
         .put("consent", true)
@@ -338,13 +361,16 @@ internal object LauncherSyncClient {
         val result = post(origin, "pair", JSONObject().put("appId", SERVER_APP_ID).put("code", code).put("consent", true))
         val link = parse(origin, result)
         require(link.deviceId == code.substringBefore('.'))
+        requireCurrent(link)
         save(context, link)
         return link
     }
     fun capabilities(context: Context, origin: String): Int {
         val link = checkNotNull(read(context))
         require(link.origin == origin)
+        requireCurrent(link)
         val result = post(origin, "capabilities", JSONObject().put("consent", true), link.token)
+        require(result.opt("protocol") is Int)
         require(result.getString("appId") == SERVER_APP_ID && result.getInt("protocol") == 1)
         val operations = result.getJSONArray("operations")
         require((0 until operations.length()).any { operations.optString(it) == "report" })

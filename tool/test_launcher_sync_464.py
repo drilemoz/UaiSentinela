@@ -14,7 +14,7 @@ class Periodic464(unittest.TestCase):
         self.assertLess(c.rindex('check(maySend())'),c.index('val response = post(origin, "report"'))
     def test_lifecycle_and_minimization(self):
         c=(T/'LauncherPeriodicSync.kt').read_text();a=(T/'LauncherActivity.kt').read_text()
-        for marker in ('if (!active) return','handler.removeCallbacks(tick)','generation == stamp','if (!online())','LauncherSyncClient.begin()','finally { LauncherSyncClient.end() }','periodicInterval = config.minutes','maySend = { active && generation == stamp }','activity.noBackupFilesDir','it.deviceId == link.deviceId'):
+        for marker in ('if (!active || reviewRequired) return','handler.removeCallbacks(tick)','generation == stamp','if (!online())','LauncherSyncClient.begin()','finally { LauncherSyncClient.end() }','periodicInterval = config.minutes','maySend = { active && generation == stamp }','activity.noBackupFilesDir','it.deviceId == link.deviceId'):
             self.assertIn(marker,c)
         for marker in ('previewLocation','previewApplications','startService','WorkManager','getLastKnownLocation'):
             self.assertNotIn(marker,c)
@@ -22,7 +22,7 @@ class Periodic464(unittest.TestCase):
         self.assertIn('syncCenter.pause()',a.split('override fun onPause()',1)[1].split('override fun onDestroy()',1)[0])
     def test_consent_and_stop(self):
         c=(T/'LauncherSyncCenter.kt').read_text();p=(T/'LauncherPeriodicSync.kt').read_text()
-        self.assertIn('BooleanArray(4) { current?.selected(it) ?: false }',c)
+        self.assertIn('BooleanArray(5) { if (it == 4) current?.history ?: false else current?.selected(it) ?: false }',c)
         self.assertLess(c.index('Autorizar sincronização periódica?'),c.index('periodic.configure(link'))
         self.assertIn('stopPeriodic.setOnClickListener',c)
         self.assertIn('disabledInMemory = true',p)

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app/app.dart';
+import 'screens/al_sync_qr_screen.dart';
 import 'services/app_orientation_service.dart';
 import 'services/appearance_settings_service.dart';
 import 'services/error_log_service.dart';
@@ -55,4 +56,15 @@ Future<void> main() async {
         error: error, stackTrace: stackTrace, context: const {'nãoTratado': true});
   }
   runApp(const UaiSentinelaApp());
+}
+
+@pragma('vm:entry-point')
+void alSyncQrMain() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.teal),
+    darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorSchemeSeed: Colors.teal),
+    home: const AlSyncQrScreen(),
+  ));
 }

@@ -80,13 +80,33 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
-const _release464 = _ReleaseCard(
-          version: '1.0.464',
+const _release467 = _ReleaseCard(
+          version: '1.0.467',
           current: true,
           changes: [
-            'Sincronização periódica autorizada dos indicadores técnicos enquanto o launcher está visível.',
-            'Sete intervalos configuráveis, com seleção de categorias e botão para desativar.',
-            'Envio suspenso sem internet validada; localização e aplicativos continuam manuais.',
+            'Validade local do vínculo verificada antes das operações de sincronização.',
+            'Pausa de tentativas periódicas diante de falhas que exigem revisão.',
+            'Confirmação da API validada sem coerção de sequência ou protocolo.',
+          ],
+        );
+
+const _release466 = _ReleaseCard(
+          version: '1.0.466',
+          current: false,
+          changes: [
+            'Leitura de QR de convite AL Sistemas sem digitação.',
+            'Confirmação do vínculo preservada e alternativa manual disponível.',
+            'Leitor isolado, sem transmissão antes da autorização.',
+          ],
+        );
+
+const _release465 = _ReleaseCard(
+          version: '1.0.465',
+          current: false,
+          changes: [
+            'Histórico técnico opcional de bateria, temperatura, RAM e armazenamento.',
+            'Diagnóstico local de vínculo, sequência, pendências e confirmação.',
+            'Autorização separada para histórico manual e periódico; sem localização ou inventário no histórico.',
           ],
         );
 
@@ -920,3 +940,13 @@ class _InfoRow extends StatelessWidget {
     );
   }
 }
+
+const _release464 = _ReleaseCard(
+          version: '1.0.464',
+          current: false,
+          changes: [
+            'Sincronização periódica autorizada dos indicadores técnicos enquanto o launcher está visível.',
+            'Sete intervalos configuráveis, com seleção de categorias e botão para desativar.',
+            'Envio suspenso sem internet validada; localização e aplicativos continuam manuais.',
+          ],
+        );
