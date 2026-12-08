@@ -13,6 +13,13 @@ import android.widget.ScrollView
 internal object LauncherSettingsMenu {
     private val glyphs = listOf("◈", "▦", "▤", "▱", "↔", "◷", "⚙", "◎", "↻")
 
+    private val summaries = listOf(
+        "Tema, nomes e pacotes de ícones", "Grade, páginas, pastas e papel de parede",
+        "Layout, pesquisa e rolagem", "Atalhos da barra inferior",
+        "Toques e movimentos", "Relógio e widgets internos ou externos",
+        "Launcher padrão e diagnóstico", "Módulos, energia e AL Sistemas",
+        "Baixar atualizações e restaurar configurações")
+
     fun show(activity: Activity, design: LauncherDesign, groups: List<Pair<String, List<Int>>>, actions: List<String>, dispatch: (Int) -> Unit) {
         if (activity.isFinishing || activity.isDestroyed) return
         val ui = LauncherSettingsUi(activity, design)
@@ -51,7 +58,7 @@ internal object LauncherSettingsMenu {
                 ui.append(content, ui.label("Escolha uma categoria", 13f, true))
                 groups.forEachIndexed { index, group ->
                     ui.append(content, ui.navigationRow(glyphs.getOrElse(index) { "•" }, group.first,
-                        "${group.second.size} ${if (group.second.size == 1) "opção" else "opções"}") {
+                        summaries.getOrElse(index) { "${group.second.size} opções" }) {
                         selectedGroup = index; render(); scroll.scrollTo(0, 0)
                     })
                 }

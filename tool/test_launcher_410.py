@@ -19,12 +19,12 @@ class Launcher410(unittest.TestCase):
         s=read('LauncherUpdateClient.kt')
         for x in ('optBoolean("draft")','preferredAbis','validAssetUrl','instanceFollowRedirects = false','maxResponseBytes'): self.assertIn(x,s)
         self.assertNotIn('fun download(', s)
-        dart=(R/'lib/services/github_release_update_service.dart').read_text()
-        for token in ('downloadedBytes > release.size','downloadedBytes != release.size','digest.toString().toLowerCase() != release.sha256Digest','pending.rename(verified.path)','await pending.delete()'):
-            self.assertIn(token,dart)
+        native=(N.parent/'UaiSentinelaUpdateInstaller.kt').read_text()
+        for token in ('bytes > size','readBytes != expectedSize','actual != sha256','manager(context).remove','file(context, record).delete()'):
+            self.assertIn(token,native)
     def test_native_installer_shared(self):
         s=(N.parent/'UaiSentinelaUpdateInstaller.kt').read_text()
-        for x in ('verify(activity, expectedBuild, sha256, apkName)','archiveSignatures != installedSignatures','actual != sha256','expectedBuild <= installed.longVersionCode'): self.assertIn(x,s)
+        for x in ('verify(activity, expectedBuild, sha256, file(activity, record), record.getLong("size"))','archiveSignatures != installedSignatures','actual != sha256','expectedBuild <= installed.longVersionCode'): self.assertIn(x,s)
     def test_bootstrap_mirrors(self):
         for f in N.glob('*.kt'): self.assertEqual(f.read_bytes(),(R/'tool/android/launcher_home'/f.name).read_bytes())
     def test_history(self):

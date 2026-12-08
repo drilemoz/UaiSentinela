@@ -1,4 +1,12 @@
-# Arquitetura — Uai Sentinela 1.0.500+500
+# Arquitetura — Uai Sentinela 1.0.501+501
+
+## 1.0.501+501 — Central de atualizações e revisão das configurações
+
+- Configurações reorganizadas, categorias descritivas e central de atualização e backup.
+- Download de atualização em segundo plano pelo Android, com progresso, cancelamento e opção Wi-Fi.
+- Recuperação do download após reabertura, validação de tamanho, SHA-256, versão, pacote e assinatura antes da instalação.
+
+[Notas](RELEASE-1.0.501.md) · [Validação](VALIDATION-1.0.501.md)
 
 ## 1.0.500+500 — Correções da gaveta: ícones, pesquisa e paginação
 

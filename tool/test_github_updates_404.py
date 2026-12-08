@@ -26,8 +26,9 @@ class GitHubUpdater404(unittest.TestCase):
         self.assertIn('if (digest != null) break;', service)
         self.assertIn('!identical(latest, release)', service)
         self.assertIn('status != UaiSentinelaUpdateStatus.available', service)
-        self.assertIn('sha256.bind(pending.openRead()).first', service)
-        self.assertIn('downloadedBytes != release.size', service)
+        native = read('tool/android/UaiSentinelaUpdateInstaller.kt')
+        self.assertIn('actual != sha256', native)
+        self.assertIn('readBytes != expectedSize', native)
 
     def test_selected_architecture_and_size_in_ui(self):
         ui = read('lib/screens/github_updates_screen.dart')

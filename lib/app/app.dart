@@ -168,9 +168,12 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
       final open = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text('Atualização disponível: ${release.version}+${release.build}'),
-          content: const Text('Há uma nova versão do Uai Sentinela no GitHub. '
-              'O download e a instalação só acontecem com sua autorização.'),
+          title: Text(service.readyToInstall
+              ? 'Atualização pronta: ${release.version}+${release.build}'
+              : 'Atualização disponível: ${release.version}+${release.build}'),
+          content: Text(service.readyToInstall
+              ? 'O APK foi validado. Abra a central de atualizações para confirmar a instalação.'
+              : 'Há uma nova versão do Uai Sentinela no GitHub. O download e a instalação só acontecem com sua autorização.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),

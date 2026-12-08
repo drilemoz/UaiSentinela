@@ -2,4 +2,5 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="apks" path="UaiSentinela/" />
     <cache-path name="energy_exports" path="energy_exports/" />
+    <external-files-path name="managed_updates" path="Download/sentinela-updates/" />
 </paths>

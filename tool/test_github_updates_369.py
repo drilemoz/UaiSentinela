@@ -33,7 +33,7 @@ class GitHubUpdater369(unittest.TestCase):
         self.assertIn('if (!release.hasDownloadableApk)', service)
         self.assertIn('if (release.downloadUrl == null)', ui)
         self.assertIn('Abrir Releases no GitHub', ui)
-        self.assertIn('sha256.bind(pending.openRead()).first', service)
+        self.assertIn('actual != sha256', read('tool/android/UaiSentinelaUpdateInstaller.kt'))
         self.assertIn('install()', ui)
 
     def test_large_universal_cap_matches_native_installer(self):

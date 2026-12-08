@@ -2504,11 +2504,11 @@ class LauncherActivity : Activity() {
 
     private fun showLauncherSettings() {
         AppDiagnostics.launcherStage("settings")
-        val actions = arrayOf("Grade, ícones e papel de parede da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Papel de parede do Android")
+        val actions = arrayOf("Grade, margens, espaçamento e visual da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Escolher imagem de papel de parede")
         val groups = listOf(
             "Ícones e aparência" to listOf(24, 25, 20), "Tela inicial" to listOf(0, 12, 13, 7, 15),
             "Gaveta de aplicativos" to listOf(23), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
-            "Sistema e diagnóstico" to listOf(1, 2, 21, 14), "Sentinela" to listOf(3, 5, 6, 9, 10), "Backup e restauração geral" to listOf(19))
+            "Sistema e diagnóstico" to listOf(1, 2, 14, 21), "Sentinela e integrações" to listOf(3, 9, 5, 10), "Atualizações e backup" to listOf(6, 19))
         fun dispatch(which: Int) {
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.HOME) { next ->

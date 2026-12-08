@@ -75,7 +75,7 @@ Se alguma resposta for não, corrigir antes de entregar.
 
 ## Atualizador por GitHub Releases (desde 1.0.367)
 
-- Preservar a verificação ao iniciar/retomar (intervalo mínimo de 60 s), o acesso manual em Sobre e a regra de **nunca baixar nem instalar automaticamente**.
+- Preservar a verificação ao iniciar/retomar (intervalo mínimo de 60 s), o acesso manual em Sobre e a regra de **nunca iniciar download nem instalar automaticamente**. Desde 1.0.501, o download autorizado usa DownloadManager do Android e diário local não incluído em backup; validação antes de liberar instalação e novamente antes de abrir o instalador.
 - Repositório fixo público `drilemoz/UaiSentinela`; aceitar somente APK por ABI compatível (ordem de Build.SUPPORTED_ABIS) ou universal como reserva, de release mais nova com nome/tag/URL verificados e digest SHA-256 do GitHub.
 - Antes de abrir o instalador Android, validar novamente SHA-256, packageName, versionCode superior e mesma assinatura da versão instalada. Nunca desinstalar para atualizar.
 - O CI pode recriar `android/` pelo `tool/bootstrap_android.sh`: manter sincronizados os arquivos `tool/android/MainActivity.kt`, `tool/AndroidManifest.xml`, `tool/android/UaiSentinelaUpdateInstaller.kt` e `tool/android/uaisentinela_update_file_paths.xml` com suas cópias ativas.

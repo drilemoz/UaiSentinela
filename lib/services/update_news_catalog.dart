@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.500', build: 500);
+      AppBuildVersion(version: '1.0.501', build: 501);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.500', build: 500),
+      version: AppBuildVersion(version: '1.0.501', build: 501),
       changes: <String>[
-        'Antecipação de ícones e cache adaptativo, sem ícone genérico durante a carga normal.',
-        'Gaveta sem indicador de páginas; navegação lateral e índice alfabético preservados.',
-        'Pesquisa vertical com ícones e rótulos em tamanho fixo; SDK 36 e integração AL Sistemas mantidos.',
+        'Configurações reorganizadas, categorias descritivas e central de atualização e backup.',
+        'Download de atualização em segundo plano pelo Android, com progresso, cancelamento e opção Wi-Fi.',
+        'Recuperação do download após reabertura, validação de tamanho, SHA-256, versão, pacote e assinatura antes da instalação.',
       ],
     ),
   ]);

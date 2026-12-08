@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release501 = _ReleaseCard(
+          version: '1.0.501',
+          current: true,
+          changes: [
+            'Configurações reorganizadas, categorias descritivas e central de atualização e backup.',
+            'Download de atualização em segundo plano pelo Android, com progresso, cancelamento e opção Wi-Fi.',
+            'Recuperação do download após reabertura, validação de tamanho, SHA-256, versão, pacote e assinatura antes da instalação.',
+          ],
+        );
+
 const _release500 = _ReleaseCard(
           version: '1.0.500',
-          current: true,
+          current: false,
           changes: [
             'Antecipação de ícones e cache adaptativo, sem ícone genérico durante a carga normal.',
             'Gaveta sem indicador de páginas; navegação lateral e índice alfabético preservados.',

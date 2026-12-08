@@ -3,10 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../core/app_metadata.dart';
 
@@ -200,12 +198,25 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
   String? downloadError;
 
   DateTime? _lastAutomaticCheck;
-  bool _cancelRequested = false;
+  bool get changingDownload => _changingDownload;
+  bool wifiOnly = true;
+  String downloadState = 'none';
+  String? downloadMessage;
+  Future<void>? _refreshFuture;
+  bool _changingDownload = false;
+  DateTime? _progressAt;
+  int _progressBytes = 0;
   String? _dismissedVersion;
+  String? _announcedReadyTag;
 
   static const _checkFrequency = Duration(minutes: 1);
 
   Future<UaiSentinelaGitHubRelease?> checkOnForeground() async {
+    await refreshDownload();
+    if (readyToInstall && latest != null && _announcedReadyTag != latest!.tag) {
+      _announcedReadyTag = latest!.tag;
+      return latest;
+    }
     if (downloading || readyToInstall || status == UaiSentinelaUpdateStatus.checking) {
       return null;
     }
@@ -229,7 +240,9 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
   }
 
   Future<void> check({bool force = true}) async {
-    if (status == UaiSentinelaUpdateStatus.checking || downloading) return;
+    if (status == UaiSentinelaUpdateStatus.checking || _changingDownload) return;
+    await refreshDownload();
+    if (status == UaiSentinelaUpdateStatus.checking || downloading || readyToInstall || _changingDownload) return;
     status = UaiSentinelaUpdateStatus.checking;
     message = null;
     notifyListeners();
@@ -241,6 +254,9 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
         supportedAbis: await _readSupportedAbis(),
       );
       latest = release;
+      downloadState = 'none';
+      downloadMessage = null;
+      downloadError = null;
       readyToInstall = false;
       status = release == null ? UaiSentinelaUpdateStatus.upToDate : UaiSentinelaUpdateStatus.available;
     } catch (error) {
@@ -269,100 +285,123 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
     return 'Não foi possível consultar as atualizações. Verifique sua conexão.';
   }
 
+  void setWifiOnly(bool value) {
+    if (downloading || _changingDownload || readyToInstall) return;
+    wifiOnly = value;
+    notifyListeners();
+  }
+
+  void _applyDownload(Map<String, dynamic> data) {
+    final state = data['state'] as String? ?? 'none';
+    downloadState = state;
+    downloadMessage = data['message'] as String?;
+    downloading = const ['queued', 'running', 'paused'].contains(state);
+    readyToInstall = state == 'ready';
+    if (state == 'none') {
+      downloadedBytes = 0;
+      totalBytes = 0;
+      speedBytesPerSecond = 0;
+      _progressAt = null;
+      _announcedReadyTag = null;
+      return;
+    }
+    final tag = data['tag'] as String;
+    latest = UaiSentinelaGitHubRelease(
+      version: data['version'] as String,
+      build: data['build'] as int,
+      tag: tag,
+      assetName: data['name'] as String,
+      downloadUrl: Uri.parse(data['url'] as String),
+      releaseUrl: Uri.parse('https://github.com/${UaiSentinelaGitHubReleasePolicy.repository}/releases/tag/$tag'),
+      size: data['size'] as int,
+      notes: data['notes'] as String? ?? '',
+      sha256Digest: data['sha256'] as String,
+    );
+    status = UaiSentinelaUpdateStatus.available;
+    wifiOnly = data['wifiOnly'] == true;
+    totalBytes = data['size'] as int;
+    final bytes = data['bytes'] as int? ?? 0;
+    final now = DateTime.now();
+    final elapsed = _progressAt == null ? 0 : now.difference(_progressAt!).inMilliseconds;
+    speedBytesPerSecond = state == 'running' && elapsed > 0 && bytes >= _progressBytes
+        ? (bytes - _progressBytes) * 1000 / elapsed : 0;
+    _progressAt = now;
+    _progressBytes = bytes;
+    downloadedBytes = bytes;
+    downloadError = state == 'failed' ? downloadMessage : null;
+  }
+
+  /// Reconnects to the system job even after Flutter/process recreation.
+  Future<void> refreshDownload() {
+    if (_changingDownload || status == UaiSentinelaUpdateStatus.checking) return Future<void>.value();
+    return _refreshFuture ??= _readDownloadStatus();
+  }
+
+  Future<void> _readDownloadStatus() async {
+    try {
+      final data = await _native.invokeMapMethod<String, dynamic>('downloadStatus');
+      if (data != null && !_changingDownload) _applyDownload(data);
+    } on PlatformException catch (error) {
+      downloadError = error.message ?? 'Não foi possível consultar o download.';
+    } on MissingPluginException {
+      downloadError = 'Gerenciador de downloads indisponível.';
+    } finally {
+      _refreshFuture = null;
+      notifyListeners();
+    }
+  }
+
   void cancelDownload() {
-    _cancelRequested = true;
+    unawaited(_cancelDownload());
+  }
+
+  Future<void> _cancelDownload() async {
+    if (_changingDownload) return;
+    _changingDownload = true;
+    try {
+      final data = await _native.invokeMapMethod<String, dynamic>('downloadCancel');
+      if (data != null) _applyDownload(data);
+      downloadError = null;
+      downloadMessage = null;
+    } catch (error) {
+      downloadError = error is PlatformException ? error.message : 'Não foi possível cancelar.';
+    } finally {
+      _changingDownload = false;
+      notifyListeners();
+    }
   }
 
   Future<void> download(UaiSentinelaGitHubRelease release) async {
-    if (downloading || readyToInstall ||
+    if (downloading || readyToInstall || _changingDownload ||
         status != UaiSentinelaUpdateStatus.available ||
-        !identical(latest, release)) {
-      return;
-    }
+        !identical(latest, release)) return;
     if (!release.hasDownloadableApk) {
-      downloadError = 'Esta Release não tem APK compatível verificável para download interno. Abra a página oficial do GitHub.';
+      downloadError = 'Esta Release não tem APK compatível verificável para download interno.';
       notifyListeners();
       return;
     }
+    _changingDownload = true;
     downloading = true;
-    readyToInstall = false;
+    downloadState = 'queued';
     downloadedBytes = 0;
     totalBytes = release.size;
     speedBytesPerSecond = 0;
+    _progressAt = null;
     downloadError = null;
-    _cancelRequested = false;
     notifyListeners();
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
-    File? pending;
     try {
-      final baseDir = await getTemporaryDirectory();
-      final dir = Directory('${baseDir.path}/UaiSentinela');
-      await dir.create(recursive: true);
-      pending = File('${dir.path}/uaisentinela-pending.apk');
-      final verified = File('${dir.path}/uaisentinela-update.apk');
-      if (await pending.exists()) await pending.delete();
-      if (await verified.exists()) await verified.delete();
-      final request = await client.getUrl(release.downloadUrl!).timeout(const Duration(seconds: 15));
-      request.headers.set(HttpHeaders.userAgentHeader, 'UaiSentinela/${AppMetadata.version}');
-      final response = await request.close().timeout(const Duration(seconds: 20));
-      if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('Download HTTP ${response.statusCode}');
-      }
-      if (response.contentLength > UaiSentinelaGitHubReleasePolicy.maxApkBytes) {
-        throw const FormatException('APK maior que o limite de segurança');
-      }
-      final sink = pending.openWrite();
-      var sinkClosed = false;
-      try {
-        final watch = Stopwatch()..start();
-        var previousTime = 0;
-        var previousBytes = 0;
-        await for (final chunk in response.timeout(const Duration(seconds: 25))) {
-          if (_cancelRequested) throw const _DownloadCancelled();
-          downloadedBytes += chunk.length;
-          if (downloadedBytes > UaiSentinelaGitHubReleasePolicy.maxApkBytes ||
-              downloadedBytes > release.size) {
-            throw const FormatException('Arquivo excede o tamanho publicado');
-          }
-          sink.add(chunk);
-          final elapsed = watch.elapsedMilliseconds;
-          if (elapsed - previousTime >= 400) {
-            final dt = elapsed - previousTime;
-            speedBytesPerSecond = dt > 0
-                ? (downloadedBytes - previousBytes) * 1000 / dt
-                : 0;
-            previousTime = elapsed;
-            previousBytes = downloadedBytes;
-            notifyListeners();
-          }
-        }
-        await sink.flush();
-        await sink.close();
-        sinkClosed = true;
-      } finally {
-        if (!sinkClosed) await sink.close();
-      }
-      if (_cancelRequested) throw const _DownloadCancelled();
-      if (downloadedBytes != release.size) {
-        throw const FormatException('Tamanho baixado difere do GitHub');
-      }
-      final digest = await sha256.bind(pending.openRead()).first;
-      if (digest.toString().toLowerCase() != release.sha256Digest) {
-        throw const FormatException('SHA-256 não confere: instalação bloqueada');
-      }
-      await pending.rename(verified.path);
-      readyToInstall = true;
-      notifyListeners();
-    } on _DownloadCancelled {
-      downloadError = 'Download cancelado.';
+      final data = await _native.invokeMapMethod<String, dynamic>('downloadStart', {
+        'tag': release.tag, 'name': release.assetName, 'sha256': release.sha256Digest,
+        'size': release.size, 'wifiOnly': wifiOnly,
+      });
+      if (data == null) throw const FormatException('Resposta vazia do Android');
+      _applyDownload(data);
     } catch (error) {
-      downloadError = error is FormatException
-          ? error.message
-          : _errorMessage(error);
-    } finally {
-      client.close(force: true);
-      if (pending != null && await pending.exists()) await pending.delete();
       downloading = false;
+      downloadState = 'failed';
+      downloadError = error is PlatformException ? error.message : 'Não foi possível iniciar o download.';
+    } finally {
+      _changingDownload = false;
       notifyListeners();
     }
   }
@@ -371,9 +410,11 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
     final release = latest;
     final hash = release?.sha256Digest;
     if (status != UaiSentinelaUpdateStatus.available ||
-        downloading || !readyToInstall || release == null || hash == null) {
+        downloading || _changingDownload || !readyToInstall || release == null || hash == null) {
       return 'Nenhum APK verificado está disponível.';
     }
+    _changingDownload = true;
+    notifyListeners();
     try {
       final result = await _native.invokeMethod<String>('install', {
         'expectedBuild': release.build,
@@ -388,6 +429,9 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
       return error.message ?? 'APK rejeitado pelo Android. Confira assinatura e versão.';
     } catch (_) {
       return 'Não foi possível abrir o instalador Android.';
+    } finally {
+      _changingDownload = false;
+      notifyListeners();
     }
   }
 
@@ -396,6 +440,3 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
   }
 }
 
-class _DownloadCancelled implements Exception {
-  const _DownloadCancelled();
-}

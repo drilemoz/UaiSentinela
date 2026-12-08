@@ -18,7 +18,7 @@ class GithubUpdater367(unittest.TestCase):
         source=read('lib/services/github_release_update_service.dart')
         for token in ['drilemoz/UaiSentinela','UaiSentinela-v$version+$build-universal.apk',
             'entry[\'draft\'] == true', "asset['state'] != 'uploaded'", 'browser_download_url',
-            'expectedUrl.pathSegments', 'sha256.bind(pending.openRead()).first',
+            'expectedUrl.pathSegments', 'downloadStart',
             'maxResponseBytes', 'maxApkBytes', 'cancelDownload', 'DateTime? _lastAutomaticCheck']:
             self.assertIn(token,source)
         self.assertNotIn('Authorization',source)
@@ -39,7 +39,7 @@ class GithubUpdater367(unittest.TestCase):
 
     def test_install_checks_identity_signature(self):
         installer=read('android/app/src/main/kotlin/alsistemas/uaisentinela/UaiSentinelaUpdateInstaller.kt')
-        for token in ('cacheDir','getPackageArchiveInfo', 'packageName != activity.packageName',
+        for token in ('noBackupFilesDir','getExternalFilesDir','getPackageArchiveInfo', 'packageName != activity.packageName',
                       'archive.longVersionCode != expectedBuild', 'expectedBuild <= installed.longVersionCode',
                       'archiveSignatures', 'installedSignatures','SHA-256','canRequestPackageInstalls',
                       'FileProvider.getUriForFile','FLAG_GRANT_READ_URI_PERMISSION'):
