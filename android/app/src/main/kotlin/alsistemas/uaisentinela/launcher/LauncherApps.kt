@@ -40,6 +40,7 @@ internal object LauncherModuleTiles {
             LauncherModule.DIAGNOSTICS -> android.R.drawable.ic_dialog_alert
             LauncherModule.UPDATES -> android.R.drawable.ic_popup_sync
             LauncherModule.MONITOR -> android.R.drawable.ic_menu_view
+            LauncherModule.CLOCK -> android.R.drawable.ic_menu_recent_history
         }
     }
 }

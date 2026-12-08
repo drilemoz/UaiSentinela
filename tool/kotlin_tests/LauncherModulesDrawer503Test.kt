@@ -5,7 +5,7 @@ fun main() {
     val index = LauncherDrawerPolicy.index(entries, { it.label }, {
         "Sentinela ${it.id} ${it.description} ${it.group.label}"
     })
-    check(LauncherDrawerPolicy.filter(index, "sentinela").size == 14)
+    check(LauncherDrawerPolicy.filter(index, "sentinela").size == 15)
     check(LauncherDrawerPolicy.filter(index, "planejamento viagem").any { it.id == "trips" })
     check(LauncherDrawerPolicy.filter(index, "camera remota").single().id == "monitor")
     check(LauncherDrawerPolicy.filter(index, "energia").any { it.id == "energy" })

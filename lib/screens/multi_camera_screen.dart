@@ -88,6 +88,8 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
     if (!mounted) return;
     setState(() => _loading = false);
     await _refreshStatuses();
+    if (!mounted) return;
+    _statusTimer?.cancel();
     _statusTimer = Timer.periodic(
       _automaticRefreshInterval,
       (_) => unawaited(_refreshStatuses()),
@@ -104,7 +106,7 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
       ];
 
   Future<void> _refreshStatuses() async {
-    if (_refreshing) return;
+    if (!mounted || _refreshing) return;
     _refreshing = true;
     if (mounted) setState(() {});
     try {

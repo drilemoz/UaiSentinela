@@ -301,7 +301,14 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "uaisentinela/launcher")
             .setMethodCallHandler { call, result ->
-                if (call.method == "openAlSystems") {
+                if (call.method == "alSystemsLocalStatus") {
+                    val center = alSystemsCenter ?: LauncherSyncCenter(this).also { alSystemsCenter = it }
+                    // Keystore and local receipts are read off the UI thread. No remote request.
+                    Thread {
+                        val status = center.localStatus()
+                        runOnUiThread { result.success(status) }
+                    }.start()
+                } else if (call.method == "openAlSystems") {
                     try {
                         check(alSystemsUiResumed && !isFinishing && !isDestroyed)
                         val center = alSystemsCenter ?: LauncherSyncCenter(this).also { alSystemsCenter = it }

@@ -4,7 +4,7 @@ fun main() {
     val pkg = "alsistemas.uaisentinela"
     val entries = LauncherModuleCatalog.entries
     val keys = entries.map { LauncherModuleCatalog.shortcutClass(pkg, it) }
-    check(keys.distinct().size == 14)
+    check(keys.distinct().size == 15)
     entries.zip(keys).forEach { (entry, key) ->
         check(LauncherModuleCatalog.resolveShortcut(pkg, pkg, key) == entry)
         check(LauncherModuleCatalog.resolveShortcut(pkg, "other.pkg", key) == null)

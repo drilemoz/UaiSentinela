@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uaisentinela/screens/clock_dashboard_screen.dart';
 import 'package:uaisentinela/app/launcher_module_routes.dart';
 import 'package:uaisentinela/app/shared_module_screens.dart';
 import 'package:uaisentinela/screens/appearance_settings_screen.dart';
@@ -16,6 +17,7 @@ import 'package:uaisentinela/screens/trip_planning_screen.dart';
 
 void main() {
   test('abre somente os doze módulos conhecidos', () {
+    expect(launcherModuleScreen('clock'), isA<ClockDashboardScreen>());
     expect(launcherModuleScreen('monitor'), isA<MonitorConnectScreen>());
     expect(launcherModuleScreen('maps'), isA<MapWorkspaceShell>());
     expect(launcherModuleScreen('trips'), isA<TripPlanningScreen>());

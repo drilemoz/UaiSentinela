@@ -13,7 +13,7 @@ class Launcher433(unittest.TestCase):
         s=(L/'LauncherActivity.kt').read_text().split('private fun launchExternalApp')[1].split('private fun launchSafely')[0]
         for marker in ('!active || isFinishing || isDestroyed','now - it < 600L','LauncherApps.start(this, app)','externalLaunchDispatched','catch (error: Exception)','lastExternalLaunchAt = null'):
             self.assertIn(marker,s)
-        self.assertNotIn('app.component',s)
+        self.assertIn('lastExternalLaunchComponent == app.component',s)
         self.assertNotIn('finish()',s)
     def test_home_return(self):
         s=(L/'LauncherActivity.kt').read_text()

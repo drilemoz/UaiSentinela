@@ -16,7 +16,7 @@ class Launcher441(unittest.TestCase):
         self.assertEqual(pairs, {'appearance':'AppearanceSettingsScreen','backup':'StorageBackupScreen','diagnostics':'ErrorCenterScreen','health':'SystemHealthScreen','cameras':'MultiCameraScreen','updates':'GitHubUpdatesScreen','device':'MeuCelularScreen'})
         for key in pairs:
             self.assertIn(f"'{key}' => sharedModuleScreen(SharedModule.{key})", routes)
-        self.assertEqual(len(re.findall(r"'\w+' =>", routes)), 12)
+        self.assertEqual(len(re.findall(r"'\w+' =>", routes)), 13)
         self.assertIn('_ => null', routes)
         self.assertNotIn('SettingsScreen()', factory.replace('AppearanceSettingsScreen()', ''))
 

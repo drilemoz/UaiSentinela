@@ -13,9 +13,9 @@ class Catalog502(unittest.TestCase):
         native = text.split('internal enum class NativeModule')[1].split('internal sealed class')[0]
         ids = re.findall(r'\("([a-z_]+)",', flutter)
         native_ids = re.findall(r'\("([a-z_]+)",', native)
-        self.assertEqual(set(ids), {'maps','trips','cameras','history','device','settings','health','appearance','backup','diagnostics','updates','monitor'})
+        self.assertEqual(set(ids), {'maps','trips','cameras','history','device','settings','health','appearance','backup','diagnostics','updates','monitor','clock'})
         self.assertEqual(native_ids, ['energy','al_systems'])
-        self.assertEqual(len(set(ids + native_ids)), 14)
+        self.assertEqual(len(set(ids + native_ids)), 15)
         self.assertIn('fun offer(module: LauncherModule', text)
         self.assertIn('LauncherModule.values().map { ModuleEntry.Flutter(it) }', text)
         self.assertIn('NativeModule.values().map { ModuleEntry.Native(it) }', text)

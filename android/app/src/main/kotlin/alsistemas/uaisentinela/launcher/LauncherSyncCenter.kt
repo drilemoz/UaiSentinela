@@ -99,6 +99,22 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         return LauncherSyncPolicy.Descriptor(id, info.versionName.orEmpty(), code)
     }
 
+    /** Local summary only. A saved pairing and validated network do not prove a live server session. */
+    fun localStatus(): Map<String, Any?> = runCatching {
+        val origin = serverOrigin()
+        val link = LauncherSyncClient.read(activity.applicationContext)
+        val linked = link != null && link.origin == origin
+        val status = when {
+            link == null -> "Não vinculado"
+            !linked -> "Endereço divergente"
+            !LauncherSyncPolicy.credentialCurrent(link.expiresAt) -> "Vínculo vencido"
+            else -> "Vínculo local salvo"
+        }
+        val receipt = if (linked && origin != null) LauncherSyncClient.deliveryStatus(activity.applicationContext, origin) else null
+        mapOf("status" to status, "network" to network().label,
+            "confirmedAt" to receipt?.confirmedAt, "pending" to (receipt?.pendingSequence != null))
+    }.getOrElse { mapOf("status" to "Configuração indisponível") }
+
     fun show(scannedCode: String? = null) {
         if (dialog?.isShowing == true || activity.isFinishing || activity.isDestroyed) return
         val design = LauncherDesign.read(activity)

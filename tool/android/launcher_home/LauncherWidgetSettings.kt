@@ -44,7 +44,7 @@ internal object LauncherWidgetSettings {
         checks.forEach { (_, control) -> control.setOnCheckedChangeListener { _, _ -> refresh() } }
         refresh()
         ui.append(form, ui.helpRow("Sobre os atalhos") {
-            ui.help("Widgets e atalhos", "Escolha um widget interno e até quatro atalhos. O relógio e o widget externo têm ajustes próprios. Energia e autonomia usa a leitura compartilhada da bateria; toque no widget para abrir o painel. Memória e armazenamento abre Meu celular; Tempo ligado abre Saúde do sistema. Mapas e localização abre o mapa existente, sem consultar GPS na HOME. As escolhas só são aplicadas ao salvar.")
+            ui.help("Widgets e atalhos", "Escolha um widget interno e até quatro atalhos. O relógio e o widget externo têm ajustes próprios. Energia e autonomia usa a leitura compartilhada da bateria; toque no widget para abrir o painel. Memória e armazenamento abre Meu celular; Tempo ligado abre Saúde do sistema. Mapas e localização abre o mapa existente, sem consultar GPS na HOME. Planejamento de viagem abre o editor e a biblioteca de viagens já existentes, sem carregar rotas na HOME. Câmeras abre a central de câmeras; Monitoramento abre a configuração de conexão e análise por IA. Nenhum deles consulta câmeras enquanto estiver na HOME. As escolhas só são aplicadas ao salvar.")
         })
         val dialog = AlertDialog.Builder(ui.context).setTitle("Widgets e atalhos")
             .setView(ScrollView(ui.context).apply { addView(form) })

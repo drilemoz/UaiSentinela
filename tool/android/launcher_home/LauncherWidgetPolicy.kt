@@ -3,7 +3,10 @@ package alsistemas.uaisentinela.launcher
 /** Stable persisted IDs, independent of translated labels and Android APIs. */
 internal enum class HomeWidget(val id: String, val label: String) {
     NONE("none", "Nenhum"), DEVICE("device", "Memória e armazenamento"), UPTIME("uptime", "Tempo ligado"), ENERGY("energy", "Energia e autonomia"),
-    MAPS("maps", "Mapas e localização")
+    MAPS("maps", "Mapas e localização"),
+    TRIPS(LauncherModule.TRIPS.id, LauncherModule.TRIPS.label),
+    CAMERAS(LauncherModule.CAMERAS.id, LauncherModule.CAMERAS.label),
+    MONITOR(LauncherModule.MONITOR.id, LauncherModule.MONITOR.label)
 }
 
 internal enum class HomeShortcut(val id: String, val label: String, val module: LauncherModule? = null) {
@@ -17,7 +20,8 @@ internal enum class HomeShortcut(val id: String, val label: String, val module: 
     DEVICE("module_device", LauncherModule.DEVICE.label, LauncherModule.DEVICE),
     APP_SETTINGS("module_settings", LauncherModule.SETTINGS.label, LauncherModule.SETTINGS),
     HEALTH("module_health", LauncherModule.HEALTH.label, LauncherModule.HEALTH),
-    AL_SYSTEMS(NativeModule.AL_SYSTEMS.id, NativeModule.AL_SYSTEMS.label)
+    AL_SYSTEMS(NativeModule.AL_SYSTEMS.id, NativeModule.AL_SYSTEMS.label),
+    MONITOR("module_monitor", LauncherModule.MONITOR.label, LauncherModule.MONITOR)
 }
 
 internal data class LauncherWidgetConfig(

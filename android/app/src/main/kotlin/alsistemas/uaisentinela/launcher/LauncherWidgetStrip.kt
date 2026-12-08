@@ -46,11 +46,23 @@ internal class LauncherWidgetStrip(
                 val device = config.widget == HomeWidget.DEVICE
                 val uptime = config.widget == HomeWidget.UPTIME
                 val maps = config.widget == HomeWidget.MAPS
-                widgetText = tile(config.widget.label, energy || device || uptime || maps).also {
+                val trips = config.widget == HomeWidget.TRIPS
+                val cameras = config.widget == HomeWidget.CAMERAS
+                val monitor = config.widget == HomeWidget.MONITOR
+                val label = when {
+                    trips -> "${config.widget.label}\n${LauncherModule.TRIPS.description}"
+                    cameras -> "${config.widget.label}\n${LauncherModule.CAMERAS.description}"
+                    monitor -> "${config.widget.label}\nConexão e análise por IA"
+                    else -> config.widget.label
+                }
+                widgetText = tile(label, energy || device || uptime || maps || trips || cameras || monitor).also {
                     if (energy) it.setOnClickListener { onEnergy() }
                     if (device) it.setOnClickListener { onModule(LauncherModule.DEVICE) }
                     if (uptime) it.setOnClickListener { onModule(LauncherModule.HEALTH) }
                     if (maps) it.setOnClickListener { onModule(LauncherModule.MAPS) }
+                    if (trips) it.setOnClickListener { onModule(LauncherModule.TRIPS) }
+                    if (cameras) it.setOnClickListener { onModule(LauncherModule.CAMERAS) }
+                    if (monitor) it.setOnClickListener { onModule(LauncherModule.MONITOR) }
                     addTile(it)
                 }
             }
@@ -99,6 +111,8 @@ internal class LauncherWidgetStrip(
         HomeWidget.DEVICE -> LauncherRefreshPolicy.DEVICE_MS
         HomeWidget.UPTIME -> LauncherRefreshPolicy.UPTIME_MS
         HomeWidget.MAPS -> null
+        HomeWidget.TRIPS -> null
+        HomeWidget.CAMERAS, HomeWidget.MONITOR -> null
         HomeWidget.NONE, HomeWidget.ENERGY -> null
     }
 
@@ -121,6 +135,8 @@ internal class LauncherWidgetStrip(
             HomeWidget.DEVICE -> deviceText()
             HomeWidget.UPTIME -> "Tempo ligado\n${LauncherWidgetPolicy.uptimeLabel(SystemClock.elapsedRealtime())}"
             HomeWidget.MAPS -> config.widget.label
+            HomeWidget.TRIPS -> config.widget.label
+            HomeWidget.CAMERAS, HomeWidget.MONITOR -> config.widget.label
             HomeWidget.NONE, HomeWidget.ENERGY -> ""
         }
         if (target.text.toString() != value) target.text = value

@@ -52,6 +52,6 @@ class Launcher416(unittest.TestCase):
         self.assertIn('NativeModule.ENERGY.id', policy)
         self.assertIn('LauncherModule.UPDATES.id', policy)
         self.assertIn('MAX_SHORTCUTS = 4', policy)
-        self.assertEqual(policy.count('"module_'), 7)
+        self.assertEqual(policy.count('"module_'), 8)
         for p in L.glob('*.kt'):
             self.assertEqual(p.read_bytes(), (ROOT/'tool/android/launcher_home'/p.name).read_bytes())

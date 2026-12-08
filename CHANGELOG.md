@@ -1,3 +1,30 @@
+## 1.0.514+514 — Relógio e gestos da HOME
+
+- Toque no relógio abre a central de horário, previsão, bateria e AL Sistemas; edição permanece nas configurações da HOME.
+- Previsão reutiliza Mapas, bateria reutiliza Meu celular e AL Sistemas exibe vínculo local e último envio confirmado sem enviar dados.
+- Pressão longa reconhecida abre o menu após breve janela de arraste, ou ao soltar; o arraste usa movimento a partir da pressão reconhecida.
+- Toques em aplicativos diferentes não são bloqueados pelo antiduplo clique; abertura pela HOME não reconstrói a gaveta desnecessariamente.
+
+[Notas](RELEASE-1.0.514.md) · [Validação](VALIDATION-1.0.514.md)
+
+## 1.0.513+513 — Câmeras e monitoramento na HOME
+
+- Widgets opcionais Câmeras e Monitoramento abrem as telas existentes pela HOME e pelo modo desktop.
+- Atalho rápido Monitoramento reutiliza a conexão e a configuração de análise por IA; não inicia câmera ou rede na HOME.
+- Central de câmeras evita criar temporizador após descarte da tela e cancela temporizador anterior antes de recriá-lo.
+- Preservados os IDs anteriores, limite de quatro atalhos e demais integrações do launcher.
+
+[Notas](RELEASE-1.0.513.md) · [Validação](VALIDATION-1.0.513.md)
+
+## 1.0.512+512 — Planejamento de viagens na HOME
+
+- Widget opcional Planejamento de viagem abre o editor e a biblioteca compartilhada pelo launcher.
+- Acesso às rotas, etapas e viagens salvas sem iniciar GPS, rede ou carregar arquivos de viagem na HOME.
+- Integração reutiliza o catálogo, a navegação e as preferências existentes, sem novos serviços ou permissões.
+- Preservadas a renderização dos ícones da 511 e as configurações dos demais widgets.
+
+[Notas](RELEASE-1.0.512.md) · [Validação](VALIDATION-1.0.512.md)
+
 ## 1.0.511+511 — Nitidez dos ícones do launcher
 
 - Ícones rasterizados no tamanho físico de cada superfície, com cache por componente e resolução.

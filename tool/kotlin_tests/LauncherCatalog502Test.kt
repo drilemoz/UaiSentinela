@@ -2,7 +2,7 @@ package alsistemas.uaisentinela.launcher
 
 fun main() {
     val entries = LauncherModuleCatalog.entries
-    check(entries.size == 14)
+    check(entries.size == 15)
     check(entries.map { it.id }.toSet().size == entries.size)
     check(ModuleGroup.values().flatMap { LauncherModuleCatalog.inGroup(it) }.toSet() == entries.toSet())
     for (entry in entries) {
@@ -14,7 +14,7 @@ fun main() {
     check(LauncherModuleCatalog.find("energy") == ModuleEntry.Native(NativeModule.ENERGY))
     check(LauncherModuleCatalog.find("al_systems") == ModuleEntry.Native(NativeModule.AL_SYSTEMS))
     check(LauncherModuleCatalog.find("monitor") == ModuleEntry.Flutter(LauncherModule.MONITOR))
-    check(HomeShortcut.values().map { it.id } == listOf("energy", "updates", "internet", "bluetooth", "display", "sound", "storage", "module_maps", "module_trips", "module_cameras", "module_history", "module_device", "module_settings", "module_health", "al_systems"))
+    check(HomeShortcut.values().map { it.id } == listOf("energy", "updates", "internet", "bluetooth", "display", "sound", "storage", "module_maps", "module_trips", "module_cameras", "module_history", "module_device", "module_settings", "module_health", "al_systems", "module_monitor"))
     check(LauncherWidgetPolicy.encode(LauncherWidgetPolicy.decode("device", "energy,al_systems,updates,module_maps")) == "energy,al_systems,updates,module_maps")
     println("Catálogo, grupos, tipos e atalhos persistidos aprovados")
 }

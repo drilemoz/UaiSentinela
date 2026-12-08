@@ -179,6 +179,7 @@ extension _MultiCameraMonitoring on _MultiCameraScreenState {
     }
     await _history.initialize();
     if (!mounted) return;
+    _statusTimer?.cancel();
     _statusTimer = Timer.periodic(
       _MultiCameraScreenState._automaticRefreshInterval,
       (_) => unawaited(_refreshStatuses()),

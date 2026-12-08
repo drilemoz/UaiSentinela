@@ -16,7 +16,8 @@ internal enum class LauncherModule(
     BACKUP("backup", "Armazenamento e backup geral", "Exportar e restaurar dados", "▥", ModuleGroup.SYSTEM),
     DIAGNOSTICS("diagnostics", "Diagnóstico geral", "Erros e relatórios", "!", ModuleGroup.SYSTEM),
     UPDATES("updates", "Atualizações do Sentinela", "Consultar e gerenciar atualizações", "↻", ModuleGroup.SYSTEM),
-    MONITOR("monitor", "Monitoramento", "Conectar a uma câmera remota e configurar análise", "◎", ModuleGroup.MONITOR)
+    MONITOR("monitor", "Monitoramento", "Conectar a uma câmera remota e configurar análise", "◎", ModuleGroup.MONITOR),
+    CLOCK("clock", "Relógio", "Horário, clima, bateria e sincronização", "◷", ModuleGroup.DEVICE)
 }
 
 internal enum class ModuleGroup(val label: String) {

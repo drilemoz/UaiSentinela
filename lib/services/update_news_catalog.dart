@@ -7,16 +7,16 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.511', build: 511);
+      AppBuildVersion(version: '1.0.514', build: 514);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.511', build: 511),
+      version: AppBuildVersion(version: '1.0.514', build: 514),
       changes: <String>[
-        'Ícones rasterizados no tamanho físico de cada superfície, com cache por componente e resolução.',
-        'Pacotes de ícones usam a resolução codificada de imagens PNG, WebP e JPEG sem escala de densidade prévia.',
-        'Imagens pessoais em PNG sem perdas, com limite de 512 pixels e preservação de proporções e transparência.',
-        'HOME, gaveta, dock e prévias de pastas preservam tamanhos configurados sem máscaras adicionais.',
+        'Toque no relógio abre a central de horário, previsão, bateria e AL Sistemas; edição permanece nas configurações da HOME.',
+        'Previsão reutiliza Mapas, bateria reutiliza Meu celular e AL Sistemas exibe vínculo local e último envio confirmado sem enviar dados.',
+        'Pressão longa reconhecida abre o menu após breve janela de arraste, ou ao soltar; o arraste usa movimento a partir da pressão reconhecida.',
+        'Toques em aplicativos diferentes não são bloqueados pelo antiduplo clique; abertura pela HOME não reconstrói a gaveta desnecessariamente.',
       ],
     ),
   ]);

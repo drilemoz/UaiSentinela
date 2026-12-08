@@ -22,7 +22,7 @@ fun main() {
     for (x in -15..15) for (y in -15..15) {
         val moved = x*x+y*y > 100
         verify(p.pressDecision(true,true,false,false,x.toFloat(),y.toFloat(),10f) == if (moved) drag else wait)
-        verify(p.pressDecision(true,false,true,false,x.toFloat(),y.toFloat(),10f) == if (moved) cancel else menu)
+        verify(p.pressDecision(true,false,true,false,x.toFloat(),y.toFloat(),10f) == menu)
         verify(p.pressDecision(true,true,false,true,x.toFloat(),y.toFloat(),10f) == cancel)
         verify(p.pressDecision(false,true,false,false,x.toFloat(),y.toFloat(),10f) == cancel)
     }
