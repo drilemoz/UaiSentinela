@@ -1,4 +1,25 @@
-**Versão atual:** `1.0.526+526`
+**Versão atual:** `1.0.529+529`
+
+## 1.0.529+529 — Cache, fluidez e revisão da HOME
+
+- Cache meteorológico consistente na HOME e na central, com descarte de previsões expiradas.
+- Abertura suave da central nativa e limpeza do destaque residual da grade de aplicativos.
+
+[Notas](RELEASE-1.0.529.md) · [Validação](VALIDATION-1.0.529.md)
+
+## 1.0.528+528 — Menu, ocultação e atalhos
+
+- Menu contextual arredondado e integrado ao tema, com opções de ocultar e restaurar aplicativos da gaveta.
+- Toque prolongado reforçado na HOME e remoção explícita de atalhos, sem desinstalar aplicativos.
+
+[Notas](RELEASE-1.0.528.md) · [Validação](VALIDATION-1.0.528.md)
+
+## 1.0.527+527 — Carregamento e cartões compactos
+
+- Indicador de carregamento na HOME com percentual, corrente líquida e estimativa até 100%, quando disponível.
+- Cartões nativos de bateria e AL Sistemas compactos, com barra de carga e métricas de energia.
+
+[Notas](RELEASE-1.0.527.md) · [Validação](VALIDATION-1.0.527.md)
 
 ## 1.0.526+526 — Relógio nativo e previsão
 

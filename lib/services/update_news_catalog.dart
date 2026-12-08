@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.526', build: 526);
+      AppBuildVersion(version: '1.0.529', build: 529);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.526', build: 526),
+      version: AppBuildVersion(version: '1.0.529', build: 529),
       changes: <String>[
-        'Central do relógio nativa integrada à HOME, sem abrir o Flutter pelo launcher.',
-        'Previsão compacta com seis horários em rolagem horizontal, ícones e cache compartilhado com Mapas.',
+        'Cache meteorológico consistente na HOME e na central, com descarte de previsões expiradas.',
+        'Abertura suave da central nativa e limpeza do destaque residual da grade de aplicativos.',
       ],
     ),
   ]);

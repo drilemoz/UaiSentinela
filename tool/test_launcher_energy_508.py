@@ -18,7 +18,7 @@ class Energy508(unittest.TestCase):
     def test_single_sample_and_demand(self):
         home = (L/'LauncherActivity.kt').read_text()
         self.assertIn('batteryVisible() || energyDialog != null || clockDialog != null || widgetStrip.energyVisible()', home)
-        self.assertIn('if (energyDialog == null && clockDialog == null && !batteryVisible() && !widgetStrip.energyVisible())', home)
+        self.assertIn('if (energyDialog == null && clockDialog == null && !batteryVisible() && !widgetStrip.energyVisible() && !desktopChargingVisible())', home)
         refresh = home.split('private fun refreshTelemetry(')[1].split('private fun showEnergy()')[0]
         self.assertEqual(refresh.count('BatteryReader.sharedSnapshot(this)'), 1)
         self.assertEqual(refresh.count('BatteryReader.snapshot(this)'), 1)

@@ -10,7 +10,7 @@ class Launcher429(unittest.TestCase):
         for marker in ('bottom.addView(desktopAdd','bottom.addView(desktopSettings','desktopEmptyAdd'):
             self.assertNotIn(marker,self.s)
     def test_settings_and_renaming(self):
-        for marker in ('LauncherSettingsMenu.show(this, design', 'Renomear atalho','setNeutralButton("Restaurar")','names.set(app.component, value)','android.widget.PopupMenu(ui.popupContext, anchor)', 'if (app.component == ComponentName(this, LauncherActivity::class.java)) showLauncherSettings()'):
+        for marker in ('LauncherSettingsMenu.show(this, design', 'Renomear atalho','setNeutralButton("Restaurar")','names.set(app.component, value)','android.widget.PopupWindow(panel', 'if (app.component == ComponentName(this, LauncherActivity::class.java)) showLauncherSettings()'):
             self.assertIn(marker,self.s)
         self.assertIn('"Configurações do launcher"',(L/'LauncherApps.kt').read_text())
         self.assertIn('prefs.edit().putBoolean("clock_visible", visible)',(L/'LauncherNames.kt').read_text())

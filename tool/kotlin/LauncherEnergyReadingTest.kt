@@ -29,5 +29,17 @@ fun main() {
     check(empty.sensorDiagnostic == null)
     check(LauncherEnergyReading(mapOf("currentDiagnostic" to "  ")).sensorDiagnostic == null)
     check(LauncherEnergyReading(mapOf("currentDiagnostic" to "Sensor Android")).sensorDiagnostic == "Sensor Android")
+    val charging = mapOf("levelPercent" to 62, "pluggedCode" to 2, "statusCode" to 2, "chargingIndicator" to true,
+        "currentMa" to 820.0, "estimateTarget" to "CHARGE", "estimateMinutes" to 80)
+    val active = LauncherEnergyReading(charging)
+    check(active.homeChargingSummary == "ϟ 62% · +820 mA · Até 100%: ~1h 20min")
+    check(active.chargeStatus == "Carregando")
+    check(LauncherEnergyReading(charging + ("currentMa" to -300.0)).homeChargingSummary == "62% · Conectado · -300 mA")
+    check(LauncherEnergyReading(charging + ("estimateTarget" to "DISCHARGE")).homeChargingSummary!!.endsWith("Estimando…"))
+    check(LauncherEnergyReading(charging + mapOf("currentMa" to null, "estimateTarget" to null)).homeChargingSummary == "ϟ 62% · Estimando…")
+    check(LauncherEnergyReading(mapOf("levelPercent" to 100, "full" to true, "pluggedCode" to 1)).homeChargingSummary == "✓ 100% · Carga completa")
+    check(LauncherEnergyReading(mapOf("levelPercent" to 100, "full" to true, "pluggedCode" to 0)).homeChargingSummary == null)
+    check(LauncherEnergyReading(mapOf("levelPercent" to 62, "pluggedCode" to 1, "statusCode" to 4)).homeChargingSummary == "62% · Conectado · Sem leitura")
+    check(empty.homeChargingSummary == null)
     println("Verificações Kotlin de apresentação de energia aprovadas")
 }

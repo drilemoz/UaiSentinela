@@ -21,6 +21,6 @@ class Gesture475(unittest.TestCase):
             self.assertIn(token,s)
     def test_fallback(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun showAppActions(')[1].split('private fun showDrawerSettings')[0]
-        for token in ['android.widget.PopupMenu', 'ui.navigationRow', 'dialog.dismiss(); action(); filterApps()', 'ui.style(dialog)']:
+        for token in ['android.widget.PopupWindow', 'ui.navigationRow', 'dialog.dismiss(); action(); filterApps()', 'ui.style(dialog)']:
             self.assertIn(token,s)
         self.assertNotIn('.setItems(',s)

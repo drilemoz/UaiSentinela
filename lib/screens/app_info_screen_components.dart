@@ -78,9 +78,36 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release529 = _ReleaseCard(
+          version: '1.0.529',
+          current: true,
+          changes: [
+            'Cache meteorológico consistente na HOME e na central, com descarte de previsões expiradas.',
+            'Abertura suave da central nativa e limpeza do destaque residual da grade de aplicativos.',
+          ],
+        );
+
+const _release528 = _ReleaseCard(
+          version: '1.0.528',
+          current: false,
+          changes: [
+            'Menu contextual arredondado e integrado ao tema, com opções de ocultar e restaurar aplicativos da gaveta.',
+            'Toque prolongado reforçado na HOME e remoção explícita de atalhos, sem desinstalar aplicativos.',
+          ],
+        );
+
+const _release527 = _ReleaseCard(
+          version: '1.0.527',
+          current: false,
+          changes: [
+            'Indicador de carregamento na HOME com percentual, corrente líquida e estimativa até 100%, quando disponível.',
+            'Cartões nativos de bateria e AL Sistemas compactos, com barra de carga e métricas de energia.',
+          ],
+        );
+
 const _release526 = _ReleaseCard(
           version: '1.0.526',
-          current: true,
+          current: false,
           changes: [
             'Central do relógio nativa integrada à HOME, sem abrir o Flutter pelo launcher.',
             'Previsão compacta com seis horários em rolagem horizontal, ícones e cache compartilhado com Mapas.',

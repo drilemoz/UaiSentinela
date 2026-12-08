@@ -7,7 +7,7 @@ class ModuleWorkspace504(unittest.TestCase):
         a = (L/'LauncherActivity.kt').read_text()
         self.assertIn('appsByComponent = displayed.associateBy', a)
         self.assertIn('LauncherDrawerPolicy.index(displayed,', a)
-        self.assertEqual(a.count('val candidates = appsByComponent.values.filter'), 4)
+        self.assertEqual(a.count('val candidates = appsByComponent.values.filter'), 5)
         self.assertIn('icons.prewarm(apps.map { it.component })', a)
     def test_same_drag_path(self):
         a = (L/'LauncherActivity.kt').read_text()

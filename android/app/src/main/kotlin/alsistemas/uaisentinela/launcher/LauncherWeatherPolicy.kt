@@ -9,7 +9,8 @@ internal object LauncherWeatherPolicy {
         lastAttempt == null || elapsed < lastAttempt || elapsed - lastAttempt >= RETRY
     fun due(updated: Long, now: Long, saving: Boolean): Boolean =
         updated <= 0 || now < updated || now - updated >= HOUR * if (saving) 2 else 1
-    fun stale(updated: Long, now: Long): Boolean = updated <= 0 || now < updated || now - updated > 45 * 60_000L
+    fun stale(updated: Long, now: Long): Boolean = updated <= 0 || now < updated || now - updated >= HOUR
+    fun usable(updated: Long, now: Long): Boolean = updated > 0 && now >= updated && now - updated <= 48 * HOUR
     fun description(code: Int): String = when (code) {
         0 -> "Céu limpo"; 1 -> "Poucas nuvens"; 2 -> "Parcialmente nublado"; 3 -> "Nublado"
         45, 48 -> "Neblina"; 51, 53, 55, 56, 57 -> "Garoa"

@@ -10,7 +10,7 @@ class HomeExtras522(unittest.TestCase):
         self.assertIn('firstInstallTime',(L/'LauncherApps.kt').read_text())
     def test_shared_cache_and_lifecycle(self):
         a=(L/'LauncherActivity.kt').read_text(); n=(L/'LauncherWeatherCache.kt').read_text(); d=(R/'lib/services/map_weather_service.dart').read_text()
-        for x in ('stopHomeWeather()', 'weatherWorker.shutdownNow()', 'ticket == weatherGeneration', 'if (active && weatherVisible()) handler.postDelayed(weatherTick, 60_000L)'): self.assertIn(x,a)
+        for x in ('stopHomeWeather()', 'weatherWorker.shutdownNow()', 'ticket == weatherGeneration', 'if (active && weatherVisible())', 'handler.postDelayed(weatherTick, 60_000L)'): self.assertIn(x,a)
         for x in ('map_weather_cache.json','launcher_weather_public.enabled','ATOMIC_MOVE','ACCESS_COARSE_LOCATION','NET_CAPABILITY_VALIDATED','forecast_hours=48&timezone=GMT','dataSaverEnabled'): self.assertIn(x,n)
         for x in ('map_weather_cache.json','launcher_weather_public.enabled',"_providerHost == 'api.open-meteo.com' && _providerApiKey.isEmpty",'loaded.updatedAt.isAfter(_onlineCache!.updatedAt)'): self.assertIn(x,d)
         self.assertNotIn('LocationManager',n)

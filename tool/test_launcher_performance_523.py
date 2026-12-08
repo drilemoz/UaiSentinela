@@ -21,7 +21,7 @@ class Performance523(unittest.TestCase):
     def test_recent_index_only_on_catalog_changes(self):
         a=(L/'LauncherActivity.kt').read_text()
         f=a.split('private fun filterDrawer()')[1].split('private fun showDrawerIndex()')[0]
-        self.assertIn('if (recent) recentInstalled else emptyList()',f)
+        self.assertIn('if (recent) recentInstalled.filterNot',f)
         self.assertNotIn('sortedByDescending',f)
         self.assertIn('recentInstalled = displayed.filter',a.split('private fun refreshAppNames()')[1])
     def test_memory_pressure_disables_speculation(self):

@@ -38,6 +38,12 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
     private lateinit var weatherDetail: TextView
     private lateinit var hours: LinearLayout
     private lateinit var energy: TextView
+    private lateinit var energyStatus: TextView
+    private lateinit var energyProgress: ProgressBar
+    private lateinit var energyCurrent: TextView
+    private lateinit var energyTemperature: TextView
+    private lateinit var energyPower: TextView
+    private lateinit var energyEstimate: TextView
     private lateinit var sync: TextView
     private var lastWeather: LauncherWeatherSnapshot? = null
     private var weatherRendered = false
@@ -64,21 +70,58 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
             addView(action("Abrir Mapas · localização e provedor") { dialog.dismiss(); openMaps() })
         }
         card("Bateria").apply {
-            energy = text("Lendo bateria…", 18f).also { addView(it) }
-            addView(action("Detalhes de energia") { dialog.dismiss(); openEnergy() })
+            addView(row().apply {
+                energy = text("—%", 32f).also { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+                energyStatus = text("Lendo bateria…", 13f, design.muted).also { addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
+            })
+            energyProgress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 100; progressTintList = android.content.res.ColorStateList.valueOf(design.green)
+                visibility = android.view.View.GONE
+            }
+            addView(energyProgress, LinearLayout.LayoutParams(-1, dp(8)))
+            energyEstimate = text("Previsão indisponível", 14f, design.muted).also { addView(it) }
+            addView(row().apply {
+                fun metric(label: String, assign: (TextView) -> Unit) {
+                    addView(column().apply {
+                        setPadding(0, dp(8), dp(4), dp(4))
+                        assign(text("—", 15f).also { addView(it) })
+                        addView(text(label, 11f, design.muted))
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                }
+                metric("Corrente líquida") { energyCurrent = it }
+                metric("Temperatura") { energyTemperature = it }
+                metric("Potência líquida") { energyPower = it }
+            })
+            addView(action("Detalhes de energia  ›") { dialog.dismiss(); openEnergy() })
         }
         card("AL Sistemas").apply {
-            sync = text("Consultando vínculo local…").also { addView(it) }
-            addView(action("Abrir AL Sistemas") { dialog.dismiss(); openSync() })
+            sync = text("Consultando vínculo local…", 14f).also { addView(it) }
+            addView(text("Estado local, sem confirmar conexão ativa.", 11f, design.muted))
+            addView(action("Abrir AL Sistemas  ›") { dialog.dismiss(); openSync() })
         }
         dialog.setContentView(ScrollView(activity).apply { isFillViewport = true; addView(root) })
     }
     fun show() {
         dialog.show()
         dialog.window?.apply { setBackgroundDrawable(ColorDrawable(design.background)); setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            root.alpha = 0.88f
+            root.translationY = dp(8).toFloat()
+            root.animate().alpha(1f).translationY(0f).setDuration(150L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
     }
-    fun renderBattery(reading: LauncherEnergyReading) { energy.text = "${reading.summary}\n${reading.estimate}" }
-    fun renderSync(value: String) { sync.text = value + "\nEstado local; não confirma conexão ativa." }
+    fun renderBattery(reading: LauncherEnergyReading) {
+        energy.text = (if (reading.charging && !reading.full) "ϟ " else "") + (reading.percent?.let { "$it%" } ?: "—%")
+        energyStatus.text = reading.chargeStatus
+        energyProgress.visibility = if (reading.percent == null) android.view.View.GONE else android.view.View.VISIBLE
+        reading.percent?.let { energyProgress.progress = it }
+        energyCurrent.text = reading.current?.let { reading.currentLabel } ?: "—"
+        energyTemperature.text = reading.temperatureLabel
+        energyPower.text = reading.powerLabel
+        energyEstimate.text = reading.estimate
+    }
+    fun renderSync(value: String) { sync.text = value.removePrefix("AL Sistemas\n") }
     fun renderWeather(snapshot: LauncherWeatherSnapshot?) {
         val same = weatherRendered && lastWeather == snapshot
         if (same && snapshot == null) return

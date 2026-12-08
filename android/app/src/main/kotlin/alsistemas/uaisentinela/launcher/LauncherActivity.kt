@@ -65,6 +65,7 @@ class LauncherActivity : Activity() {
     private lateinit var date: TextView
     private lateinit var homeWeather: TextView
     private lateinit var desktopWeather: TextView
+    private lateinit var desktopCharging: TextView
     private lateinit var homeSearchBar: LinearLayout
     private val homeExtras by lazy { getSharedPreferences("launcher_home_extras", Context.MODE_PRIVATE) }
     private var homeRecentSearch = false
@@ -96,7 +97,8 @@ class LauncherActivity : Activity() {
         fun publish(value: String, snapshot: LauncherWeatherSnapshot?, sync: String?) {
             handler.post {
                 if (active && !isDestroyed && ticket == weatherGeneration && weatherVisible()) {
-                    homeWeather.text = value; desktopWeather.text = value
+                    if (homeWeather.text.toString() != value) homeWeather.text = value
+                    if (desktopWeather.text.toString() != value) desktopWeather.text = value
                     lastClockWeather = snapshot
                     clockDialog?.renderWeather(snapshot)
                     if (sync != null) { lastClockSync = sync; clockDialog?.renderSync(sync) }
@@ -106,14 +108,20 @@ class LauncherActivity : Activity() {
         }
         weatherTask = weatherWorker.submit {
             try {
-                publish(weatherCache.readLabel(), weatherCache.readSnapshot(), if (includeSync) syncCenter.widgetSummary() else null)
+                val cached = weatherCache.readSnapshot()
+                val sync = if (includeSync) runCatching { syncCenter.widgetSummary() }.getOrNull() else null
+                publish(weatherCache.readLabel(cached), cached, sync)
                 runCatching { weatherCache.refreshIfDue(force) }
-                publish(weatherCache.readLabel(), weatherCache.readSnapshot(), if (includeSync) syncCenter.widgetSummary() else null)
+                val updated = weatherCache.readSnapshot()
+                publish(weatherCache.readLabel(updated), updated, sync)
             } finally {
                 handler.post {
                     if (ticket == weatherGeneration && !isDestroyed) {
                         weatherTask = null
-                        if (active && weatherVisible()) handler.postDelayed(weatherTick, 60_000L)
+                        if (active && weatherVisible()) {
+                            if (!includeSync && clockDialog != null) handler.post(weatherTick)
+                            else handler.postDelayed(weatherTick, 60_000L)
+                        }
                     }
                 }
             }
@@ -197,7 +205,15 @@ class LauncherActivity : Activity() {
     private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float)
     private var gridPressPoint: Pair<Float, Float>? = null
     private var pendingAppPress: PendingAppPress? = null
-    private var appActionsPopup: android.widget.PopupMenu? = null
+    private var appActionsPopup: android.widget.PopupWindow? = null
+    private var fallbackPress: PendingAppPress? = null
+    private val fallbackHold = Runnable {
+        val press = fallbackPress
+        fallbackPress = null
+        if (press != null && pendingAppPress == null && validAppPress(press)) {
+            queueAppPress(press.tile, press.app)
+        }
+    }
     private var catalogAfterPopup: (() -> Unit)? = null
     private val appPressMenu = Runnable {
         val press = pendingAppPress
@@ -349,9 +365,10 @@ class LauncherActivity : Activity() {
     private val packageReload = Runnable { if (active && appsDirty) loadApps(force = true) }
     private fun dashboardClockVisible() = !drawer && !appearance.desktop
     private fun batteryVisible() = !drawer && !appearance.desktop && appearance.showBattery
+    private fun desktopChargingVisible() = !drawer && appearance.desktop && favorites.page() == 0 && names.clockVisible() && homeExtras.getBoolean("charging", true)
     private var lastBatteryRefresh: Long? = null
     private fun telemetryDelay(): Long? = LauncherRefreshPolicy.nextDelay(
-        active, dashboardClockVisible(), batteryVisible() || energyDialog != null || clockDialog != null || widgetStrip.energyVisible(),
+        active, dashboardClockVisible(), batteryVisible() || energyDialog != null || clockDialog != null || widgetStrip.energyVisible() || desktopChargingVisible(),
         widgetStrip.refreshDelay(), System.currentTimeMillis(),
         LauncherRefreshPolicy.remaining(lastBatteryRefresh, SystemClock.elapsedRealtime(), LauncherRefreshPolicy.BATTERY_MS))
 
@@ -900,6 +917,8 @@ class LauncherActivity : Activity() {
         add(empty, 6)
         adapter = AppsAdapter()
         grid = GridView(this).apply {
+            // Avoid platform selection rectangles on empty desktop cells.
+            setSelector(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
             numColumns = GridView.AUTO_FIT
             columnWidth = tileWidth()
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -919,11 +938,11 @@ class LauncherActivity : Activity() {
             setOnItemLongClickListener { _, tile, position, _ ->
                 this@LauncherActivity.adapter.getItem(position)?.let {
                     if (drawer && appearance.desktop && getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) queueAppPress(tile, it)
-                    else if (organizing && !drawer) beginOrganizationDrag(tile, it, Area.FAVORITES)
                     else if (appearance.desktop && !drawer && loaded &&
                         getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
                         queueAppPress(tile, it)
-                    } else showAppActions(it, tile)
+                    } else if (organizing && !drawer && !appearance.desktop) beginOrganizationDrag(tile, it, Area.FAVORITES)
+                    else showAppActions(it, tile)
                 } ?: if (appearance.desktop && !drawer && !organizing) showDesktopActions() else Unit
                 true
             }
@@ -974,6 +993,11 @@ class LauncherActivity : Activity() {
                 visibility = if (homeExtras.getBoolean("weather", true)) View.VISIBLE else View.GONE
             }
             addView(desktopWeather, LinearLayout.LayoutParams(-1, 0, 1f))
+            desktopCharging = label("", 12f, design.text).apply {
+                gravity = Gravity.CENTER; maxLines = 1; visibility = View.GONE
+                setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }
+            addView(desktopCharging, LinearLayout.LayoutParams(-1, 0, 1f))
             contentDescription = "Relógio; toque para abrir central, mantenha pressionado para mover"
             isFocusable = true
             setOnClickListener { openModule(LauncherModule.CLOCK) }
@@ -1058,7 +1082,8 @@ class LauncherActivity : Activity() {
         bottom.addView(gestureHandle, LinearLayout.LayoutParams(0, dp(48), 1f))
         workspace.addView(bottom, LinearLayout.LayoutParams(-1, -2))
         grid.setOnLongClickListener {
-            if (!drawer && !organizing) { if (appearance.desktop) showDesktopActions() else showLauncherSettings(); true } else false
+            if (fallbackPress != null || pendingAppPress != null) true
+            else if (!drawer && !organizing) { if (appearance.desktop) showDesktopActions() else showLauncherSettings(); true } else false
         }
         // Clock also acts as a gesture surface, without stealing grid scrolling.
         clock.setOnClickListener { openModule(LauncherModule.CLOCK) }
@@ -1346,9 +1371,10 @@ class LauncherActivity : Activity() {
         clearAppPress()
         val query = if (searchExpanded) search.text.toString().trim() else ""
         val complete = drawerResultCache.get(drawerEntries, query) { LauncherDrawerPolicy.filter(drawerEntries, query) }
+        val hidden = hiddenApps()
         val recent = homeRecentSearch && searchExpanded && query.isBlank()
-        val recentApps = if (recent) recentInstalled else emptyList()
-        val filtered = if (recent && recentApps.isNotEmpty()) recentApps else complete
+        val recentApps = if (recent) recentInstalled.filterNot { it.component.flattenToString() in hidden } else emptyList()
+        val filtered = if (recent && recentApps.isNotEmpty()) recentApps else complete.filterNot { it.component.flattenToString() in hidden }
         adapter.drawerResults = filtered
         drawerPage = drawerPage.coerceIn(0, LauncherGridPolicy.pageCount(filtered.size, drawerPageSize) - 1)
         adapter.items = if (horizontalDrawer()) LauncherDrawerPolicy.page(filtered, drawerPage, drawerPageSize) else filtered
@@ -1438,9 +1464,15 @@ class LauncherActivity : Activity() {
             time.setAutoSizeTextTypeUniformWithConfiguration(12, config.size, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             appliedClockSize = config.size
         }
+        val wasVisible = desktopClock.visibility == View.VISIBLE
         desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
         if (desktopClock.visibility != View.VISIBLE) { finishClockEdit(false); cancelClockDrag() }
         wallpaperLabel(desktopWeather, design.text)
+        wallpaperLabel(desktopCharging, design.text)
+        if (!desktopChargingVisible()) desktopCharging.visibility = View.GONE
+        if (wasVisible != (desktopClock.visibility == View.VISIBLE)) {
+            lastBatteryRefresh = null; restartTelemetry()
+        }
         scheduleHomeWeather()
     }
 
@@ -1905,12 +1937,17 @@ class LauncherActivity : Activity() {
     /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
     /** Observe only the desktop grid. Cancel its touch stream before executing a swipe. */
     private fun clearAppPress() {
+        handler.removeCallbacks(fallbackHold)
+        fallbackPress = null
         handler.removeCallbacks(appPressMenu)
         gridPressPoint = null
         pendingAppPress = null
     }
 
     private fun queueAppPress(tile: View, app: LauncherApp) {
+        handler.removeCallbacks(fallbackHold)
+        fallbackPress = null
+        if (pendingAppPress?.app?.component == app.component) return
         val point = gridPressPoint
         gestureStart = null
         if (point == null || !loaded) { showAppActions(app, tile); return }
@@ -1929,6 +1966,7 @@ class LauncherActivity : Activity() {
         val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
         try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
         grid.isPressed = false
+        for (i in 0 until grid.childCount) grid.getChildAt(i).isPressed = false
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -1949,6 +1987,17 @@ class LauncherActivity : Activity() {
                 if ((grid.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) ||
                     (::dockRow.isInitialized && dockRow.getGlobalVisibleRect(bounds) && bounds.contains(x, y))) {
                     gridPressPoint = event.rawX to event.rawY
+                    if (appearance.desktop && loaded && grid.getGlobalVisibleRect(bounds) && bounds.contains(x, y) &&
+                        getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
+                        val location = IntArray(2).also { grid.getLocationOnScreen(it) }
+                        val position = grid.pointToPosition(x - location[0], y - location[1])
+                        val tile = grid.getChildAt(position - grid.firstVisiblePosition)
+                        val app = adapter.getItem(position)
+                        if (tile != null && app != null) {
+                            fallbackPress = PendingAppPress(app, tile, drawer, favorites.page(), event.rawX, event.rawY)
+                            handler.postDelayed(fallbackHold, ViewConfiguration.getLongPressTimeout().toLong())
+                        }
+                    }
                 }
             }
             gestureConsumed = false
@@ -1965,6 +2014,13 @@ class LauncherActivity : Activity() {
                 }
             }
         }
+        fallbackPress?.let { press ->
+            val moved = kotlin.math.hypot(event.rawX - press.x, event.rawY - press.y) > ViewConfiguration.get(this).scaledTouchSlop
+            if (event.actionMasked != MotionEvent.ACTION_DOWN && (event.actionMasked != MotionEvent.ACTION_MOVE || moved)) {
+                handler.removeCallbacks(fallbackHold)
+                fallbackPress = null
+            }
+        }
         pendingAppPress?.let { press ->
             val valid = validAppPress(press)
             val decision = LauncherWorkspaceInteraction.pressDecision(valid, event.actionMasked == MotionEvent.ACTION_MOVE,
@@ -1976,7 +2032,9 @@ class LauncherActivity : Activity() {
                 if (decision == LauncherWorkspaceInteraction.Press.DRAG) {
                     val it = press.app
                     val tile = press.tile
-                    if (press.drawer) beginDrawerDrag(tile, it) else beginDirectWorkspaceDrag(tile, it)
+                    if (press.drawer) beginDrawerDrag(tile, it)
+                    else if (organizing) beginOrganizationDrag(tile, it, Area.FAVORITES)
+                    else beginDirectWorkspaceDrag(tile, it)
                 }
                 // Clear GridView's pressed state, without dispatching a normal click.
                 val cancel = MotionEvent.obtain(event)
@@ -2752,9 +2810,19 @@ class LauncherActivity : Activity() {
         app.module?.let { entry ->
             actions.add("Abrir módulo" to { if (drawer) showDrawer(false); openCatalogEntry(entry) })
         }
-        actions.add((if (pinned) "Remover dos favoritos" else "Fixar no início") to {
-            if (!favorites.toggle(app.component)) Toast.makeText(this, "Limite de 24 favoritos por página", Toast.LENGTH_SHORT).show()
+        val actionPage = favorites.page()
+        actions.add((if (pinned) "Remover da tela inicial" else "Fixar no início") to {
+            if (favorites.page() == actionPage) {
+                val ok = if (pinned) favorites.remove(app.component) else favorites.contains(app.component) || favorites.toggle(app.component)
+                if (!ok) Toast.makeText(this, "Não foi possível alterar o atalho", Toast.LENGTH_SHORT).show()
+            }
         })
+        if (app.component != ComponentName(this, LauncherActivity::class.java)) {
+            val hidden = app.component.flattenToString() in hiddenApps()
+            actions.add((if (hidden) "Mostrar na gaveta" else "Ocultar da gaveta") to {
+                setHidden(app.component, !hidden)
+            })
+        }
         actions.add((if (docked) "Remover do dock" else "Adicionar ao dock") to {
             if (!dock.toggle(app.component)) Toast.makeText(this, "Limite de 4 aplicativos no dock", Toast.LENGTH_SHORT).show()
         })
@@ -2785,34 +2853,54 @@ class LauncherActivity : Activity() {
         val ui = LauncherSettingsUi(this, design)
         if (anchor != null && anchor.isAttachedToWindow) {
             appActionsPopup?.dismiss()
-            val popup = android.widget.PopupMenu(ui.popupContext, anchor)
-            appActionsPopup = popup
-            popup.apply {
-                actions.forEachIndexed { index, action ->
-                    val icon = when {
-                        action.first.startsWith("Remover") || action.first.startsWith("Desinstalar") -> android.R.drawable.ic_menu_delete
-                        action.first.startsWith("Renomear") || action.first.startsWith("Personalizar") -> android.R.drawable.ic_menu_edit
-                        action.first.startsWith("Informações") -> android.R.drawable.ic_menu_info_details
-                        action.first.contains("mover", ignoreCase = true) -> android.R.drawable.ic_menu_sort_by_size
-                        else -> android.R.drawable.ic_menu_add
-                    }
-                    val item = menu.add(0, index, index, action.first)
-                    ui.popupContext.getDrawable(icon)?.mutate()?.let { drawable ->
-                        drawable.setTint(design.text); item.icon = drawable
-                    }
+            val panel = ui.column().apply {
+                background = design.shape(this@LauncherActivity, design.surface, 24, true)
+                setPadding(dp(10), dp(12), dp(10), dp(10))
+            }
+            val header = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(4), dp(8), dp(10))
+                val image = ImageView(this@LauncherActivity)
+                icons.bind(image, app.component, dp(40))
+                addView(image, LinearLayout.LayoutParams(dp(40), dp(40)))
+                addView(ui.column().apply {
+                    addView(ui.label(app.label, 17f).apply { setTypeface(null, Typeface.BOLD); maxLines = 2 })
+                    addView(ui.label("Opções do aplicativo", 12f, true))
+                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+            }
+            panel.addView(header)
+            val body = ui.column()
+            val popup = android.widget.PopupWindow(panel,
+                minOf(dp(320), (root.width - dp(16)).coerceAtLeast(dp(160))),
+                -2, true)
+            popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            popup.isOutsideTouchable = true
+            popup.elevation = dp(12).toFloat()
+            popup.inputMethodMode = android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED
+            actions.forEach { (label, action) ->
+                val symbol = when {
+                    label.startsWith("Ocultar") -> "◉"
+                    label.startsWith("Mostrar") -> "◎"
+                    label.startsWith("Informações") -> "ⓘ"
+                    label.startsWith("Personalizar") -> "◇"
+                    else -> ui.actionSymbol(label)
                 }
-                setForceShowIcon(true)
-                setOnMenuItemClickListener { item -> actions[item.itemId].second(); filterApps(); true }
-                setOnDismissListener {
-                    if (appActionsPopup === popup) {
-                        appActionsPopup = null
-                        val publish = catalogAfterPopup
-                        catalogAfterPopup = null
-                        if (publish != null) handler.post { publish() }
-                    }
+                ui.append(body, ui.navigationRow(symbol, label) {
+                    popup.dismiss(); action(); filterApps()
+                }.apply { if (label.startsWith("Desinstalar")) contentDescription = "$label; confirmação do Android" })
+            }
+            panel.addView(ScrollView(this).apply { addView(body); isFillViewport = false },
+                LinearLayout.LayoutParams(-1, minOf(dp(actions.size * 56), (root.height * 0.55f).toInt().coerceAtLeast(dp(96)))))
+            appActionsPopup = popup
+            popup.setOnDismissListener {
+                if (appActionsPopup === popup) {
+                    appActionsPopup = null
+                    val publish = catalogAfterPopup
+                    catalogAfterPopup = null
+                    if (publish != null) handler.post { publish() }
                 }
             }
-            if (runCatching { popup.show() }.onFailure {
+            if (runCatching { popup.showAsDropDown(anchor, 0, -dp(4)) }.onFailure {
                     AppDiagnostics.launcherFailure("appActionsPopup", it)
                 }.isSuccess) return
             appActionsPopup = null
@@ -2827,6 +2915,34 @@ class LauncherActivity : Activity() {
                 dialog.dismiss(); action(); filterApps()
             })
         }
+        dialog.show(); ui.style(dialog)
+    }
+
+    private fun hiddenApps(): Set<String> = runCatching {
+        homeExtras.getStringSet("hidden_apps", emptySet())?.toSet().orEmpty()
+    }.getOrDefault(emptySet())
+
+    private fun setHidden(component: ComponentName, hidden: Boolean) {
+        if (component == ComponentName(this, LauncherActivity::class.java)) return
+        val next = hiddenApps().toMutableSet()
+        if (hidden) next.add(component.flattenToString()) else next.remove(component.flattenToString())
+        homeExtras.edit().putStringSet("hidden_apps", next).apply()
+    }
+
+    private fun showHiddenApps() {
+        val ui = LauncherSettingsUi(this, design)
+        val candidates = appsByComponent.values.filter { it.component != ComponentName(this, LauncherActivity::class.java) }
+        if (!loaded) { Toast.makeText(this, "Aguarde o carregamento dos aplicativos", Toast.LENGTH_SHORT).show(); return }
+        val keys = candidates.map { it.component.flattenToString() }
+        val draft = hiddenApps().toMutableSet()
+        val checked = BooleanArray(keys.size) { keys[it] in draft }
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Aplicativos ocultos")
+            .setMultiChoiceItems(candidates.map { it.label }.toTypedArray(), checked) { _, index, selected ->
+                if (selected) draft.add(keys[index]) else draft.remove(keys[index])
+            }
+            .setPositiveButton("Salvar") { _, _ -> homeExtras.edit().putStringSet("hidden_apps", draft).apply(); filterApps() }
+            .setNeutralButton("Mostrar todos") { _, _ -> homeExtras.edit().remove("hidden_apps").apply(); filterApps() }
+            .setNegativeButton("Cancelar", null).create()
         dialog.show(); ui.style(dialog)
     }
 
@@ -2846,12 +2962,12 @@ class LauncherActivity : Activity() {
     }
 
     private fun showHomeExtras() {
-        val selected = booleanArrayOf(homeExtras.getBoolean("weather", true), homeExtras.getBoolean("search", true))
+        val selected = booleanArrayOf(homeExtras.getBoolean("weather", true), homeExtras.getBoolean("search", true), homeExtras.getBoolean("charging", true))
         val ui = LauncherSettingsUi(this, design)
         val dialog = AlertDialog.Builder(ui.context).setTitle("Informações e pesquisa na HOME")
-            .setMultiChoiceItems(arrayOf("Previsão do tempo (última localização consultada)", "Pesquisa e Play Store"), selected) { _, index, checked -> selected[index] = checked }
+            .setMultiChoiceItems(arrayOf("Previsão do tempo (última localização consultada)", "Pesquisa e Play Store", "Indicador de carregamento no relógio"), selected) { _, index, checked -> selected[index] = checked }
             .setPositiveButton("Salvar") { _, _ ->
-                homeExtras.edit().putBoolean("weather", selected[0]).putBoolean("search", selected[1]).apply()
+                homeExtras.edit().putBoolean("weather", selected[0]).putBoolean("search", selected[1]).putBoolean("charging", selected[2]).apply()
                 recreate()
             }.setNegativeButton("Cancelar", null).create()
         dialog.show(); ui.style(dialog)
@@ -2897,7 +3013,7 @@ class LauncherActivity : Activity() {
         val actions = arrayOf("Grade, margens, espaçamento e visual da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Escolher imagem de papel de parede")
         val groups = listOf(
             "Ícones e aparência" to listOf(24, 27, 25, 20), "Tela inicial" to listOf(0, 30, 12, 13, 7, 15),
-            "Gaveta de aplicativos" to listOf(23, 28), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
+            "Gaveta de aplicativos" to listOf(23, 28, 31), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
             "Sistema e diagnóstico" to listOf(1, 2, 14, 21), "Sentinela e integrações" to listOf(26, 3, 9, 5, 10), "Atualizações e backup" to listOf(6, 19, 29))
         fun dispatch(which: Int) {
             when (which) {
@@ -2943,6 +3059,7 @@ class LauncherActivity : Activity() {
                 28 -> showDrawerMemory()
                 29 -> restoreLauncherDefaults()
                 30 -> showHomeExtras()
+                31 -> showHiddenApps()
                 4 -> {
                     val ui = LauncherSettingsUi(this, design)
                     val dialog = AlertDialog.Builder(ui.context).setTitle("Limpar dock?")
@@ -2953,7 +3070,7 @@ class LauncherActivity : Activity() {
                 }
             }
         }
-        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos", "Configurações gerais do Sentinela", "Reaplicar pacote de ícones", "Lembrar última posição da gaveta", "Restaurar configurações do launcher", "Pesquisa, Play Store e previsão na HOME")
+        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos", "Configurações gerais do Sentinela", "Reaplicar pacote de ícones", "Lembrar última posição da gaveta", "Restaurar configurações do launcher", "Pesquisa, Play Store e previsão na HOME", "Aplicativos ocultos na gaveta")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 
@@ -3084,7 +3201,7 @@ class LauncherActivity : Activity() {
             val dateText = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
             if (date.text.toString() != dateText) date.text = dateText
         }
-        if (energyDialog == null && clockDialog == null && !batteryVisible() && !widgetStrip.energyVisible()) { lastBatteryRefresh = null; return }
+        if (energyDialog == null && clockDialog == null && !batteryVisible() && !widgetStrip.energyVisible() && !desktopChargingVisible()) { lastBatteryRefresh = null; return }
         val now = SystemClock.elapsedRealtime()
         if (!forceBattery && !LauncherRefreshPolicy.due(lastBatteryRefresh, now, LauncherRefreshPolicy.BATTERY_MS)) return
         lastBatteryRefresh = now
@@ -3095,8 +3212,11 @@ class LauncherActivity : Activity() {
         clockDialog?.renderBattery(reading)
         energyDialog?.render(reading, (snapshot?.get("updatedMs") as? Number)?.toLong())
         widgetStrip.renderEnergy(reading)
+        val chargingText = if (desktopChargingVisible()) reading.homeChargingSummary else null
+        desktopCharging.visibility = if (chargingText == null) View.GONE else View.VISIBLE
+        if (chargingText != null && desktopCharging.text.toString() != chargingText) desktopCharging.text = chargingText
         if (!batteryVisible()) return
-        val text = "Bateria · ${reading.summary}\n${reading.estimate} · Detalhes ›"
+        val text = reading.homeChargingSummary?.let { "$it · Detalhes ›" } ?: "Bateria · ${reading.summary}\n${reading.estimate} · Detalhes ›"
         if (battery.text.toString() != text) battery.text = text
         val color = if ((reading.current ?: 0.0) > 0) design.green else design.text
         if (battery.currentTextColor != color) battery.setTextColor(color)
@@ -3110,7 +3230,7 @@ class LauncherActivity : Activity() {
         },
             { openModule(LauncherModule.MAPS) }, { showEnergy() }, { syncCenter.show() })
         clockDialog = panel
-        lastClockWeather?.takeIf { System.currentTimeMillis() - it.updated in 0L..(48 * LauncherWeatherPolicy.HOUR) }?.let { panel.renderWeather(it) }
+        lastClockWeather?.takeIf { LauncherWeatherPolicy.usable(it.updated, System.currentTimeMillis()) }?.let { panel.renderWeather(it) }
         lastClockSync?.let { panel.renderSync(it) }
         panel.dialog.setOnDismissListener {
             if (clockDialog === panel) { clockDialog = null; restartTelemetry(); scheduleHomeWeather() }
@@ -3179,6 +3299,8 @@ class LauncherActivity : Activity() {
             caption.minLines = if (isList) 1 else plan?.lines ?: 2
             caption.maxLines = plan?.lines ?: 2
             if (app == null) {
+                tile.isPressed = false
+                if (!organizing) { tile.background = null; tile.tag = null }
                 // Invalidate asynchronous icon binding before recycling a tile into a vacant cell.
                 icons.unbind(image)
                 val logical = logicalPosition(position)

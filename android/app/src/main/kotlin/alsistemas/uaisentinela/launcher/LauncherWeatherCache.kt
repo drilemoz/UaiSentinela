@@ -42,14 +42,11 @@ internal class LauncherWeatherCache(context: Context) {
     }.getOrDefault(false)
     private fun saving(): Boolean = app.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true ||
         runCatching { JSONObject(File(app.filesDir, "data_usage.json").readText()).optBoolean("dataSaverEnabled") }.getOrDefault(false)
-    fun readLabel(): String {
-        val cached = json() ?: return "Clima · abrir para atualizar"
-        val temp = cached.optDouble("temperatureC", Double.NaN)
-        val updated = date(cached.optString("updatedAt"))
-        if (!temp.isFinite() || temp !in -100.0..70.0 || updated <= 0) return "Clima · abrir para atualizar"
-        val code = LauncherWeatherPolicy.condition(cached.optInt("weatherCode", -1))
-        val time = java.text.SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(java.util.Date(updated))
-        return "$code ${temp.roundToInt()}°C · ${if (LauncherWeatherPolicy.stale(updated, System.currentTimeMillis())) "cache " else ""}$time".trim()
+    fun readLabel(snapshot: LauncherWeatherSnapshot? = readSnapshot()): String {
+        if (snapshot == null || !LauncherWeatherPolicy.usable(snapshot.updated, System.currentTimeMillis())) return "Clima · abrir para atualizar"
+        val code = LauncherWeatherPolicy.condition(snapshot.code)
+        val time = java.text.SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(java.util.Date(snapshot.updated))
+        return "$code ${snapshot.temperature.roundToInt()}°C · ${if (LauncherWeatherPolicy.stale(snapshot.updated, System.currentTimeMillis())) "cache " else ""}$time".trim()
     }
     fun readSnapshot(): LauncherWeatherSnapshot? {
         val cached = json() ?: return null
@@ -57,7 +54,7 @@ internal class LauncherWeatherCache(context: Context) {
         val updated = date(cached.optString("updatedAt"))
         if (!temp.isFinite() || temp !in -100.0..70.0 || updated <= 0) return null
         val now = System.currentTimeMillis()
-        if (now < updated || now - updated > 48 * LauncherWeatherPolicy.HOUR) return null
+        if (!LauncherWeatherPolicy.usable(updated, now)) return null
         val entries = cached.optJSONArray("hourlyForecast")
         val hours = (0 until (entries?.length() ?: 0).coerceAtMost(48)).mapNotNull { i ->
             val item = entries?.optJSONObject(i) ?: return@mapNotNull null
@@ -89,7 +86,7 @@ internal class LauncherWeatherCache(context: Context) {
             connection.connectTimeout = 5000; connection.readTimeout = 8000
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "UaiSentinela/1.0.526 (weather)")
+            connection.setRequestProperty("User-Agent", "UaiSentinela/1.0.529 (weather)")
             if (connection.responseCode != 200) return
             val bytes = connection.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)

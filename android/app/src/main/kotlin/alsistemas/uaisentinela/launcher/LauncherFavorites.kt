@@ -127,6 +127,13 @@ internal class LauncherFavorites(context: Context) {
 
     fun contains(component: ComponentName) = component in components()
 
+    /** Idempotent removal; never re-add a shortcut when a menu action is repeated. */
+    fun remove(component: ComponentName): Boolean {
+        val values = components().filterNot { it == component }
+        saveSlots(LauncherCellPolicy.restore(values, slots(), MAX_FAVORITES))
+        return !contains(component)
+    }
+
     /** Remoção deixa a célula livre; novos itens ocupam a primeira vaga. */
     fun toggle(component: ComponentName): Boolean {
         val values = components().toMutableList()

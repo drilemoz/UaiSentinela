@@ -21,6 +21,30 @@ internal class LauncherEnergyReading(private val snapshot: Map<String, Any?>?) {
                 BatteryTimeEstimate.Estimate(target, minutes).label()
             } else "Previsão indisponível"
         }
+    val connected = number("pluggedCode")?.let { it > 0 } == true
+    val charging = snapshot?.get("chargingIndicator") == true && number("statusCode") == 2.0
+    val full = snapshot?.get("full") == true && connected
+    val chargeStatus: String get() = when {
+        full -> "Carga completa"
+        charging && current != null && current < 0 -> "Conectado · saída líquida"
+        charging -> "Carregando"
+        connected -> "Conectado · sem carga confirmada"
+        else -> (snapshot?.get("state") as? String) ?: "Estado indisponível"
+    }
+    val currentLabel: String get() = current?.let { format(it, "%+.0f mA") } ?: "Corrente indisponível"
+    val temperatureLabel: String get() = temperature?.let { format(it, "%.1f °C") } ?: "—"
+    val powerLabel: String get() = power?.let { format(it, "%+.2f W") } ?: "—"
+    val homeChargingSummary: String? get() {
+        if (!charging && !connected) return null
+        val level = percent?.let { "$it%" } ?: "—%"
+        val target = snapshot?.get("estimateTarget")
+        return when {
+            full -> "✓ $level · Carga completa"
+            charging && (current == null || current >= 0) -> listOfNotNull("ϟ $level", current?.let { currentLabel },
+                if (target == "CHARGE") estimate else "Estimando…").joinToString(" · ")
+            else -> "$level · Conectado · ${current?.let { currentLabel } ?: "Sem leitura"}"
+        }
+    }
     val summary: String get() = listOfNotNull(percent?.let { "$it%" }, temperature?.let { format(it, "%.1f °C") },
         current?.let { format(it, "%+.0f mA") }).joinToString(" · ").ifBlank { "Sem leitura" }
     val widgetSummary: String get() = "Energia · $summary\n" +
