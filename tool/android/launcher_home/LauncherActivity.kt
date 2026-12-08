@@ -72,9 +72,12 @@ class LauncherActivity : Activity() {
     private val weatherWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var weatherTask: Future<*>? = null
     private var weatherGeneration = 0
+    private var clockDialog: LauncherClockDialog? = null
+    private var lastClockWeather: LauncherWeatherSnapshot? = null
+    private var lastClockSync: String? = null
     private val weatherTick = Runnable { refreshHomeWeather() }
-    private fun weatherVisible() = !drawer && homeExtras.getBoolean("weather", true) &&
-        (!appearance.desktop || (favorites.page() == 0 && names.clockVisible()))
+    private fun weatherVisible() = clockDialog != null || (!drawer && homeExtras.getBoolean("weather", true) &&
+        (!appearance.desktop || (favorites.page() == 0 && names.clockVisible())))
     private fun stopHomeWeather() {
         weatherGeneration++
         handler.removeCallbacks(weatherTick)
@@ -85,22 +88,27 @@ class LauncherActivity : Activity() {
         if (!active || !weatherVisible()) { stopHomeWeather(); return }
         if (weatherTask == null) handler.post(weatherTick)
     }
-    private fun refreshHomeWeather() {
+    private fun refreshHomeWeather(force: Boolean = false) {
         if (!active || !weatherVisible() || weatherTask != null || weatherWorker.isShutdown) return
+        handler.removeCallbacks(weatherTick)
         val ticket = ++weatherGeneration
-        fun publish(value: String) {
+        val includeSync = clockDialog != null
+        fun publish(value: String, snapshot: LauncherWeatherSnapshot?, sync: String?) {
             handler.post {
                 if (active && !isDestroyed && ticket == weatherGeneration && weatherVisible()) {
                     homeWeather.text = value; desktopWeather.text = value
+                    lastClockWeather = snapshot
+                    clockDialog?.renderWeather(snapshot)
+                    if (sync != null) { lastClockSync = sync; clockDialog?.renderSync(sync) }
                     homeWeather.contentDescription = "Última localização consultada: $value; abrir central do relógio"
                 }
             }
         }
         weatherTask = weatherWorker.submit {
             try {
-                publish(weatherCache.readLabel())
-                runCatching { weatherCache.refreshIfDue() }
-                publish(weatherCache.readLabel())
+                publish(weatherCache.readLabel(), weatherCache.readSnapshot(), if (includeSync) syncCenter.widgetSummary() else null)
+                runCatching { weatherCache.refreshIfDue(force) }
+                publish(weatherCache.readLabel(), weatherCache.readSnapshot(), if (includeSync) syncCenter.widgetSummary() else null)
             } finally {
                 handler.post {
                     if (ticket == weatherGeneration && !isDestroyed) {
@@ -343,7 +351,7 @@ class LauncherActivity : Activity() {
     private fun batteryVisible() = !drawer && !appearance.desktop && appearance.showBattery
     private var lastBatteryRefresh: Long? = null
     private fun telemetryDelay(): Long? = LauncherRefreshPolicy.nextDelay(
-        active, dashboardClockVisible(), batteryVisible() || energyDialog != null || widgetStrip.energyVisible(),
+        active, dashboardClockVisible(), batteryVisible() || energyDialog != null || clockDialog != null || widgetStrip.energyVisible(),
         widgetStrip.refreshDelay(), System.currentTimeMillis(),
         LauncherRefreshPolicy.remaining(lastBatteryRefresh, SystemClock.elapsedRealtime(), LauncherRefreshPolicy.BATTERY_MS))
 
@@ -400,6 +408,7 @@ class LauncherActivity : Activity() {
         drawerRestorePending = drawer
         AppDiagnostics.launcherStage("buildContent")
         searchExpanded = drawer && (savedInstanceState?.getBoolean("searchExpanded") == true || !savedInstanceState?.getString("search").isNullOrEmpty())
+        homeRecentSearch = searchExpanded && savedInstanceState?.getBoolean("homeRecentSearch") == true
         buildContent(savedInstanceState?.getString("search").orEmpty())
         AppDiagnostics.launcherStage(if (savedInstanceState == null) "createdFresh" else "createdRestored")
         AppDiagnostics.launcherStage(if (isTaskRoot) "homeTaskRoot" else "homeNotTaskRoot")
@@ -525,6 +534,9 @@ class LauncherActivity : Activity() {
         updates.onPause()
         syncCenter.pause()
         syncCenter.close()
+        clockDialog?.dialog?.dismiss()
+        clockDialog = null
+        lastClockSync = null
         energyDialog?.dialog?.dismiss()
         energyDialog = null
         generation++
@@ -553,6 +565,9 @@ class LauncherActivity : Activity() {
         updates.destroy()
         syncCenter.pause()
         syncCenter.close()
+        clockDialog?.dialog?.dismiss()
+        clockDialog = null
+        lastClockSync = null
         energyDialog?.dialog?.dismiss()
         energyDialog = null
         generation++
@@ -574,6 +589,7 @@ class LauncherActivity : Activity() {
         outState.putBoolean("drawer", drawer)
         outState.putString("search", search.text.toString())
         outState.putBoolean("searchExpanded", searchExpanded)
+        outState.putBoolean("homeRecentSearch", homeRecentSearch && searchExpanded)
         pendingIconImage?.let { outState.putString("pendingIconImage", it.flattenToString()) }
         super.onSaveInstanceState(outState)
     }
@@ -801,12 +817,40 @@ class LauncherActivity : Activity() {
         homePanel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
         homeSearchBar = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(button("⌕  Pesquisar aplicativos") {
+            val surfaceColor = if (wallpaperVisible) (design.surface and 0x00FFFFFF) or 0xD9000000.toInt() else design.raised
+            background = design.shape(this@LauncherActivity, surfaceColor, radius = 26, outlined = false)
+            val searchControl = button("Pesquisar aplicativos") {
                 homeRecentSearch = true
                 showDrawer(true); setDrawerSearch(true)
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(button("Play Store") { openPlayStore() }.apply { contentDescription = "Abrir Google Play Store" },
-                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(4) })
+            }.apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setTextColor(design.muted)
+                textSize = 14f
+                setSingleLine(true)
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 26, outlined = false)
+                stateListAnimator = null
+                elevation = 0f
+                setPaddingRelative(dp(16), 0, dp(6), 0)
+                val magnifier = HomeSearchGlyph(false, design.muted).apply { setBounds(0, 0, dp(22), dp(22)) }
+                setCompoundDrawablesRelative(magnifier, null, null, null)
+                compoundDrawablePadding = dp(10)
+                contentDescription = "Pesquisar aplicativos"
+            }
+            addView(searchControl, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(View(this@LauncherActivity).apply { setBackgroundColor(design.border) }, LinearLayout.LayoutParams(dp(1), dp(24)))
+            addView(android.widget.ImageButton(this@LauncherActivity).apply {
+                background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 24, outlined = false)
+                stateListAnimator = null
+                elevation = 0f
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                setImageDrawable(runCatching { packageManager.getApplicationIcon("com.android.vending") }.getOrNull()
+                    ?: HomeSearchGlyph(true, design.primary))
+                contentDescription = "Abrir Google Play Store"
+                tooltipText = "Google Play Store"
+                setOnClickListener { openPlayStore() }
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
             visibility = if (homeExtras.getBoolean("search", true)) View.VISIBLE else View.GONE
         }
         homePanel.addView(homeSearchBar, LinearLayout.LayoutParams(-1, -2))
@@ -2519,6 +2563,13 @@ class LauncherActivity : Activity() {
     }
 
     private fun refreshAppNames() {
+        // Anchor the old, unfiltered catalog before replacing its entries (install/rename).
+        if (loaded && drawer && !searchExpanded && rememberDrawer()) {
+            saveDrawerPosition()
+            drawerRestorePending = true
+            drawerGeometryDirty = true
+            grid.requestLayout()
+        }
         val collator = java.text.Collator.getInstance()
         val displayed = (apps + LauncherModuleTiles.entries(this)).map { it.copy(label = names.label(it)) }
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
@@ -2982,6 +3033,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun openModule(module: LauncherModule) {
+        if (module == LauncherModule.CLOCK) { showClockDashboard(); return }
         AppDiagnostics.launcherStage("openModule")
         LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime())
         runCatching {
@@ -3032,7 +3084,7 @@ class LauncherActivity : Activity() {
             val dateText = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
             if (date.text.toString() != dateText) date.text = dateText
         }
-        if (energyDialog == null && !batteryVisible() && !widgetStrip.energyVisible()) { lastBatteryRefresh = null; return }
+        if (energyDialog == null && clockDialog == null && !batteryVisible() && !widgetStrip.energyVisible()) { lastBatteryRefresh = null; return }
         val now = SystemClock.elapsedRealtime()
         if (!forceBattery && !LauncherRefreshPolicy.due(lastBatteryRefresh, now, LauncherRefreshPolicy.BATTERY_MS)) return
         lastBatteryRefresh = now
@@ -3040,6 +3092,7 @@ class LauncherActivity : Activity() {
             if (forceBattery) BatteryReader.snapshot(this) else BatteryReader.sharedSnapshot(this)
         }.getOrNull()
         val reading = LauncherEnergyReading(snapshot)
+        clockDialog?.renderBattery(reading)
         energyDialog?.render(reading, (snapshot?.get("updatedMs") as? Number)?.toLong())
         widgetStrip.renderEnergy(reading)
         if (!batteryVisible()) return
@@ -3047,6 +3100,25 @@ class LauncherActivity : Activity() {
         if (battery.text.toString() != text) battery.text = text
         val color = if ((reading.current ?: 0.0) > 0) design.green else design.text
         if (battery.currentTextColor != color) battery.setTextColor(color)
+    }
+
+    private fun showClockDashboard() {
+        if (!active || clockDialog != null || isFinishing || isDestroyed) return
+        val panel = LauncherClockDialog(this, design, {
+            if (weatherTask != null) Toast.makeText(this, "Previsão em atualização", Toast.LENGTH_SHORT).show()
+            else { refreshHomeWeather(force = true); Toast.makeText(this, "Consultando previsão; respeita o intervalo de tentativas", Toast.LENGTH_SHORT).show() }
+        },
+            { openModule(LauncherModule.MAPS) }, { showEnergy() }, { syncCenter.show() })
+        clockDialog = panel
+        lastClockWeather?.takeIf { System.currentTimeMillis() - it.updated in 0L..(48 * LauncherWeatherPolicy.HOUR) }?.let { panel.renderWeather(it) }
+        lastClockSync?.let { panel.renderSync(it) }
+        panel.dialog.setOnDismissListener {
+            if (clockDialog === panel) { clockDialog = null; restartTelemetry(); scheduleHomeWeather() }
+        }
+        panel.show()
+        lastBatteryRefresh = null
+        restartTelemetry()
+        scheduleHomeWeather()
     }
 
     private fun showEnergy() {

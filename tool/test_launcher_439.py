@@ -8,7 +8,7 @@ class Launcher439(unittest.TestCase):
         self.s=(L/'LauncherActivity.kt').read_text()
         self.w=(L/'LauncherWidgetStrip.kt').read_text()
     def test_demand(self):
-        for marker in ('active, dashboardClockVisible(), batteryVisible() || energyDialog != null', 'widgetStrip.refreshDelay()', 'if (active && telemetryDelay() != null) handler.post(tick)', 'telemetryDelay()?.let { handler.postDelayed(this, it) }', 'if (energyDialog == null && !batteryVisible() && !widgetStrip.energyVisible()) { lastBatteryRefresh = null; return }'):
+        for marker in ('active, dashboardClockVisible(), batteryVisible() || energyDialog != null', 'widgetStrip.refreshDelay()', 'if (active && telemetryDelay() != null) handler.post(tick)', 'telemetryDelay()?.let { handler.postDelayed(this, it) }', 'if (energyDialog == null && clockDialog == null && !batteryVisible() && !widgetStrip.energyVisible()) { lastBatteryRefresh = null; return }'):
             self.assertIn(marker,self.s)
         self.assertNotIn('handler.postDelayed(this, 15_000)', self.s)
     def test_lifecycle(self):

@@ -1,3 +1,26 @@
+## 1.0.526+526 — Relógio nativo e previsão
+
+- Central do relógio nativa integrada à HOME, sem abrir o Flutter pelo launcher.
+- Previsão compacta com seis horários em rolagem horizontal, ícones e cache compartilhado com Mapas.
+
+[Notas](RELEASE-1.0.526.md) · [Validação](VALIDATION-1.0.526.md)
+
+## 1.0.525+525 — Pesquisa e ícones
+
+- Barra de pesquisa integrada e arredondada, com lupa vetorial e atalho da Play Store apenas por ícone.
+- Tamanho padrão de 64 dp na HOME, no dock e na gaveta; preferências salvas continuam respeitadas.
+
+[Notas](RELEASE-1.0.525.md) · [Validação](VALIDATION-1.0.525.md)
+
+## 1.0.524+524 — Revisão final e estabilidade
+
+- Preservação da posição da gaveta durante mudanças no catálogo e renomeação de aplicativos.
+- Restauração do modo Últimos instalados após recriação da tela.
+- Intervalo de nova tentativa meteorológica baseado em tempo monotônico e verificação da permissão antes de publicar o cache.
+- Revisão final dos módulos, gestos, memória e contratos de integração; roteiro de homologação manual.
+
+[Notas](RELEASE-1.0.524.md) · [Validação](VALIDATION-1.0.524.md)
+
 ## 1.0.523+523 — Desempenho e memória do launcher
 
 - Pré-carregamento especulativo de ícones limitado à gaveta aberta e sem pesquisa, com início adiado e lote reduzido.

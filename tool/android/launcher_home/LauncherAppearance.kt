@@ -5,7 +5,7 @@ import android.content.Context
 /** Workspace-only settings. Legacy theme is retained for backup compatibility, not rendering. */
 internal data class LauncherAppearance(
     val theme: String = "inherit", // legacy backup field, no longer applied
-    val iconSize: Int = 44,
+    val iconSize: Int = 64,
     val homeColumns: Int = 0,
     val drawerColumns: Int = 0,
     val showLabels: Boolean = true,
@@ -18,11 +18,11 @@ internal data class LauncherAppearance(
     val systemWallpaper: Boolean = true,
     val wallpaperShade: Int = LauncherWallpaperPolicy.DEFAULT_SHADE,
     val drawerMode: String = "vertical",
-    val drawerIconSize: Int = 44,
+    val drawerIconSize: Int = 64,
     val homeRows: Int = 0,
     val drawerRows: Int = 0,
     val iconPack: String = "",
-    val dockIconSize: Int = 0,
+    val dockIconSize: Int = 64,
     val homeGap: Int = 0,
     val drawerGap: Int = 0,
     val dockGap: Int = 0,
@@ -96,8 +96,8 @@ internal data class LauncherAppearance(
             return LauncherAppearance(
                 theme = runCatching { prefs.getString("theme", "inherit") }.getOrNull()
                     ?.takeIf { it in themes } ?: "inherit",
-                iconSize = runCatching { prefs.getInt("iconSize", 44) }.getOrDefault(44)
-                    .takeIf { it in sizes } ?: 44,
+                iconSize = runCatching { prefs.getInt("iconSize", 64) }.getOrDefault(64)
+                    .takeIf { it in sizes } ?: 64,
                 homeColumns = runCatching { prefs.getInt("homeColumns", 0) }.getOrDefault(0)
                     .takeIf { it in columns } ?: 0,
                 drawerColumns = runCatching { prefs.getInt("drawerColumns", 0) }.getOrDefault(0)
@@ -111,11 +111,11 @@ internal data class LauncherAppearance(
                 systemWallpaper = runCatching { prefs.getBoolean("systemWallpaper", true) }.getOrDefault(true),
                 wallpaperShade = LauncherWallpaperPolicy.normalize(runCatching { prefs.getInt("wallpaperShade", LauncherWallpaperPolicy.DEFAULT_SHADE) }.getOrNull()),
                 drawerMode = runCatching { prefs.getString("drawerMode", "vertical") }.getOrNull()?.takeIf { it in LauncherGridPolicy.modes } ?: "vertical",
-                drawerIconSize = runCatching { prefs.getInt("drawerIconSize", prefs.getInt("iconSize", 44)) }.getOrDefault(44).takeIf { it in sizes } ?: 44,
+                drawerIconSize = integer("drawerIconSize", sizes, 64),
                 homeRows = runCatching { prefs.getInt("homeRows", 0) }.getOrDefault(0).takeIf { it in LauncherGridPolicy.rows } ?: 0,
                 drawerRows = runCatching { prefs.getInt("drawerRows", 0) }.getOrDefault(0).takeIf { it in LauncherGridPolicy.rows } ?: 0,
                 iconPack = runCatching { prefs.getString("iconPack", "") }.getOrNull()?.takeIf(LauncherGridPolicy::validPack).orEmpty(),
-                dockIconSize = integer("dockIconSize", LauncherGridPolicy.dockSizes, 0),
+                dockIconSize = integer("dockIconSize", LauncherGridPolicy.dockSizes, 64),
                 homeGap = legacyGap,
                 homeHorizontalGap = integer("homeHorizontalGap", LauncherGridPolicy.homeGaps, migratedGap),
                 homeVerticalGap = integer("homeVerticalGap", LauncherGridPolicy.homeGaps, migratedGap),
