@@ -28,7 +28,51 @@ internal object LauncherGridPolicy {
         return maxOf(min, (h - g * (target - 1)) / target)
     }
     val labelSizes = (10..16).toList()
-    val transitions = listOf("none", "fade")
+    val transitions = listOf("none", "fade", "slide", "zoom")
+    data class DrawerMotion(val alpha: Float, val offsetDp: Int, val scale: Float, val durationMs: Long)
+    /** No delayed state commits. Page changes retain the existing fade-only behavior. */
+    fun drawerMotion(style: String, opening: Boolean, pageChange: Boolean,
+                     ready: Boolean, animationsEnabled: Boolean): DrawerMotion? {
+        if (!ready || !animationsEnabled) return null
+        if (pageChange) return if (style == "fade") DrawerMotion(0.55f, 0, 1f, 150L) else null
+        return when (style) {
+            "fade" -> DrawerMotion(0.55f, 0, 1f, 150L)
+            "slide" -> DrawerMotion(0.8f, if (opening) 16 else -12, 1f, 180L)
+            "zoom" -> DrawerMotion(0.75f, 0, if (opening) 0.96f else 0.98f, 180L)
+            else -> null
+        }
+    }
+    /** Drawer count is not capped by the HOME limit of five pages. */
+    fun drawerStep(page: Int, count: Int, delta: Int, loop: Boolean): Int {
+        val size = count.coerceAtLeast(1)
+        val current = page.coerceIn(0, size - 1)
+        return when (delta.coerceIn(-1, 1)) {
+            -1 -> if (current > 0) current - 1 else if (loop) size - 1 else 0
+            1 -> if (current < size - 1) current + 1 else if (loop) 0 else current
+            else -> current
+        }
+    }
+    /** A new gesture must start at an edge; short lists never wrap. */
+    fun verticalLoopEdge(enabled: Boolean, canUp: Boolean, canDown: Boolean): Int = when {
+        !enabled || canUp == canDown -> 0
+        canUp -> 1 // at bottom: next gesture up goes to first
+        else -> -1 // at top: next gesture down goes to last
+    }
+    fun verticalLoopTarget(edge: Int, direction: Int, count: Int, canUp: Boolean, canDown: Boolean): Int? {
+        if (count < 2 || edge == 0 || edge != direction || edge != verticalLoopEdge(true, canUp, canDown)) return null
+        return if (edge == 1) 0 else count - 1
+    }
+    /** Small directional entry on the target grid; no delayed page commit. */
+    data class PageMotion(val alpha: Float, val offsetDp: Int, val scale: Float, val durationMs: Long)
+    fun pageMotion(style: String, direction: Int, ready: Boolean, enabled: Boolean): PageMotion? {
+        if (!ready || !enabled || direction == 0) return null
+        return when (style) {
+            "fade" -> PageMotion(0.55f, 0, 1f, 150L)
+            "slide" -> PageMotion(0.85f, if (direction > 0) 24 else -24, 1f, 180L)
+            "zoom" -> PageMotion(0.8f, 0, 0.97f, 180L)
+            else -> null
+        }
+    }
     fun option(value: Int, options: List<Int>, fallback: Int): Int =
         value.takeIf { it in options } ?: fallback
     fun dockSize(requested: Int, home: Int): Int =

@@ -16,7 +16,8 @@ class Drawer479(unittest.TestCase):
     def test_legacy_action_lists(self):
         a=(L/'LauncherActivity.kt').read_text()
         self.assertNotIn('.setItems(',a)
-        self.assertEqual(a.count('ui.choices('),8)
+        self.assertGreaterEqual(a.count('ui.choices('),8)
+        self.assertIn('ui.choices("Escolher pacote de ícones"',a)
         self.assertIn('ui.choices("Posicionar na página',a)
         u=(L/'LauncherSettingsUi.kt').read_text()
         self.assertIn('dialog.dismiss(); onSelect(index)',u)

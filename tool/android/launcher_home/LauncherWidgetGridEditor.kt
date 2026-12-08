@@ -22,8 +22,8 @@ internal class LauncherWidgetGridEditor(context: Context, design: LauncherDesign
     private var startX = 0f
     private var startY = 0f
     private var tracking = false
-    private var right = false
-    private var top = false
+    private var resizeRightEdge = false
+    private var resizeTopEdge = false
     private val edge = LauncherDesign.dp(context, 24).toFloat()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val status = TextView(context).apply {
@@ -49,14 +49,14 @@ internal class LauncherWidgetGridEditor(context: Context, design: LauncherDesign
                     tracking = event.x >= r.left && event.x <= r.right && event.y >= r.top && event.y <= r.bottom
                     if (tracking) {
                         anchor = selected; startX = event.x; startY = event.y
-                        right = r.right-event.x <= minOf(edge,r.width/3f)
-                        top = event.y-r.top <= minOf(edge,r.height/3f)
+                        this@LauncherWidgetGridEditor.resizeRightEdge = r.right-event.x <= minOf(edge,r.width/3f)
+                        this@LauncherWidgetGridEditor.resizeTopEdge = event.y-r.top <= minOf(edge,r.height/3f)
                     }
                     parent?.requestDisallowInterceptTouchEvent(true)
                 }
                 MotionEvent.ACTION_MOVE -> if (tracking && event.pointerCount == 1) {
                     val origin = candidates[anchor] ?: return true
-                    val next = Policy.snap(anchor, origin, candidates, event.x-startX,event.y-startY,right,top)
+                    val next = Policy.snap(anchor, origin, candidates, event.x-startX,event.y-startY, this@LauncherWidgetGridEditor.resizeRightEdge, this@LauncherWidgetGridEditor.resizeTopEdge)
                     if (next != selected) { selected = next; update(); invalidate() }
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> tracking = false

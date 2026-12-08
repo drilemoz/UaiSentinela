@@ -44,6 +44,8 @@ internal data class LauncherAppearance(
     val homeHorizontalGap: Int = LauncherGridPolicy.AUTO_HOME_GAP,
     val homeVerticalGap: Int = LauncherGridPolicy.AUTO_HOME_GAP,
     val homeDistribution: String = "legacy",
+    val drawerLoop: Boolean = true,
+    val homeTransition: String = "none",
 ) {
     fun save(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -67,7 +69,8 @@ internal data class LauncherAppearance(
             .putInt("homeTileOpacity", homeTileOpacity).putInt("dockOpacity", dockOpacity)
             .putInt("drawerOpacity", drawerOpacity).putInt("folderOpacity", folderOpacity)
             .putInt("homeHorizontalGap", homeHorizontalGap).putInt("homeVerticalGap", homeVerticalGap)
-            .putString("homeDistribution", homeDistribution).apply()
+            .putString("homeDistribution", homeDistribution)
+            .putBoolean("drawerLoop", drawerLoop).putString("homeTransition", homeTransition).apply()
     }
 
     companion object {
@@ -117,6 +120,8 @@ internal data class LauncherAppearance(
                 homeHorizontalGap = integer("homeHorizontalGap", LauncherGridPolicy.homeGaps, migratedGap),
                 homeVerticalGap = integer("homeVerticalGap", LauncherGridPolicy.homeGaps, migratedGap),
                 homeDistribution = choice("homeDistribution", LauncherGridPolicy.homeDistributions, "legacy"),
+                drawerLoop = runCatching { prefs.getBoolean("drawerLoop", true) }.getOrDefault(true),
+                homeTransition = choice("homeTransition", LauncherGridPolicy.transitions, "none"),
                 drawerGap = integer("drawerGap", LauncherGridPolicy.gaps, 0),
                 dockGap = integer("dockGap", LauncherGridPolicy.gaps, 0),
                 homeLabelSize = integer("homeLabelSize", LauncherGridPolicy.labelSizes, 12),

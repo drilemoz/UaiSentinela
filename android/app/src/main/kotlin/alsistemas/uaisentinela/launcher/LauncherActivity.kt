@@ -88,6 +88,9 @@ class LauncherActivity : Activity() {
     private var clockEditSplitParents = emptyList<Pair<android.view.ViewGroup, Boolean>>()
     private var appliedClockSize = -1
     private var appliedClockStyle: LauncherClockStyle? = null
+    private lateinit var iconOverrides: LauncherIconOverrides
+    private var pendingIconImage: ComponentName? = null
+    private var iconEditGeneration = 0
     private lateinit var names: LauncherNames
     private lateinit var externalWidget: LauncherExternalWidget
     private lateinit var widgetStrip: LauncherWidgetStrip
@@ -124,6 +127,7 @@ class LauncherActivity : Activity() {
     private var pendingAppPress: PendingAppPress? = null
     private var workspaceRefreshPending = false
     private var gestureStart: Pair<Float, Float>? = null
+    private var verticalLoopEdge = 0
     private var gestureConsumed = false
     private var gestureStartedAt = 0L
     private var drawer = false
@@ -142,16 +146,43 @@ class LauncherActivity : Activity() {
         else LauncherGridPolicy.homeSpacing(if (vertical) appearance.homeVerticalGap else appearance.homeHorizontalGap,
             if (vertical && !compact && !appearance.desktop) 8 else 4))
 
-    private fun resetDrawerFade() {
-        if (::grid.isInitialized) { grid.animate().cancel(); grid.alpha = 1f }
+    /** Cancel all transforms before any new layout, touch, drag or lifecycle exit. */
+    private fun resetDrawerMotion() {
+        if (!::grid.isInitialized) return
+        grid.animate().cancel()
+        grid.alpha = 1f
+        grid.translationY = 0f
+        grid.translationX = 0f
+        grid.scaleX = 1f
+        grid.scaleY = 1f
     }
 
-    private fun fadeDrawerContent() {
-        resetDrawerFade()
-        if (appearance.drawerTransition == "fade" && grid.isShown) {
-            grid.alpha = 0.55f
-            grid.animate().alpha(1f).setDuration(150L).start()
-        }
+    /** Animate only the newly rendered grid, never the window, widget host or wallpaper. */
+    private fun animateDrawerContent(pageChange: Boolean = false) {
+        resetDrawerMotion()
+        val plan = LauncherGridPolicy.drawerMotion(appearance.drawerTransition, drawer, pageChange,
+            active && grid.isShown && grid.isAttachedToWindow && localDrag == null && !organizing &&
+                (drawer || !externalWidget.hasVisibleWidgets()),
+            android.animation.ValueAnimator.areAnimatorsEnabled()) ?: return
+        grid.alpha = plan.alpha
+        grid.translationY = plan.offsetDp * resources.displayMetrics.density
+        grid.scaleX = plan.scale
+        grid.scaleY = plan.scale
+        grid.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .setDuration(plan.durationMs).start()
+    }
+    private fun animatePageContent(style: String, direction: Int) {
+        resetDrawerMotion()
+        val plan = LauncherGridPolicy.pageMotion(style, direction,
+            active && grid.isShown && grid.isAttachedToWindow && localDrag == null && !organizing &&
+                clockEdit == null && clockDrag == null && (drawer || !externalWidget.hasVisibleWidgets()),
+            android.animation.ValueAnimator.areAnimatorsEnabled()) ?: return
+        grid.alpha = plan.alpha
+        grid.translationX = dp(plan.offsetDp).toFloat()
+        grid.scaleX = plan.scale; grid.scaleY = plan.scale
+        grid.animate().alpha(1f).translationX(0f).scaleX(1f).scaleY(1f)
+            .setInterpolator(android.view.animation.DecelerateInterpolator()).setDuration(plan.durationMs).start()
     }
     private var loaded = false
     private var apps = emptyList<LauncherApp>()
@@ -223,6 +254,8 @@ class LauncherActivity : Activity() {
         diagnostics = LauncherDiagnostics(this)
         updates = LauncherUpdateCenter(this)
         syncCenter = LauncherSyncCenter(this)
+        iconOverrides = LauncherIconOverrides(this)
+        pendingIconImage = savedInstanceState?.getString("pendingIconImage")?.takeIf(LauncherBackupPolicy::component)?.let(ComponentName::unflattenFromString)
         icons = LauncherIcons(this, dp(maxOf(appearance.iconSize, appearance.drawerIconSize, LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize))).coerceIn(1, 256), appearance.iconPack)
         val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -266,6 +299,24 @@ class LauncherActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == LauncherIconOverridePolicy.REQUEST_IMAGE) {
+            val target = pendingIconImage
+            pendingIconImage = null
+            val uri = if (resultCode == RESULT_OK) data?.data else null
+            if (target != null && uri != null && uri.scheme == "content") {
+                val ticket = ++iconEditGeneration
+                worker.execute {
+                    val bytes = runCatching { iconOverrides.decode(uri) }.getOrNull()
+                    handler.post {
+                        if (!isDestroyed && !isFinishing && ticket == iconEditGeneration && backupRevision == LauncherBackupStore.revision) {
+                            if (bytes != null && iconTargetAvailable(target) && iconOverrides.install(target, bytes)) iconChanged()
+                            else Toast.makeText(this, "Não foi possível importar a imagem", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+            return
+        }
         if (requestCode == LauncherSyncQrActivity.REQUEST) {
             val code = if (resultCode == RESULT_OK) data?.getStringExtra(LauncherSyncQrActivity.EXTRA_CODE) else null
             data?.removeExtra(LauncherSyncQrActivity.EXTRA_CODE)
@@ -319,7 +370,7 @@ class LauncherActivity : Activity() {
     }
 
     override fun onPause() {
-        resetDrawerFade()
+        resetDrawerMotion()
         clearAppPress()
         AppDiagnostics.launcherStage("pause")
         active = false
@@ -342,7 +393,7 @@ class LauncherActivity : Activity() {
     }
 
     override fun onDestroy() {
-        resetDrawerFade()
+        resetDrawerMotion()
         clearAppPress()
         AppDiagnostics.launcherStage(if (isChangingConfigurations) "destroyConfiguration" else if (isFinishing) "destroyFinishing" else "destroy")
         active = false
@@ -371,6 +422,7 @@ class LauncherActivity : Activity() {
         outState.putBoolean("drawer", drawer)
         outState.putString("search", search.text.toString())
         outState.putBoolean("searchExpanded", searchExpanded)
+        pendingIconImage?.let { outState.putString("pendingIconImage", it.flattenToString()) }
         super.onSaveInstanceState(outState)
     }
 
@@ -854,7 +906,7 @@ class LauncherActivity : Activity() {
         drawer = open
         if (!open) setDrawerSearch(false)
         renderMode()
-        if (changed) fadeDrawerContent()
+        if (changed) animateDrawerContent()
     }
 
     /** Search stays collapsed until explicitly opened; closing it restores the complete catalog. */
@@ -881,6 +933,7 @@ class LauncherActivity : Activity() {
     private fun renderMode() {
         renderWallpaper()
         ViewCompat.requestApplyInsets(root)
+        resetDrawerMotion()
         heading.visibility = if (appearance.desktop || drawer) View.GONE else View.VISIBLE
         sectionRow.visibility = if (appearance.desktop && !drawer && !organizing) View.GONE else View.VISIBLE
         homePanel.visibility = if (drawer) View.GONE else View.VISIBLE
@@ -959,6 +1012,7 @@ class LauncherActivity : Activity() {
         drawerPageSize = size
         if (grid.numColumns != count) grid.numColumns = count
         if (changed && refresh) {
+            resetDrawerMotion()
             if (drawer) { filterDrawer(); renderPages(); if (horizontalDrawer()) grid.setSelection(0) } else {
                 adapter.notifyDataSetChanged()
                 if (columnsChanged) externalWidget.refreshGrid()
@@ -1407,8 +1461,9 @@ class LauncherActivity : Activity() {
         if (horizontalDrawer()) {
             val pages = LauncherGridPolicy.pageCount(adapter.drawerResults.size, drawerPageSize)
             pageBar.visibility = View.VISIBLE
-            previousPage.isEnabled = drawerPage > 0
-            nextPage.isEnabled = drawerPage < pages - 1
+            val circular = appearance.drawerLoop && pages > 1
+            previousPage.isEnabled = (drawerPage > 0 || circular) && localDrag == null
+            nextPage.isEnabled = (drawerPage < pages - 1 || circular) && localDrag == null
             pageIndicator.text = "${drawerPage + 1}/$pages"
             pageIndicator.contentDescription = "Página ${drawerPage + 1} de $pages; grade $gridColumns por ${drawerRowLayout?.rows ?: 1}; índice alfabético"
             return
@@ -1433,10 +1488,20 @@ class LauncherActivity : Activity() {
     }
 
     private fun stepPage(delta: Int) {
+        if (localDrag != null || clockEdit != null || clockDrag != null) return
         if (horizontalDrawer()) {
-            val next = (drawerPage + delta).coerceIn(0, LauncherGridPolicy.pageCount(adapter.drawerResults.size, drawerPageSize) - 1)
-            if (next != drawerPage) { drawerPage = next; filterDrawer(); renderPages(); grid.setSelection(0); fadeDrawerContent() }
-        } else selectPage(LauncherPagePolicy.step(favorites.page(), favorites.pageCount(), delta, favorites.loopPages()))
+            val next = LauncherGridPolicy.drawerStep(drawerPage,
+                LauncherGridPolicy.pageCount(adapter.drawerResults.size, drawerPageSize), delta, appearance.drawerLoop)
+            if (next != drawerPage) {
+                resetDrawerMotion()
+                drawerPage = next; filterDrawer(); renderPages(); grid.setSelection(0)
+                animatePageContent(appearance.drawerTransition, delta)
+            }
+        } else if (!drawer) {
+            val before = favorites.page()
+            selectPage(LauncherPagePolicy.step(before, favorites.pageCount(), delta, favorites.loopPages()))
+            if (favorites.page() != before) animatePageContent(appearance.homeTransition, delta)
+        }
     }
 
     /** Horizontal swipe only on the page indicator: no interception of app/widget gestures. */
@@ -1560,6 +1625,7 @@ class LauncherActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && localDrag == null) resetDrawerMotion()
         if (clockEdit != null) {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 val bounds = android.graphics.Rect()
@@ -1578,7 +1644,10 @@ class LauncherActivity : Activity() {
             }
             gestureConsumed = false
             gestureStart = null
-            if (::grid.isInitialized && (horizontalDrawer() || (appearance.desktop && !drawer)) && !organizing && localDrag == null &&
+            verticalLoopEdge = if (::grid.isInitialized && drawer && !horizontalDrawer())
+                LauncherGridPolicy.verticalLoopEdge(appearance.drawerLoop && loaded,
+                    grid.canScrollVertically(-1), grid.canScrollVertically(1)) else 0
+            if (::grid.isInitialized && (horizontalDrawer() || (appearance.desktop && !drawer) || verticalLoopEdge != 0) && !organizing && localDrag == null &&
                 getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
                 val bounds = android.graphics.Rect()
                 if (grid.getGlobalVisibleRect(bounds) && bounds.contains(event.rawX.toInt(), event.rawY.toInt())) {
@@ -1608,6 +1677,8 @@ class LauncherActivity : Activity() {
                 super.dispatchTouchEvent(cancel)
                 cancel.recycle()
                 if (decision == LauncherWorkspaceInteraction.Press.MENU) showAppActions(press.app, press.tile)
+                if (decision == LauncherWorkspaceInteraction.Press.CANCEL &&
+                    event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL) gestureConsumed = true
             }
             return true
         }
@@ -1618,15 +1689,37 @@ class LauncherActivity : Activity() {
             return true
         }
         if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL ||
-            event.actionMasked == MotionEvent.ACTION_UP || (drawer && !horizontalDrawer()) || organizing || localDrag != null) gestureStart = null
+            (drawer && !horizontalDrawer() && verticalLoopEdge == 0) || organizing || localDrag != null) gestureStart = null
         val start = gestureStart
-        if (event.actionMasked == MotionEvent.ACTION_MOVE && start != null) {
-            if (event.eventTime - gestureStartedAt >= ViewConfiguration.getLongPressTimeout()) gestureStart = null
+        if ((event.actionMasked == MotionEvent.ACTION_MOVE || event.actionMasked == MotionEvent.ACTION_UP) && start != null) {
+            val elapsed = event.eventTime - gestureStartedAt
+            if (event.actionMasked == MotionEvent.ACTION_UP) gestureStart = null
+            if (elapsed < 0 || elapsed >= ViewConfiguration.getLongPressTimeout()) gestureStart = null
             else {
-                val direction = LauncherGesturePolicy.direction(event.rawX - start.first, event.rawY - start.second,
-                    maxOf(dp(48), ViewConfiguration.get(this).scaledTouchSlop * 3).toFloat())
+                val threshold = LauncherGesturePolicy.swipeThreshold(dp(48), dp(32),
+                    ViewConfiguration.get(this).scaledTouchSlop, elapsed)
+                val direction = LauncherGesturePolicy.direction(event.rawX - start.first, event.rawY - start.second, threshold)
                 if (direction != null) {
                     gestureStart = null
+                    if (drawer && !horizontalDrawer()) {
+                        val delta = when (direction) {
+                            HomeDirection.UP -> 1
+                            HomeDirection.DOWN -> -1
+                            else -> 0
+                        }
+                        val target = LauncherGridPolicy.verticalLoopTarget(verticalLoopEdge, delta, adapter.count,
+                            grid.canScrollVertically(-1), grid.canScrollVertically(1))
+                        verticalLoopEdge = 0
+                        if (target != null) {
+                            val cancel = MotionEvent.obtain(event)
+                            cancel.action = MotionEvent.ACTION_CANCEL
+                            super.dispatchTouchEvent(cancel); cancel.recycle()
+                            grid.setSelection(target)
+                            if (event.actionMasked != MotionEvent.ACTION_UP) gestureConsumed = true
+                            return true
+                        }
+                        return super.dispatchTouchEvent(event)
+                    }
                     val action = if (horizontalDrawer()) when (direction) {
                         HomeDirection.LEFT -> HomeAction.NEXT
                         HomeDirection.RIGHT -> HomeAction.PREVIOUS
@@ -1642,7 +1735,7 @@ class LauncherActivity : Activity() {
                         cancel.action = MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(cancel)
                         cancel.recycle()
-                        gestureConsumed = true
+                        if (event.actionMasked != MotionEvent.ACTION_UP) gestureConsumed = true
                         AppDiagnostics.launcherStage("gesture")
                         when (action) {
                             HomeAction.DRAWER -> showDrawer(true)
@@ -1664,31 +1757,36 @@ class LauncherActivity : Activity() {
     private fun installDrawerGesture(view: View) {
         var startX = 0f
         var startY = 0f
+        var startedAt = 0L
         var tracking = false
-        val threshold = maxOf(dp(48), ViewConfiguration.get(this).scaledTouchSlop * 3)
+        var moved = false
+        val slop = ViewConfiguration.get(this).scaledTouchSlop
         view.setOnTouchListener { target, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    startX = event.rawX; startY = event.rawY; tracking = true
+                    startX = event.rawX; startY = event.rawY; startedAt = event.eventTime
+                    tracking = true; moved = false
                     target.isPressed = true
                     target.parent?.requestDisallowInterceptTouchEvent(true)
                     true
                 }
                 MotionEvent.ACTION_POINTER_DOWN -> { tracking = false; target.isPressed = false; true }
                 MotionEvent.ACTION_MOVE -> {
-                    if (kotlin.math.abs(event.rawY - startY) > threshold) target.isPressed = false
+                    moved = moved || LauncherGesturePolicy.movedBeyondSlop(event.rawX-startX, event.rawY-startY, slop.toFloat())
+                    if (moved) target.isPressed = false
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     target.isPressed = false
                     val dx = event.rawX - startX
                     val dy = event.rawY - startY
+                    val elapsed = event.eventTime - startedAt
+                    val threshold = LauncherGesturePolicy.swipeThreshold(dp(48), dp(32), slop, elapsed)
                     if (tracking) {
-                        if (kotlin.math.abs(dy) >= threshold && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.5f) {
-                            if (dy < 0 && !drawer) showDrawer(true)
-                            else if (dy > 0 && drawer) showDrawer(false)
-                        } else if (kotlin.math.abs(dx) < threshold && kotlin.math.abs(dy) < threshold) {
-                            target.performClick()
+                        when (LauncherGesturePolicy.direction(dx, dy, threshold)) {
+                            HomeDirection.UP -> if (!drawer) showDrawer(true)
+                            HomeDirection.DOWN -> if (drawer) showDrawer(false)
+                            else -> if (!moved && !LauncherGesturePolicy.movedBeyondSlop(dx, dy, slop.toFloat())) target.performClick()
                         }
                     }
                     tracking = false
@@ -1816,7 +1914,9 @@ class LauncherActivity : Activity() {
         val drag = LocalDrag(app.component, area, tile)
         localDrag = drag
         // Local-only drag: no global flag or exported component information.
-        val started = tile.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
+        val started = runCatching {
+            tile.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
+        }.onFailure { AppDiagnostics.launcherFailure("organizationDrag", it) }.getOrDefault(false)
         if (!started) localDrag = null
     }
 
@@ -1858,7 +1958,9 @@ class LauncherActivity : Activity() {
         // Root stays attached while the GridView switches from catalog to workspace.
         val drag = LocalDrag(app.component, Area.DRAWER, root)
         localDrag = drag
-        val started = root.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
+        val started = runCatching {
+            root.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
+        }.onFailure { AppDiagnostics.launcherFailure("drawerDrag", it) }.getOrDefault(false)
         if (!started) { localDrag = null; showAppActions(app, tile); return }
         organizing = true
         showDrawer(false)
@@ -2144,6 +2246,81 @@ class LauncherActivity : Activity() {
         dialog.show(); ui.style(dialog)
     }
 
+    private fun iconTargetAvailable(target: ComponentName): Boolean =
+        LauncherBackupPolicy.component(target.flattenToString()) &&
+            runCatching { packageManager.getActivityInfo(target, 0); true }.getOrDefault(false)
+
+    private fun iconChanged() {
+        icons.clear()
+        filterApps()
+        Toast.makeText(this, "Ícone atualizado no launcher", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun saveIconChoice(target: ComponentName, value: String?) {
+        iconEditGeneration++
+        if (iconTargetAvailable(target) && iconOverrides.set(target, value)) iconChanged()
+        else Toast.makeText(this, "Ícone ou aplicativo indisponível", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun choosePackIcon(target: ComponentName) {
+        val ui = LauncherSettingsUi(this, design)
+        val packs = LauncherIconPack.installed(this)
+        if (packs.isEmpty()) { ui.help("Pacotes de ícones", "Nenhum pacote compatível instalado."); return }
+        ui.choices("Escolher pacote de ícones", packs.map { it.second }) { index ->
+            val pack = packs[index].first
+            ui.choices("Ícone do pacote", listOf("Ícone correspondente a este aplicativo", "Ícone de outro aplicativo")) { option ->
+                fun select(source: ComponentName) {
+                    val ticket = ++iconEditGeneration
+                    worker.execute {
+                        val exists = runCatching { LauncherIconPack(applicationContext, pack).drawable(source) != null }.getOrDefault(false)
+                        handler.post {
+                            if (!isDestroyed && !isFinishing && ticket == iconEditGeneration && backupRevision == LauncherBackupStore.revision) {
+                                if (exists) saveIconChoice(target, "pack:$pack:${source.flattenToString()}")
+                                else Toast.makeText(this, "O pacote não contém um ícone para esse aplicativo", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+                if (option == 0) select(target)
+                else LauncherAppNamesDialog.show(this, design, apps, "Escolher aplicativo de referência", originalIcons = true) { select(it.component) }
+            }
+        }
+    }
+
+    private fun customizeIcon(app: LauncherApp) {
+        val target = app.component
+        if (!iconTargetAvailable(target)) return
+        iconEditGeneration++
+        val ui = LauncherSettingsUi(this, design)
+        val current = iconOverrides.get(target)
+        val description = when (current?.substringBefore(':')) {
+            "original" -> "Original do Android"
+            "app" -> "Ícone de outro aplicativo"
+            "pack" -> "Pacote individual"
+            "image" -> "Imagem pessoal"
+            else -> "Padrão do launcher"
+        }
+        ui.choices("Ícone de ${names.label(app)} · $description", listOf("Usar imagem do aparelho", "Escolher ícone de outro aplicativo", "Escolher pacote instalado", "Usar ícone original do Android", "Restaurar padrão do launcher")) { option ->
+            when (option) {
+                0 -> {
+                    pendingIconImage = target
+                    try {
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), LauncherIconOverridePolicy.REQUEST_IMAGE)
+                    } catch (error: Exception) {
+                        pendingIconImage = null
+                        Toast.makeText(this, "Seletor de imagens indisponível", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                1 -> LauncherAppNamesDialog.show(this, design, apps, "Escolher ícone original", originalIcons = true) { source ->
+                    saveIconChoice(target, "app:${source.component.flattenToString()}")
+                }
+                2 -> choosePackIcon(target)
+                3 -> saveIconChoice(target, "original")
+                4 -> saveIconChoice(target, null)
+            }
+        }
+    }
+
     private fun chooseAppPosition(app: LauncherApp) {
         if (!appearance.desktop || !loaded || localDrag != null || clockEdit != null) return
         val page = favorites.page()
@@ -2216,6 +2393,7 @@ class LauncherActivity : Activity() {
         if (di > 0) actions.add("Dock: mover para antes" to { dock.move(app.component, -1) })
         if (di >= 0 && di < dock.components().lastIndex) actions.add("Dock: mover para depois" to { dock.move(app.component, 1) })
         actions.add("Renomear atalho" to { renameApp(app) })
+        actions.add("Personalizar ícone" to { customizeIcon(app) })
         actions.add("Informações do aplicativo" to {
             launchSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.component.packageName, null)), "Informações indisponíveis")
         })
@@ -2226,7 +2404,7 @@ class LauncherActivity : Activity() {
                 actions.forEachIndexed { index, action ->
                     val icon = when {
                         action.first.startsWith("Remover") || action.first.startsWith("Desinstalar") -> android.R.drawable.ic_menu_delete
-                        action.first.startsWith("Renomear") -> android.R.drawable.ic_menu_edit
+                        action.first.startsWith("Renomear") || action.first.startsWith("Personalizar") -> android.R.drawable.ic_menu_edit
                         action.first.startsWith("Informações") -> android.R.drawable.ic_menu_info_details
                         action.first.contains("mover", ignoreCase = true) -> android.R.drawable.ic_menu_sort_by_size
                         else -> android.R.drawable.ic_menu_add

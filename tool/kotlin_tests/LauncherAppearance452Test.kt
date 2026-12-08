@@ -21,7 +21,7 @@ fun main() {
         }
     }
     for (sp in 6..20) verify(p.option(sp,p.labelSizes,12) == if (sp in 10..16) sp else 12)
-    verify(p.transitions == listOf("none","fade"))
+    verify(p.transitions == listOf("none","fade","slide","zoom"))
     val section = "launcher_appearance"
     for ((key, values) in mapOf("dockIconSize" to p.dockSizes, "homeGap" to p.gaps, "drawerGap" to p.gaps, "dockGap" to p.gaps, "homeLabelSize" to p.labelSizes, "drawerLabelSize" to p.labelSizes, "dockLabelSize" to p.labelSizes)) {
         for (v in values) verify(LauncherBackupPolicy.validScalar(section, key, v))

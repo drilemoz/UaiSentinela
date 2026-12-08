@@ -16,8 +16,10 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Only visible tiles request rasterized icons. No Activity or View is retained by the cache. */
-internal class LauncherIcons(context: Context, private val pixels: Int, private val iconPack: String = "") {
+internal class LauncherIcons(context: Context, private val pixels: Int, private val iconPack: String = "", private val individual: Boolean = true) {
     private val appContext = context.applicationContext
+    private val overrides = LauncherIconOverrides(appContext)
+    private val individualPacks = object : LruCache<String, LauncherIconPack>(3) {}
     private val packRevision = AtomicInteger()
     // Worker-confined; do not parse the package again on every normal resume.
     private var loadedPackRevision = -1
@@ -26,6 +28,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     private fun currentPack(): LauncherIconPack {
         val revision = packRevision.get()
         if (loadedPackRevision != revision || pack == null) {
+            individualPacks.evictAll()
             pack = LauncherIconPack(appContext, iconPack)
             loadedPackRevision = revision
         }
@@ -49,7 +52,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     fun bind(view: ImageView, component: ComponentName) {
         val token = Any()
         view.tag = token
-        if (component.className == LauncherActivity::class.java.name) {
+        if (component.className == LauncherActivity::class.java.name && (!individual || overrides.get(component) == null)) {
             view.setImageResource(android.R.drawable.ic_menu_preferences)
             return
         }
@@ -64,14 +67,37 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
         executor.execute {
             if (ticket != epoch.get() || suspended || destroyed || target.get() == null) return@execute
             val bitmap = synchronized(lock) { cache.get(component) } ?: runCatching {
-                fun raster(drawable: android.graphics.drawable.Drawable): Bitmap =
+                fun raster(drawable: android.graphics.drawable.Drawable, fit: Boolean = false): Bitmap =
                     Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also {
-                        drawable.setBounds(0, 0, pixels, pixels)
+                        val w = if (fit) drawable.intrinsicWidth.coerceAtLeast(1) else 1
+                        val h = if (fit) drawable.intrinsicHeight.coerceAtLeast(1) else 1
+                        val scale = pixels.toFloat() / maxOf(w,h)
+                        val dw = (w*scale).toInt().coerceIn(1,pixels)
+                        val dh = (h*scale).toInt().coerceIn(1,pixels)
+                        val left = (pixels-dw)/2; val top = (pixels-dh)/2
+                        drawable.setBounds(left, top, left+dw, top+dh)
                         drawable.draw(Canvas(it))
                     }
                 val pack = currentPack()
-                val drawable = pack.drawable(component) ?: pm.getActivityIcon(component)
-                runCatching { raster(drawable) }.getOrElse { raster(pm.getActivityIcon(component)) }
+                fun original(target: ComponentName): android.graphics.drawable.Drawable =
+                    if (target.className == LauncherActivity::class.java.name && target.packageName == appContext.packageName)
+                        checkNotNull(appContext.getDrawable(android.R.drawable.ic_menu_preferences)) else pm.getActivityIcon(target)
+                val choice = if (individual) overrides.get(component) else null
+                val parts = choice?.split(':').orEmpty()
+                val custom = runCatching {
+                    when (parts.firstOrNull()) {
+                        "original" -> original(component)
+                        "app" -> ComponentName.unflattenFromString(parts[1])?.let(::original)
+                        "pack" -> {
+                            val selected = individualPacks.get(parts[1]) ?: LauncherIconPack(appContext, parts[1]).also { individualPacks.put(parts[1], it) }
+                            ComponentName.unflattenFromString(parts[2])?.let(selected::drawable)
+                        }
+                        "image" -> overrides.image(component, checkNotNull(choice))
+                        else -> null
+                    }
+                }.getOrNull()
+                val drawable = custom ?: if (individual && component.className != LauncherActivity::class.java.name) pack.drawable(component) ?: pm.getActivityIcon(component) else original(component)
+                runCatching { raster(drawable, custom != null && parts.firstOrNull() == "image") }.getOrElse { raster(original(component)) }
             }.getOrNull() ?: return@execute
             synchronized(lock) {
                 if (ticket != epoch.get() || suspended || destroyed) return@execute

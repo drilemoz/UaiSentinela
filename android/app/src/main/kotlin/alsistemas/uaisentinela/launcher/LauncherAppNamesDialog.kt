@@ -19,9 +19,9 @@ internal object LauncherAppNamesDialog {
     data class Item(val key: String, val label: String, val component: ComponentName?)
     private fun item(app: LauncherApp) = Item(app.component.flattenToString(), app.label, app.component)
 
-    fun show(activity: Activity, design: LauncherDesign, apps: List<LauncherApp>, title: String = "Nomes dos aplicativos", onSelect: (LauncherApp) -> Unit) {
+    fun show(activity: Activity, design: LauncherDesign, apps: List<LauncherApp>, title: String = "Nomes dos aplicativos", originalIcons: Boolean = false, onSelect: (LauncherApp) -> Unit) {
         val byKey = apps.associateBy { it.component.flattenToString() }
-        showItems(activity, design, apps.map(::item), title) { row -> byKey[row.key]?.let(onSelect) }
+        showItems(activity, design, apps.map(::item), title, originalIcons = originalIcons) { row -> byKey[row.key]?.let(onSelect) }
     }
 
     fun showMultiple(activity: Activity, design: LauncherDesign, apps: List<LauncherApp>, title: String,
@@ -32,14 +32,14 @@ internal object LauncherAppNamesDialog {
     }
 
     fun showItems(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, onSelect: (Item) -> Unit) {
-        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress, backgroundOpacity) { selected ->
+                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, onSelect: (Item) -> Unit) {
+        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress, backgroundOpacity, originalIcons) { selected ->
             selected.firstOrNull()?.let(onSelect)
         }
     }
 
     private fun showPicker(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, onConfirm: (List<Item>) -> Unit) {
+                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, onConfirm: (List<Item>) -> Unit) {
         val ui = LauncherSettingsUi(activity, design)
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
@@ -48,7 +48,7 @@ internal object LauncherAppNamesDialog {
         root.addView(search)
         val count = ui.label("", 13f, true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         root.addView(count)
-        val loader = LauncherIcons(activity, ui.dp(40).coerceIn(1, 256))
+        val loader = LauncherIcons(activity, ui.dp(40).coerceIn(1, 256), LauncherAppearance.read(activity).iconPack, individual = !originalIcons)
         val collator = java.text.Collator.getInstance()
         val sorted = rows.sortedWith { a, b -> collator.compare(a.label, b.label) }
         val indexed = LauncherDrawerPolicy.index(sorted, { it.label }, { "" })

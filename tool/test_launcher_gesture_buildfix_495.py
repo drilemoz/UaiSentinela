@@ -1,0 +1,22 @@
+import unittest
+from pathlib import Path
+L=Path(__file__).resolve().parent/'android/launcher_home'
+class GestureBuildfix495(unittest.TestCase):
+    def test_widget_edge_receiver(self):
+        s=(L/'LauncherWidgetGridEditor.kt').read_text()
+        for name in ('resizeRightEdge','resizeTopEdge'):
+            self.assertIn('private var '+name+' = false',s)
+            self.assertGreaterEqual(s.count('this@LauncherWidgetGridEditor.'+name),2)
+        self.assertNotIn('private var right =',s)
+        self.assertNotIn('private var top =',s)
+    def test_swipe_and_release(self):
+        s=(L/'LauncherActivity.kt').read_text().split('override fun dispatchTouchEvent')[1].split('private fun installDrawerGesture')[0]
+        for marker in ('LauncherGesturePolicy.swipeThreshold(dp(48), dp(32)', 'event.actionMasked == MotionEvent.ACTION_MOVE || event.actionMasked == MotionEvent.ACTION_UP', 'if (event.actionMasked == MotionEvent.ACTION_UP) gestureStart = null', 'elapsed >= ViewConfiguration.getLongPressTimeout()', 'Press.CANCEL'):
+            self.assertIn(marker,s)
+    def test_dock_and_drag(self):
+        s=(L/'LauncherActivity.kt').read_text()
+        d=s.split('private fun installDrawerGesture')[1].split('private fun renderDock')[0]
+        self.assertIn('moved = moved || LauncherGesturePolicy.movedBeyondSlop',d)
+        self.assertIn('!moved && !LauncherGesturePolicy.movedBeyondSlop',d)
+        for marker in ('launcherFailure("drawerDrag", it)', 'launcherFailure("organizationDrag", it)', 'launcherFailure("workspaceDrag", it)'):
+            self.assertIn(marker,s)

@@ -96,6 +96,7 @@ internal object LauncherAppearanceDialog {
             indicatorForm.visibility = if (indicatorForm.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         })
         ui.append(form, indicatorForm)
+        val homeTransition = ui.selector(form, "Transição entre páginas da HOME", listOf("Sem animação", "Desvanecer", "Deslizar", "Zoom suave"), LauncherGridPolicy.transitions.indexOf(current.homeTransition))
         val indicator = LauncherPageIndicatorPolicy
         val pageVisibility = ui.selector(indicatorForm, "Visibilidade", listOf("Automático", "Sempre", "Oculto"), indicator.visibility.indexOf(current.pageIndicatorVisibility))
         val pageStyle = ui.selector(indicatorForm, "Estilo do indicador", listOf("Padrão", "Pontos", "Numérico", "Número e pontos"), indicator.styles.indexOf(current.pageIndicatorStyle))
@@ -151,6 +152,7 @@ internal object LauncherAppearanceDialog {
             homeRows = rows[homeRows.selectedItemPosition], homeGap = current.homeGap,
             homeHorizontalGap = gaps[horizontalGap.selectedItemPosition], homeVerticalGap = gaps[verticalGap.selectedItemPosition],
             homeDistribution = distributions[distribution.selectedItemPosition],
+            homeTransition = LauncherGridPolicy.transitions[homeTransition.selectedItemPosition],
             homeHorizontalMargin = margins[horizontalMargin.selectedItemPosition], homeVerticalMargin = margins[verticalMargin.selectedItemPosition],
             pageIndicatorVisibility = indicator.visibility[pageVisibility.selectedItemPosition],
             pageIndicatorStyle = indicator.styles[pageStyle.selectedItemPosition], pageIndicatorSize = indicator.sizes[pageSize.selectedItemPosition],
@@ -172,6 +174,8 @@ internal object LauncherAppearanceDialog {
         val mode = ui.selector(form, "Modo da gaveta", listOf("Grade vertical", "Grade horizontal por páginas", "Lista vertical"), LauncherGridPolicy.modes.indexOf(current.drawerMode))
         val summary = ui.label("", 13f, true).apply { setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(8)) }
         form.addView(summary)
+        val loop = ui.switch(form, "Rolagem infinita (circular)", current.drawerLoop)
+        ui.append(form, ui.label("Na horizontal, a última página retorna à primeira. Na vertical, faça um novo gesto após chegar ao limite. Se tudo cabe na tela, nada muda.", 13f, true))
         val drawer = ui.selector(form, "Colunas", limits(columns, "colunas"), columns.indexOf(current.drawerColumns))
         val drawerRows = ui.selector(form, "Linhas", rows.map { if (it == 0) "Automático (ajustar à tela)" else "$it linhas" }, rows.indexOf(current.drawerRows))
         if (drawerInfo != null) ui.append(form, ui.status(drawerInfo))
@@ -199,7 +203,8 @@ internal object LauncherAppearanceDialog {
         drawerOpacity.isEnabled = current.desktop && current.systemWallpaper
         ui.append(form, ui.label("A transparência da gaveta usa o papel de parede do Android quando a HOME limpa e o papel de parede estão ativos. 100% mantém o fundo do tema.", 13f, true))
         form.addView(ui.heading("Animação"))
-        val transition = ui.selector(form, "Transição ao abrir ou fechar", listOf("Sem animação", "Desvanecer"), LauncherGridPolicy.transitions.indexOf(current.drawerTransition))
+        val transition = ui.selector(form, "Transição ao abrir ou fechar", listOf("Sem animação", "Desvanecer", "Deslizar", "Zoom suave"), LauncherGridPolicy.transitions.indexOf(current.drawerTransition))
+        ui.append(form, ui.label("Anima apenas a grade da tela de destino. Respeita a opção de remover animações do Android. Ao tocar ou arrastar, a grade volta imediatamente à posição normal.", 13f, true))
         form.addView(ui.heading("Pesquisa e navegação"))
         ui.append(form, ui.helpRow("Como pesquisar aplicativos", "Busca local e índice A–Z") {
             ui.help("Pesquisa na gaveta", "Digite o nome do aplicativo ou do pacote. A busca ignora acentos e combina palavras. Use × para limpar ou A–Z para ir à letra desejada. A lista principal mostra ícone e nome.")
@@ -207,7 +212,7 @@ internal object LauncherAppearanceDialog {
         return { current.copy(drawerColumns = columns[drawer.selectedItemPosition], drawerRows = rows[drawerRows.selectedItemPosition],
             drawerIconSize = sizes[drawerIcons.selectedItemPosition], drawerMode = LauncherGridPolicy.modes[mode.selectedItemPosition],
             drawerGap = gaps[drawerGap.selectedItemPosition], drawerLabelSize = labelSizes[drawerLabel.selectedItemPosition],
-            drawerTransition = LauncherGridPolicy.transitions[transition.selectedItemPosition],
+            drawerTransition = LauncherGridPolicy.transitions[transition.selectedItemPosition], drawerLoop = loop.isChecked,
             drawerOpacity = LauncherOpacityPolicy.drawer[drawerOpacity.selectedItemPosition]) }
     }
 

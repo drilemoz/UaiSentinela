@@ -17,7 +17,7 @@ class Launcher454(unittest.TestCase):
         self.assertIn('canRemoveLast(count, empty) && page in 1 until count',(L/'LauncherPagePolicy.kt').read_text())
     def test_loop_backup_and_drawer_isolation(self):
         s=(L/'LauncherActivity.kt').read_text(); p=(L/'LauncherBackupPolicy.kt').read_text()
-        self.assertIn('else selectPage(LauncherPagePolicy.step(favorites.page(), favorites.pageCount(), delta, favorites.loopPages()))',s)
+        self.assertIn('selectPage(LauncherPagePolicy.step(before, favorites.pageCount(), delta, favorites.loopPages()))',s)
         self.assertIn('"loop_pages" -> value is Boolean',p)
         self.assertIn('prefs.getBoolean("loop_pages", false)',(L/'LauncherFavorites.kt').read_text())
     def test_menu_and_mirror(self):

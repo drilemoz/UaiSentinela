@@ -80,9 +80,49 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release496 = _ReleaseCard(
+          version: '1.0.496',
+          current: true,
+          changes: [
+            'Personalização individual de ícones na HOME, gaveta, dock e pastas.',
+            'Permite importar imagem local, escolher ícone de aplicativo ou pacote instalado e restaurar o original.',
+            'Preserva preferências, usa cache limitado e fallback seguro; SDK 36 e integração AL Sistemas mantidos.',
+          ],
+        );
+
+const _release495 = _ReleaseCard(
+          version: '1.0.495',
+          current: false,
+          changes: [
+            'Corrige conflito de tipos Boolean/Int no editor de widgets identificado no APK 56.',
+            'Gestos rápidos com limiar adaptativo e reconhecimento no soltar; evita cliques acidentais no dock.',
+            'Protege início do arraste contra exceções e preserva rolagem circular, SDK 36 e integração AL Sistemas.',
+          ],
+        );
+
+const _release494 = _ReleaseCard(
+          version: '1.0.494',
+          current: false,
+          changes: [
+            'Rolagem circular opcional na gaveta horizontal, grade vertical e lista, ativada por padrão.',
+            'Transições independentes entre páginas da HOME e efeitos direcionais na gaveta horizontal.',
+            'Preserva posições, pesquisa, backup, Android SDK 36 e integração AL Sistemas.',
+          ],
+        );
+
+const _release493 = _ReleaseCard(
+          version: '1.0.493',
+          current: false,
+          changes: [
+            'Transições opcionais na grade da gaveta e no retorno à HOME: desvanecer, deslizar ou zoom suave.',
+            'Respeita a desativação de animações do Android e cancela transformações ao tocar, mudar layout ou sair da tela.',
+            'Preferências anteriores, backup, SDK 36 e integração AL Sistemas preservados.',
+          ],
+        );
+
 const _release492 = _ReleaseCard(
           version: '1.0.492',
-          current: true,
+          current: false,
           changes: [
             'Espaçamentos horizontal e vertical da HOME independentes, incluindo zero real e modo automático.',
             'Distribuição padrão, compacta ou ajustada à altura disponível, sem reduzir ícones ou fontes.',

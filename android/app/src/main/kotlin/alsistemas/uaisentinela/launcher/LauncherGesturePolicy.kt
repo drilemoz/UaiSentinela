@@ -13,6 +13,15 @@ internal object LauncherGesturePolicy {
     }
     fun defaults(): Map<HomeDirection, HomeAction> = HomeDirection.values().associateWith { default(it) }
     fun decode(direction: HomeDirection, raw: String?) = HomeAction.values().firstOrNull { it.name == raw } ?: default(direction)
+    /** Fast intentional flicks need less travel, but never less than three touch-slops. */
+    fun swipeThreshold(normalPx: Int, fastPx: Int, touchSlopPx: Int, elapsedMs: Long): Float {
+        val normal = normalPx.coerceAtLeast(1)
+        val fast = fastPx.coerceIn(1, normal)
+        val base = if (elapsedMs in 0L..180L) fast else normal
+        return maxOf(base.toFloat(), touchSlopPx.coerceAtLeast(1).toFloat() * 3f)
+    }
+    fun movedBeyondSlop(dx: Float, dy: Float, slop: Float): Boolean =
+        !dx.isFinite() || !dy.isFinite() || !slop.isFinite() || kotlin.math.hypot(dx, dy) > slop.coerceAtLeast(1f)
     fun direction(dx: Float, dy: Float, threshold: Float): HomeDirection? {
         if (!dx.isFinite() || !dy.isFinite() || !threshold.isFinite() || threshold <= 0f) return null
         return when {

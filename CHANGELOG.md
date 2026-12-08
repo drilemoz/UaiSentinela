@@ -1,3 +1,35 @@
+## 1.0.496+496 — Personalização individual dos ícones
+
+- Personalização individual de ícones na HOME, gaveta, dock e pastas.
+- Permite importar imagem local, escolher ícone de aplicativo ou pacote instalado e restaurar o original.
+- Preserva preferências, usa cache limitado e fallback seguro; SDK 36 e integração AL Sistemas mantidos.
+
+[Notas](RELEASE-1.0.496.md) · [Validação](VALIDATION-1.0.496.md)
+
+## 1.0.495+495 — Correção APK 56 e gestos
+
+- Corrige conflito de tipos Boolean/Int no editor de widgets identificado no APK 56.
+- Gestos rápidos com limiar adaptativo e reconhecimento no soltar; evita cliques acidentais no dock.
+- Protege início do arraste contra exceções e preserva rolagem circular, SDK 36 e integração AL Sistemas.
+
+[Notas](RELEASE-1.0.495.md) · [Validação](VALIDATION-1.0.495.md)
+
+## 1.0.494+494 — Rolagem circular e transições de páginas
+
+- Rolagem circular opcional na gaveta horizontal, grade vertical e lista, ativada por padrão.
+- Transições independentes entre páginas da HOME e efeitos direcionais na gaveta horizontal.
+- Preserva posições, pesquisa, backup, Android SDK 36 e integração AL Sistemas.
+
+[Notas](RELEASE-1.0.494.md) · [Validação](VALIDATION-1.0.494.md)
+
+## 1.0.493+493 — Animações leves da gaveta
+
+- Transições opcionais na grade da gaveta e no retorno à HOME: desvanecer, deslizar ou zoom suave.
+- Respeita a desativação de animações do Android e cancela transformações ao tocar, mudar layout ou sair da tela.
+- Preferências anteriores, backup, SDK 36 e integração AL Sistemas preservados.
+
+[Notas](RELEASE-1.0.493.md) · [Validação](VALIDATION-1.0.493.md)
+
 ## 1.0.492+492 — Espaçamento e distribuição da HOME
 
 - Espaçamentos horizontal e vertical da HOME independentes, incluindo zero real e modo automático.
