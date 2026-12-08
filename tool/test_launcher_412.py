@@ -11,11 +11,11 @@ class Launcher412(unittest.TestCase):
         self.assertNotIn('Drawable', s)
     def test_bounded_icons(self):
         s = (N/'LauncherIcons.kt').read_text()
-        for marker in ('LauncherMemoryPolicy.iconBudget', 'allocationByteCount', 'ArrayBlockingQueue<Runnable>(128)', 'pm.getActivityIcon(component)', 'WeakReference(view)', 'it.tag === token', 'ticket != epoch.get()', 'Bitmap.Config.ARGB_8888', 'cache.evictAll()', 'executor.shutdownNow()'):
+        for marker in ('LauncherMemoryPolicy.iconBudget', 'allocationByteCount', 'ArrayBlockingQueue<Runnable>(LauncherMemoryPolicy.ICON_QUEUE_LIMIT)', 'pm.getActivityIcon(component)', 'WeakReference(view)', 'it.tag === token', 'ticket != epoch.get()', 'Bitmap.Config.ARGB_8888', 'cache.evictAll()', 'executor.shutdownNow()'):
             self.assertIn(marker, s)
     def test_invalidation_and_lifecycle(self):
         s = (N/'LauncherActivity.kt').read_text()
-        for marker in ('appsDirty', '60_000L', 'Intent.ACTION_PACKAGE_ADDED', 'Intent.ACTION_PACKAGE_REMOVED', 'Intent.ACTION_PACKAGE_CHANGED', 'Intent.ACTION_PACKAGE_REPLACED', 'ContextCompat.RECEIVER_NOT_EXPORTED', 'unregisterReceiver(packageChanges)', 'appLoad?.cancel(true)', 'icons.destroy()', 'icons.trim(level)', 'ticket != generation'):
+        for marker in ('appsDirty', 'LauncherRefreshPolicy.catalogFresh', 'Intent.ACTION_PACKAGE_ADDED', 'Intent.ACTION_PACKAGE_REMOVED', 'Intent.ACTION_PACKAGE_CHANGED', 'Intent.ACTION_PACKAGE_REPLACED', 'ContextCompat.RECEIVER_NOT_EXPORTED', 'unregisterReceiver(packageChanges)', 'appLoad?.cancel(true)', 'icons.destroy()', 'icons.trim(level)', 'ticket != generation'):
             self.assertIn(marker, s)
     def test_visible_bind_and_index(self):
         s = (N/'LauncherActivity.kt').read_text()

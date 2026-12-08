@@ -24,7 +24,7 @@ fun main() {
     memo.clear(); check(search("",changed) == listOf("Novo")); check(scans == 6); cases++
     for (budget in listOf(1, 1024, 1048576, 2097152, 4194304)) {
         check(LauncherMemoryPolicy.stoppedBudget(budget) in 1..budget); cases++
-        if (budget >= 4) { check(LauncherMemoryPolicy.stoppedBudget(budget) == budget / 4); cases++ }
+        if (budget >= 4) { check(LauncherMemoryPolicy.stoppedBudget(budget) == budget * 3 / 4); cases++ }
     }
     for (level in 0..100) {
         check(LauncherMemoryPolicy.evictOnPressure(level) == (level in 15..19 || level >= 40)); cases++

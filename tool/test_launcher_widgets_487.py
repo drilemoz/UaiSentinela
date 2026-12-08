@@ -12,5 +12,5 @@ class Widgets487(unittest.TestCase):
             self.assertIn(x,self.s)
         self.assertNotIn('host.deleteHost()',self.s)
     def test_views_and_lifecycle(self):
-        for x in ('state.widgets.forEach { record','shown[id] = widget','shown[id] !== widget','setDrawer(drawer)','rendered == state.widgets','state.widgets.isEmpty() && state.transaction.pending <= 0'):
+        for x in ('state.widgets.forEach { record','shown[id] = widget','shown[id] !== widget','applyPageVisibility()','rendered == state.widgets','state.widgets.isEmpty() && state.transaction.pending <= 0'):
             self.assertIn(x,self.s)

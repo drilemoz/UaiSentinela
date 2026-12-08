@@ -22,7 +22,7 @@ class Launcher426(unittest.TestCase):
             self.assertIn(marker,s)
     def test_recycled_icons_invalidated(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('image.tag = null','image.setImageDrawable(null)','image.visibility = View.VISIBLE','tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO'):
+        for marker in ('icons.unbind(image)','image.setImageDrawable(null)','image.visibility = View.VISIBLE','tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO'):
             self.assertIn(marker,s)
     def test_mirrors_and_history(self):
         for f in L.glob('*.kt'):

@@ -48,14 +48,31 @@ internal class LauncherClockEditGesture(private val config: LauncherClockConfig,
 
 /** Appearance is independent of position, visibility and gesture persistence. */
 internal data class LauncherClockStyle(val font: String = "light", val color: String = "auto",
-    val format: String = "system", val seconds: Boolean = false, val date: String = "long")
+    val format: String = "system", val seconds: Boolean = false, val date: String = "long", val model: String = "classic")
 internal object LauncherClockStylePolicy {
-    val fonts = listOf("light", "regular", "bold", "serif", "mono")
+    val fonts = listOf("light", "regular", "bold", "serif", "mono", "condensed", "medium", "casual")
     val colors = listOf("auto", "white", "black", "gold", "cyan", "green")
     val formats = listOf("system", "24", "12")
     val dates = listOf("long", "short", "numeric", "hidden")
-    val keys = setOf("clock_font", "clock_color", "clock_format", "clock_seconds", "clock_date")
+    val models = listOf("classic", "glass", "outline", "capsule", "retro", "card", "minimal")
+    val modelLabels = listOf("Clássico", "Vidro", "Contorno", "Cápsula", "Retrô", "Cartão", "Minimalista")
+    data class Frame(val fill: Int, val stroke: Int, val strokeDp: Int, val radiusDp: Int)
+    /** Frames contrast with the actual foreground, including custom text colors. */
+    fun frame(model: String, foreground: Int): Frame {
+        val opposite = shadow(foreground) and 0x00FFFFFF
+        fun shade(alpha: Int) = (alpha shl 24) or opposite
+        return when (model) {
+            "glass" -> Frame(shade(72), (0x55 shl 24) or (foreground and 0xFFFFFF), 1, 22)
+            "outline" -> Frame(0, foreground, 2, 16)
+            "capsule" -> Frame(shade(210), 0, 0, 100)
+            "retro" -> Frame(shade(235), foreground, 2, 3)
+            "card" -> Frame(shade(255), 0, 0, 12)
+            else -> Frame(0, 0, 0, 0)
+        }
+    }
+    val keys = setOf("clock_model", "clock_font", "clock_color", "clock_format", "clock_seconds", "clock_date")
     fun valid(key: String, value: Any): Boolean = when(key) {
+        "clock_model" -> value in models
         "clock_font" -> value in fonts
         "clock_color" -> value in colors
         "clock_format" -> value in formats
@@ -66,10 +83,11 @@ internal object LauncherClockStylePolicy {
     fun normalize(s: LauncherClockStyle) = LauncherClockStyle(
         s.font.takeIf { it in fonts } ?: "light", s.color.takeIf { it in colors } ?: "auto",
         s.format.takeIf { it in formats } ?: "system", s.seconds,
-        s.date.takeIf { it in dates } ?: "long")
+        s.date.takeIf { it in dates } ?: "long", s.model.takeIf { it in models } ?: "classic")
     fun timePattern(s: LauncherClockStyle, system24: Boolean): String {
         val use24 = s.format == "24" || (s.format != "12" && system24)
-        return (if (use24) "HH:mm" else "h:mm") + (if (s.seconds) ":ss" else "") + (if (use24) "" else " a")
+        val separator = if (s.model == "minimal") "." else ":"
+        return (if (use24) "HH" else "h") + separator + "mm" + (if (s.seconds) separator + "ss" else "") + (if (use24) "" else " a")
     }
     fun datePattern(s: LauncherClockStyle): String = when(s.date) {
         "short" -> "EEE, d MMM"; "numeric" -> "dd/MM/yyyy"; "hidden" -> ""; else -> "EEEE, d 'de' MMMM"

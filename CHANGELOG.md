@@ -1,3 +1,27 @@
+## 1.0.500+500 — Correções da gaveta: ícones, pesquisa e paginação
+
+- Antecipação de ícones e cache adaptativo, sem ícone genérico durante a carga normal.
+- Gaveta sem indicador de páginas; navegação lateral e índice alfabético preservados.
+- Pesquisa vertical com ícones e rótulos em tamanho fixo; SDK 36 e integração AL Sistemas mantidos.
+
+[Notas](RELEASE-1.0.500.md) · [Validação](VALIDATION-1.0.500.md)
+
+## 1.0.499+499 — Modelos de relógio e recuperação de widgets
+
+- Sete modelos digitais de relógio, novas fontes e prévia em tempo real.
+- Preserva views de widgets vinculados e oferece recuperação de configuração e carregamento.
+- Ignora resultados de widgets com ID divergente; SDK 36 e integração AL Sistemas mantidos.
+
+[Notas](RELEASE-1.0.499.md) · [Validação](VALIDATION-1.0.499.md)
+
+## 1.0.498+498 — Eficiência do launcher e cache de ícones
+
+- Cancela carregamentos obsoletos de ícones e libera a thread ociosa.
+- Reduz consultas repetidas do catálogo e respeita a cadência da bateria.
+- Atualiza miniaturas ao retornar e reduz retenção de pacotes; SDK 36 e integração AL Sistemas mantidos.
+
+[Notas](RELEASE-1.0.498.md) · [Validação](VALIDATION-1.0.498.md)
+
 ## 1.0.497+497 — Pastas com miniaturas e organização interna
 
 - Pastas com miniaturas de até quatro aplicativos e contador de atalhos.

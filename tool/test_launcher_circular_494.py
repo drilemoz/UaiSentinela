@@ -10,7 +10,8 @@ class Circular494(unittest.TestCase):
     def test_horizontal(self):
         s=(L/'LauncherActivity.kt').read_text(); step=s.split('private fun stepPage')[1].split('private fun installPageGesture')[0]
         self.assertIn('LauncherGridPolicy.drawerStep',step); self.assertIn('appearance.drawerLoop',step)
-        self.assertIn('val circular = appearance.drawerLoop && pages > 1',s)
+        self.assertIn('if (drawer) {\n            pageBar.visibility = View.GONE',s)
+        self.assertIn('LauncherGridPolicy.pageCount(adapter.drawerResults.size, drawerPageSize), delta, appearance.drawerLoop',step)
         self.assertIn('animatePageContent(appearance.homeTransition, delta)',step)
     def test_vertical_and_motion_guards(self):
         s=(L/'LauncherActivity.kt').read_text(); g=s.split('override fun dispatchTouchEvent')[1].split('private fun installDrawerGesture')[0]

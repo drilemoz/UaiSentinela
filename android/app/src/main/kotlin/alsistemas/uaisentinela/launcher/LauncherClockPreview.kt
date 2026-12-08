@@ -14,6 +14,9 @@ internal fun clockTypeface(font: String): Typeface = when(font) {
     "bold" -> Typeface.DEFAULT_BOLD
     "serif" -> Typeface.SERIF
     "mono" -> Typeface.MONOSPACE
+    "condensed" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+    "medium" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    "casual" -> Typeface.create("casual", Typeface.NORMAL)
     else -> Typeface.create("sans-serif-light", Typeface.NORMAL)
 }
 
@@ -65,6 +68,15 @@ internal class LauncherClockPreview(
         canvas.drawRoundRect(rect(c), 8*dp, 8*dp, paint); paint.style = Paint.Style.FILL
         if (c.width > 0 && c.height > 0) {
             val clip = canvas.save(); canvas.clipRect(rect(c))
+            val frame = LauncherClockStylePolicy.frame(style.model, LauncherClockStylePolicy.color(style, design.text))
+            val frameRect = rect(c).apply { inset(dp, dp) }
+            paint.color = frame.fill
+            canvas.drawRoundRect(frameRect, frame.radiusDp*dp, frame.radiusDp*dp, paint)
+            if (frame.strokeDp > 0) {
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = frame.strokeDp*dp; paint.color = frame.stroke
+                canvas.drawRoundRect(frameRect, frame.radiusDp*dp, frame.radiusDp*dp, paint)
+                paint.style = Paint.Style.FILL
+            }
             val now = java.util.Date()
             val time = android.text.format.DateFormat.format(LauncherClockStylePolicy.timePattern(style, android.text.format.DateFormat.is24HourFormat(context)), now).toString()
             val date = android.text.format.DateFormat.format(LauncherClockStylePolicy.datePattern(style), now).toString()

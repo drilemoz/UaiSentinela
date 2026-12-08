@@ -113,10 +113,11 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
     private fun delete(id: Int) { if (id > 0) runCatching { host.deleteAppWidgetId(id) } }
 
     fun onStart() {
+        if (started) return
         started = true
         if (journalReadable) owned()?.let { ids -> Policy.orphans(ids, state).forEach(::delete) }
         startIfNeeded()
-        render()
+        render(retryMissing = true)
     }
     private fun startIfNeeded() {
         if (started && !listening && (state.widgets.isNotEmpty() || state.transaction.pending > 0)) {
@@ -134,6 +135,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
     fun trimPreviews(level: Int) { pickerAdapter?.trim(level) }
     fun destroy() { onStop(); grid?.removeCallbacks(gridUpdate); gridPosted = false; gridLayer?.removeAllViews(); grid = null; gridLayer = null; view.removeAllViews(); shown.clear(); wrappers.clear(); renderedProviders = emptyMap(); rendered = null }
     fun setDrawer(drawer: Boolean) {
+        if (this.drawer == drawer) return
         if (drawer) cancelGridEdit()
         this.drawer = drawer
         applyPageVisibility()
@@ -322,9 +324,15 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             })
         }
         if (state.canAdd()) ui.append(content, ui.navigationRow("+", "Adicionar widget externo") { dialog.dismiss(); pick() })
-        if (state.transaction.pending > 0) ui.append(content, ui.navigationRow("×", "Cancelar adição pendente") {
-            clearPending(); dialog.dismiss(); manage()
-        })
+        if (state.transaction.pending > 0) {
+            if (info(state.transaction.pending) != null) ui.append(content, ui.navigationRow("↻", "Retomar adição pendente", "Continuar configuração já vinculada") {
+                dialog.dismiss()
+                if (info(state.transaction.pending) != null) configure() else message("Vínculo indisponível; cancele a adição e tente novamente")
+            })
+            ui.append(content, ui.navigationRow("×", "Cancelar adição pendente") {
+                clearPending(); dialog.dismiss(); manage()
+            })
+        }
         dialog.show(); ui.style(dialog)
     }
     private fun label(id: Int): String = LauncherWidgetPreviewPolicy.label(runCatching {
@@ -373,6 +381,9 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         if (record.cell != null) ui.append(content, ui.navigationRow("↩", "Voltar à área de widgets") {
             if (save(state.placeCell(id, page, null))) { render(force = true); dialog.dismiss(); manage() }
             else message("Não foi possível salvar a posição")
+        })
+        if (shown[id] == null) ui.append(content, ui.navigationRow("↻", "Tentar carregar novamente", "Preserva o vínculo e a posição") {
+            dialog.dismiss(); render(force = true); manageActive(id)
         })
         val index = state.widgets.indexOf(record)
         if (index > 0) ui.append(content, ui.navigationRow("↑", "Mover para cima") {
@@ -629,10 +640,11 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         if (!Policy.accepts(state.transaction, request, null)) return true
         val returnedId = data?.takeIf { it.hasExtra(AppWidgetManager.EXTRA_APPWIDGET_ID) }
             ?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, Policy.NONE)
-        if (result != Activity.RESULT_OK || !Policy.accepts(state.transaction, request, returnedId)) {
-            clearPending(); return true
+        when (Policy.resultAction(state.transaction, request, returnedId, result == Activity.RESULT_OK)) {
+            Policy.ResultAction.IGNORE -> return true
+            Policy.ResultAction.CANCEL -> { clearPending(); return true }
+            Policy.ResultAction.ADVANCE -> if (request == Policy.REQUEST_BIND) configure() else complete()
         }
-        if (request == Policy.REQUEST_BIND) configure() else complete()
         return true
     }
     private fun complete() {
@@ -659,13 +671,24 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             listening = false
         }
     }
-    fun render(force: Boolean = false) {
-        // Keep the existing host views on ordinary HOME refreshes. Rebuild only for
-        // changed records or unavailable providers (including a provider restored later).
+    fun render(force: Boolean = false, retryMissing: Boolean = false) {
+        // On resume, retry a host that failed to start, without duplicating a live listener.
+        startIfNeeded()
+        // Keep the existing host views on ordinary HOME refreshes. Rebuild wrappers only for
+        // changed records, provider availability changes or an explicit retry.
         val providers = state.widgets.associate { it.active to info(it.active) }
+        val previousProviders = renderedProviders
         renderedProviders = providers
-        if (!force && rendered == state.widgets && state.widgets.all {
-                providers[it.active] != null && shown.containsKey(it.active) }) { setDrawer(drawer); return }
+        val sameProviders = providers.mapValues { it.value?.provider } == previousProviders.mapValues { it.value?.provider }
+        if (!force && rendered == state.widgets && sameProviders && (!retryMissing || state.widgets.all {
+                providers[it.active] == null || shown.containsKey(it.active) })) {
+            if (retryMissing) applyPageVisibility()
+            return
+        }
+        val retained = shown.filter { (id, _) -> Policy.reuseView(previousProviders[id]?.provider?.flattenToString(),
+            providers[id]?.provider?.flattenToString(), true) }
+        // Detach retained views before destroying wrappers; keep their size listeners.
+        retained.values.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         cancelGridEdit()
         gridRejected.clear(); gridLayer?.removeAllViews(); view.removeAllViews(); shown.clear(); wrappers.clear(); rendered = state.widgets.toList()
         val dp = { n: Int -> LauncherDesign.dp(activity, n) }
@@ -681,13 +704,15 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             wrappers[id] = wrapper
             view.addView(wrapper, LinearLayout.LayoutParams(-1, -2))
             wrapper.addView(title, LinearLayout.LayoutParams(-1, -2))
-            val widget = provider?.let { runCatching { host.createView(activity, id, it) }
+            val reused = retained[id]
+            val widget = reused ?: provider?.let { runCatching { host.createView(activity, id, it) }
                 .onFailure { error -> AppDiagnostics.launcherFailure("widgetCreate", error) }.getOrNull() }
             if (widget == null) {
                 wrapper.addView(TextView(activity).apply { text = "Widget indisponível. Abra Gerenciar para removê-lo."; setTextColor(design.muted) })
             } else {
                 shown[id] = widget
                 wrapper.addView(widget, LinearLayout.LayoutParams(-1, dp(provider?.let { bounds(it).clamp(record.height) } ?: record.height)))
+                if (reused != null) return@forEach
                 var lastWidth = 0
                 var lastHeight = 0
                 widget.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
@@ -703,6 +728,6 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
                 }
             }
         }
-        setDrawer(drawer)
+        applyPageVisibility()
     }
 }

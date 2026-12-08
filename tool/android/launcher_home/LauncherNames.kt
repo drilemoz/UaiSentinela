@@ -28,12 +28,12 @@ internal class LauncherNames(context: Context) {
     fun clockStyle(): LauncherClockStyle {
         fun string(key: String, fallback: String) = runCatching { prefs.getString(key, fallback) ?: fallback }.getOrDefault(fallback)
         return LauncherClockStylePolicy.normalize(LauncherClockStyle(string("clock_font", "light"), string("clock_color", "auto"),
-            string("clock_format", "system"), runCatching { prefs.getBoolean("clock_seconds", false) }.getOrDefault(false), string("clock_date", "long")))
+            string("clock_format", "system"), runCatching { prefs.getBoolean("clock_seconds", false) }.getOrDefault(false), string("clock_date", "long"), string("clock_model", "classic")))
     }
     fun setClockStyle(value: LauncherClockStyle) {
         val s = LauncherClockStylePolicy.normalize(value)
         prefs.edit().putString("clock_font", s.font).putString("clock_color", s.color)
-            .putString("clock_format", s.format).putBoolean("clock_seconds", s.seconds).putString("clock_date", s.date).apply()
+            .putString("clock_format", s.format).putBoolean("clock_seconds", s.seconds).putString("clock_date", s.date).putString("clock_model", s.model).apply()
     }
     fun setClockVisible(visible: Boolean) { prefs.edit().putBoolean("clock_visible", visible).apply() }
 }

@@ -4,7 +4,7 @@ L=Path(__file__).resolve().parents[1]/'tool/android/launcher_home'
 class Indicator485(unittest.TestCase):
     def test_drawer_independent(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun renderPages()')[1].split('private fun selectPage(')[0]
-        for marker in ('policy.aboveGrid(appearance.pageIndicatorPosition, drawer)', 'if (drawer) 14f', 'if (horizontalDrawer())', 'pageIndicator.text = "${drawerPage + 1}/$pages"','policy.visible(appearance.pageIndicatorVisibility, appearance.desktop, count, organizing)', 'policy.text(appearance.pageIndicatorStyle, appearance.desktop, current, count)'):
+        for marker in ('policy.aboveGrid(appearance.pageIndicatorPosition, drawer)', 'if (drawer) 14f', 'if (drawer) {\n            pageBar.visibility = View.GONE','policy.visible(appearance.pageIndicatorVisibility, appearance.desktop, count, organizing)', 'policy.text(appearance.pageIndicatorStyle, appearance.desktop, current, count)'):
             self.assertIn(marker,s)
         self.assertNotIn('favorites.selectPage(',s)
     def test_persistence_and_scope(self):

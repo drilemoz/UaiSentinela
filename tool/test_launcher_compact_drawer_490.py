@@ -14,7 +14,7 @@ class CompactDrawer490(unittest.TestCase):
         self.assertIn('gestureHandle.visibility = if (!drawer && !appearance.showDock) View.VISIBLE else View.GONE',a)
         self.assertIn('(gestureHandle.parent as View).visibility = gestureHandle.visibility',a)
         self.assertIn('drawerBack = desktopButton("‹", "Voltar à tela inicial") { showDrawer(false) }',a)
-        self.assertIn('pageIndicator.text = "${drawerPage + 1}/$pages"',a)
+        self.assertIn('if (drawer) {\n            pageBar.visibility = View.GONE',a)
     def test_widget_edit_transaction(self):
         w=(L/'LauncherExternalWidget.kt').read_text(); e=(L/'LauncherWidgetGridEditor.kt').read_text()
         for token in ('Editar diretamente na HOME','initial !in candidates','cell !in availableCells(id,cell.wide,cell.tall)','state.record(id)?.cell != initial','save(state.placeCell(id,sourcePage,cell))','fun cancelGridEdit(): Boolean','cancelGridEdit()\n        page = nextPage'):

@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.497', build: 497);
+      AppBuildVersion(version: '1.0.500', build: 500);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.497', build: 497),
+      version: AppBuildVersion(version: '1.0.500', build: 500),
       changes: <String>[
-        'Pastas com miniaturas de até quatro aplicativos e contador de atalhos.',
-        'Abertura em grade com busca, animação discreta e opção de lista.',
-        'Ordenação interna por posição sem alterar favoritos ou dock; SDK 36 e integração AL Sistemas mantidos.',
+        'Antecipação de ícones e cache adaptativo, sem ícone genérico durante a carga normal.',
+        'Gaveta sem indicador de páginas; navegação lateral e índice alfabético preservados.',
+        'Pesquisa vertical com ícones e rótulos em tamanho fixo; SDK 36 e integração AL Sistemas mantidos.',
       ],
     ),
   ]);

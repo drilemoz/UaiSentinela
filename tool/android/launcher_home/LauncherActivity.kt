@@ -88,6 +88,7 @@ class LauncherActivity : Activity() {
     private var clockEditSplitParents = emptyList<Pair<android.view.ViewGroup, Boolean>>()
     private var appliedClockSize = -1
     private var appliedClockStyle: LauncherClockStyle? = null
+    private var appliedClockFrame: LauncherClockStylePolicy.Frame? = null
     private lateinit var iconOverrides: LauncherIconOverrides
     private var pendingIconImage: ComponentName? = null
     private var iconEditGeneration = 0
@@ -138,7 +139,7 @@ class LauncherActivity : Activity() {
     private val labelMeasure by lazy { TextView(this) }
     private var gridRowLayoutHeight = -1
     private var drawerPageSize = 1
-    private fun horizontalDrawer() = drawer && appearance.drawerMode == "horizontal"
+    private fun horizontalDrawer() = drawer && !searchExpanded && appearance.drawerMode == "horizontal"
     private fun listDrawer() = drawer && appearance.drawerMode == "list"
     private fun tileIconSize() = if (drawer) appearance.drawerIconSize else appearance.iconSize
     private fun tileLabelSize() = if (drawer) appearance.drawerLabelSize else appearance.homeLabelSize
@@ -223,9 +224,11 @@ class LauncherActivity : Activity() {
     private val packageReload = Runnable { if (active && appsDirty) loadApps(force = true) }
     private fun dashboardClockVisible() = !drawer && !appearance.desktop
     private fun batteryVisible() = !drawer && !appearance.desktop && appearance.showBattery
+    private var lastBatteryRefresh: Long? = null
     private fun telemetryDelay(): Long? = LauncherRefreshPolicy.nextDelay(
         active, dashboardClockVisible(), batteryVisible() || energyDialog != null,
-        widgetStrip.refreshDelay(), System.currentTimeMillis())
+        widgetStrip.refreshDelay(), System.currentTimeMillis(),
+        LauncherRefreshPolicy.remaining(lastBatteryRefresh, SystemClock.elapsedRealtime(), LauncherRefreshPolicy.BATTERY_MS))
 
     private fun restartTelemetry() {
         handler.removeCallbacks(tick)
@@ -332,6 +335,7 @@ class LauncherActivity : Activity() {
     override fun onResume() {
         super.onResume()
         active = true
+        lastBatteryRefresh = null
         lastExternalLaunchAt = null
         AppDiagnostics.launcherStage("resume")
         if (backupRevision != LauncherBackupStore.revision) {
@@ -354,7 +358,9 @@ class LauncherActivity : Activity() {
         else if (refreshIcons) {
             adapter.notifyDataSetChanged()
             renderDock()
+            renderFolders()
         }
+        if (loaded) icons.prewarm(apps.map { it.component })
         externalWidget.render()
         externalWidget.setDrawer(drawer)
         val nextWidgets = LauncherWidgetSettings.read(this)
@@ -837,7 +843,7 @@ class LauncherActivity : Activity() {
 
     private fun loadApps(force: Boolean = false) {
         if (!active) return
-        if (!force && loaded && !appsDirty && SystemClock.elapsedRealtime() - lastAppsLoad < 60_000L) return
+        if (!force && LauncherRefreshPolicy.catalogFresh(loaded, appsDirty, packagesRegistered, lastAppsLoad, SystemClock.elapsedRealtime())) return
         if (!force && appLoad != null) return
         appLoad?.cancel(true)
         val ticket = ++generation
@@ -864,6 +870,7 @@ class LauncherActivity : Activity() {
                         cancelOrganizationDrag(); icons.clear()
                         if (draggingFromDrawer) setOrganizing(false) else filterApps()
                     }
+                    icons.prewarm(apps.map { it.component })
                 }.onFailure {
                     AppDiagnostics.launcherFailure("loadApps", it)
                     appsDirty = true
@@ -928,6 +935,15 @@ class LauncherActivity : Activity() {
             if (search.text.isNotEmpty()) search.text.clear()
             root.requestFocus()
         }
+        if (drawer) {
+            drawerPage = 0
+            grid.isFastScrollEnabled = !horizontalDrawer()
+            grid.isVerticalScrollBarEnabled = !horizontalDrawer()
+            updateGridColumns(refresh = false)
+            filterDrawer()
+            renderPages()
+            grid.setSelection(0)
+        }
     }
 
     private fun renderMode() {
@@ -991,9 +1007,11 @@ class LauncherActivity : Activity() {
         val minHeight = if (listDrawer()) maxOf(dp(maxOf(48, tileIconSize() + 12)), labelHeight + dp(12)) else
             dp(tileIconSize() + 16) + (if (drawer || appearance.showLabels) labelHeight else 0)
         val gap = gridGap(true)
-        val plan = if (drawer && !listDrawer()) LauncherGridPolicy.drawerRows(rows, height, gap,
-            dp(tileIconSize()), dp(32), labelMeasure.apply { includeFontPadding = false }.lineHeight,
-            dp(2), dp(48)) else null
+        val plan = if (drawer && !listDrawer()) {
+            val line = labelMeasure.apply { includeFontPadding = false }.lineHeight
+            if (searchExpanded) LauncherGridPolicy.searchRows(dp(tileIconSize()), line, dp(2), dp(48))
+            else LauncherGridPolicy.drawerRows(rows, height, gap, dp(tileIconSize()), dp(32), line, dp(2), dp(48))
+        } else null
         // Restore the measurement mode for HOME and list; the grid uses no font padding.
         labelMeasure.includeFontPadding = true
         val rowHeight = plan?.height ?: if (!drawer && appearance.desktop) {
@@ -1139,6 +1157,15 @@ class LauncherActivity : Activity() {
                 view.setTextColor(color); view.setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), LauncherClockStylePolicy.shadow(color))
             }
         }
+        val frame = LauncherClockStylePolicy.frame(style.model, time.currentTextColor)
+        if (clockEdit == null && appliedClockFrame != frame) {
+            desktopClock.background = if (frame.fill == 0 && frame.strokeDp == 0) null else android.graphics.drawable.GradientDrawable().apply {
+                setColor(frame.fill); cornerRadius = dp(frame.radiusDp).toFloat()
+                if (frame.strokeDp > 0) setStroke(dp(frame.strokeDp), frame.stroke)
+            }
+            desktopClock.setPadding(dp(4), dp(2), dp(4), dp(2))
+            appliedClockFrame = frame
+        }
         if (appliedClockSize != config.size) {
             time.setAutoSizeTextTypeUniformWithConfiguration(12, config.size, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             appliedClockSize = config.size
@@ -1199,7 +1226,7 @@ class LauncherActivity : Activity() {
         clockSurface.setEditor(null, null)
         clockEditSplitParents.forEach { (view, split) -> view.setMotionEventSplittingEnabled(split) }
         clockEditSplitParents = emptyList()
-        desktopClock.background = clockEditBackground; clockEditBackground = null
+        desktopClock.background = clockEditBackground; clockEditBackground = null; appliedClockFrame = null
         if (save) names.setClockConfig(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))
         renderDesktopClock()
     }
@@ -1262,7 +1289,7 @@ class LauncherActivity : Activity() {
                 dialog.dismiss(); selectPage(0); beginClockEdit()
             })
         ui.append(content, ui.navigationRow("↔", "Posição e tamanho") { dialog.dismiss(); showClockEditor() })
-        ui.append(content, ui.navigationRow("◉", "Aparência do relógio", "Fonte, cor, horário e data") { dialog.dismiss(); showClockStyleEditor() })
+        ui.append(content, ui.navigationRow("◉", "Aparência do relógio", "Modelo, fonte, cor, horário e data") { dialog.dismiss(); showClockStyleEditor() })
         ui.append(content, ui.navigationRow("↻", "Restaurar posição e tamanho") {
             val confirm = AlertDialog.Builder(ui.context).setTitle("Restaurar relógio?")
                 .setMessage("Somente posição e tamanho serão restaurados.")
@@ -1283,7 +1310,8 @@ class LauncherActivity : Activity() {
         val original = names.clockStyle()
         val preview = LauncherClockPreview(ui.context, design, clockSurface.width, clockSurface.height, names.clockConfig(), original, editable = false) { }
         content.addView(preview, LinearLayout.LayoutParams(-1, ui.dp(200)))
-        val font = ui.selector(content, "Fonte", listOf("Fina", "Normal", "Negrito", "Serifada", "Monoespaçada"), LauncherClockStylePolicy.fonts.indexOf(original.font))
+        val model = ui.selector(content, "Modelo", LauncherClockStylePolicy.modelLabels, LauncherClockStylePolicy.models.indexOf(original.model))
+        val font = ui.selector(content, "Fonte", listOf("Fina", "Normal", "Negrito", "Serifada", "Monoespaçada", "Condensada", "Média", "Casual"), LauncherClockStylePolicy.fonts.indexOf(original.font))
         val color = ui.selector(content, "Cor", listOf("Automática", "Branca", "Preta", "Dourada", "Ciano", "Verde"), LauncherClockStylePolicy.colors.indexOf(original.color))
         val format = ui.selector(content, "Horário", listOf("Sistema", "24 horas", "12 horas"), LauncherClockStylePolicy.formats.indexOf(original.format))
         val seconds = ui.switch(content, "Mostrar segundos", original.seconds)
@@ -1291,15 +1319,15 @@ class LauncherActivity : Activity() {
         fun draft() = LauncherClockStyle(LauncherClockStylePolicy.fonts[font.selectedItemPosition.coerceAtLeast(0)],
             LauncherClockStylePolicy.colors[color.selectedItemPosition.coerceAtLeast(0)],
             LauncherClockStylePolicy.formats[format.selectedItemPosition.coerceAtLeast(0)], seconds.isChecked,
-            LauncherClockStylePolicy.dates[date.selectedItemPosition.coerceAtLeast(0)])
+            LauncherClockStylePolicy.dates[date.selectedItemPosition.coerceAtLeast(0)], LauncherClockStylePolicy.models[model.selectedItemPosition.coerceAtLeast(0)])
         val listener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { preview.configureStyle(draft()) }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
-        listOf(font, color, format, date).forEach { it.onItemSelectedListener = listener }
+        listOf(model, font, color, format, date).forEach { it.onItemSelectedListener = listener }
         seconds.setOnCheckedChangeListener { _, _ -> preview.configureStyle(draft()) }
         ui.append(content, ui.button("Restaurar aparência") {
-            font.setSelection(0); color.setSelection(0); format.setSelection(0); seconds.isChecked = false; date.setSelection(0)
+            model.setSelection(0); font.setSelection(0); color.setSelection(0); format.setSelection(0); seconds.isChecked = false; date.setSelection(0)
             preview.configureStyle(LauncherClockStyle())
         })
         ui.append(content, ui.label("A prévia usa o fundo do tema. As cores personalizadas têm sombra de contraste. Os segundos aumentam a frequência de atualização do relógio.", 12f, true))
@@ -1424,6 +1452,10 @@ class LauncherActivity : Activity() {
 
     private fun renderPages() {
         externalWidget.setPage(favorites.page(), favorites.pageCount())
+        if (drawer) {
+            pageBar.visibility = View.GONE
+            return
+        }
         val policy = LauncherPageIndicatorPolicy
         val parent = pageBar.parent as? LinearLayout
         if (parent != null) {
@@ -1457,16 +1489,6 @@ class LauncherActivity : Activity() {
         val size = if (drawer) 14f else appearance.pageIndicatorSize.toFloat()
         if (pageIndicator.textSize != android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)) {
             pageIndicator.textSize = size
-        }
-        if (horizontalDrawer()) {
-            val pages = LauncherGridPolicy.pageCount(adapter.drawerResults.size, drawerPageSize)
-            pageBar.visibility = View.VISIBLE
-            val circular = appearance.drawerLoop && pages > 1
-            previousPage.isEnabled = (drawerPage > 0 || circular) && localDrag == null
-            nextPage.isEnabled = (drawerPage < pages - 1 || circular) && localDrag == null
-            pageIndicator.text = "${drawerPage + 1}/$pages"
-            pageIndicator.contentDescription = "Página ${drawerPage + 1} de $pages; grade $gridColumns por ${drawerRowLayout?.rows ?: 1}; índice alfabético"
-            return
         }
         val count = favorites.pageCount()
         val current = favorites.page()
@@ -2645,7 +2667,10 @@ class LauncherActivity : Activity() {
             val dateText = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
             if (date.text.toString() != dateText) date.text = dateText
         }
-        if (energyDialog == null && !batteryVisible()) return
+        if (energyDialog == null && !batteryVisible()) { lastBatteryRefresh = null; return }
+        val now = SystemClock.elapsedRealtime()
+        if (!forceBattery && !LauncherRefreshPolicy.due(lastBatteryRefresh, now, LauncherRefreshPolicy.BATTERY_MS)) return
+        lastBatteryRefresh = now
         val snapshot = runCatching {
             if (forceBattery) BatteryReader.snapshot(this) else BatteryReader.sharedSnapshot(this)
         }.getOrNull()
@@ -2668,6 +2693,7 @@ class LauncherActivity : Activity() {
             if (energyDialog === panel) { energyDialog = null; restartTelemetry() }
         }
         panel.show()
+        lastBatteryRefresh = null
         restartTelemetry()
     }
 
@@ -2716,7 +2742,7 @@ class LauncherActivity : Activity() {
             caption.maxLines = plan?.lines ?: 2
             if (app == null) {
                 // Invalidate asynchronous icon binding before recycling a tile into a vacant cell.
-                image.tag = null
+                icons.unbind(image)
                 val logical = logicalPosition(position)
                 val vacant = logical >= 0 && cellComponents.getOrNull(logical) == null
                 image.setImageDrawable(null)

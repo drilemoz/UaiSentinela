@@ -39,6 +39,13 @@ internal object LauncherExternalWidgetPolicy {
             (returnedId == null || returnedId == state.pending) &&
             ((request == REQUEST_BIND && state.stage == Stage.BIND) ||
              (request == REQUEST_CONFIG && state.stage == Stage.CONFIG))
+    enum class ResultAction { IGNORE, CANCEL, ADVANCE }
+    fun resultAction(state: State, request: Int, returnedId: Int?, success: Boolean): ResultAction =
+        if (!accepts(state, request, returnedId)) ResultAction.IGNORE
+        else if (success) ResultAction.ADVANCE else ResultAction.CANCEL
+    /** Preserve one host view per known ID/provider across position and size changes. */
+    fun reuseView(previousProvider: String?, currentProvider: String?, hasView: Boolean): Boolean =
+        hasView && previousProvider != null && previousProvider == currentProvider
     fun activate(state: State): State {
         require(state.valid() && state.pending > 0)
         return state.copy(active = state.pending, pending = NONE, stage = Stage.NONE)

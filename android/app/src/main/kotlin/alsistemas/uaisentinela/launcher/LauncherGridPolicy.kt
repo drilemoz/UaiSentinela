@@ -119,6 +119,14 @@ internal object LauncherGridPolicy {
             else (budget - line * lines - pad * 2).coerceIn(small, i)
         return DrawerRows(target, maxOf(budget, minimum(size, lines)), size, lines, pad)
     }
+    /** Search scrolls vertically. Keep the chosen icon size and two full label lines
+     * independent of the keyboard height; no page capacity calculation is needed. */
+    fun searchRows(icon: Int, lineHeight: Int, padding: Int, minTouch: Int): DrawerRows {
+        val i = icon.coerceAtLeast(1)
+        val pad = padding.coerceAtLeast(0)
+        val h = maxOf(minTouch.coerceAtLeast(1), i + lineHeight.coerceAtLeast(1) * 2 + pad * 2)
+        return DrawerRows(1, h, i, 2, pad)
+    }
     fun pageCount(total: Int, size: Int) = ((total.coerceAtLeast(0) + size.coerceAtLeast(1) - 1) / size.coerceAtLeast(1)).coerceAtLeast(1)
     fun validPack(value: String) = value.isEmpty() || (value.length <= 255 && value.split('.').size >= 2 && value.split('.').all { part -> part.isNotEmpty() && part.first().isLetter() && part.all { it.isLetterOrDigit() || it == '_' } })
 }

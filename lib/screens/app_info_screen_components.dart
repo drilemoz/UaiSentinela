@@ -80,9 +80,39 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release500 = _ReleaseCard(
+          version: '1.0.500',
+          current: true,
+          changes: [
+            'Antecipação de ícones e cache adaptativo, sem ícone genérico durante a carga normal.',
+            'Gaveta sem indicador de páginas; navegação lateral e índice alfabético preservados.',
+            'Pesquisa vertical com ícones e rótulos em tamanho fixo; SDK 36 e integração AL Sistemas mantidos.',
+          ],
+        );
+
+const _release499 = _ReleaseCard(
+          version: '1.0.499',
+          current: false,
+          changes: [
+            'Sete modelos digitais de relógio, novas fontes e prévia em tempo real.',
+            'Preserva views de widgets vinculados e oferece recuperação de configuração e carregamento.',
+            'Ignora resultados de widgets com ID divergente; SDK 36 e integração AL Sistemas mantidos.',
+          ],
+        );
+
+const _release498 = _ReleaseCard(
+          version: '1.0.498',
+          current: false,
+          changes: [
+            'Cancela carregamentos obsoletos de ícones e libera a thread ociosa.',
+            'Reduz consultas repetidas do catálogo e respeita a cadência da bateria.',
+            'Atualiza miniaturas ao retornar e reduz retenção de pacotes; SDK 36 e integração AL Sistemas mantidos.',
+          ],
+        );
+
 const _release497 = _ReleaseCard(
           version: '1.0.497',
-          current: true,
+          current: false,
           changes: [
             'Pastas com miniaturas de até quatro aplicativos e contador de atalhos.',
             'Abertura em grade com busca, animação discreta e opção de lista.',
