@@ -1,4 +1,21 @@
-# Arquitetura — Uai Sentinela 1.0.508+508
+# Arquitetura — Uai Sentinela 1.0.510+510
+
+## 1.0.510+510 — Mapas e correções do build 63
+
+- Correção do teste preventivo de navegação do build 63, preservando os dois observadores.
+- Widget opcional Mapas e localização abre o mapa compartilhado sem iniciar GPS na HOME.
+- Bússola indisponível: orientação de reserva e suspensão de novas tentativas na sessão; HTTP 503: intervalo automático de dez minutos.
+- Liberação do cache de pesquisa da gaveta sob pressão de memória em segundo plano.
+
+[Notas](RELEASE-1.0.510.md) · [Validação](VALIDATION-1.0.510.md)
+
+## 1.0.509+509 — Recursos compartilhados do celular
+
+- Widget de memória e armazenamento mostra percentual em uso, espaço livre e capacidade total.
+- Toque em Memória e armazenamento para abrir Meu celular; Tempo ligado abre Saúde do sistema.
+- Leituras compartilhadas são renovadas ao retornar à HOME, sem novos serviços ou temporizadores.
+
+[Notas](RELEASE-1.0.509.md) · [Validação](VALIDATION-1.0.509.md)
 
 ## 1.0.508+508 — Energia compartilhada na HOME
 

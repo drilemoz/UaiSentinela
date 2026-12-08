@@ -338,6 +338,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
   double? _customFollowZoom;
   DateTime? _lastFollowCameraPointAt;
   StreamSubscription<MapCompassReading>? _compassSubscription;
+  bool _compassUnavailable = false;
   final ValueNotifier<int> _compassPanelTick = ValueNotifier<int>(0);
   final ValueNotifier<int> _telemetryPanelTick = ValueNotifier<int>(0);
   MapCompassReading? _compassReading;
@@ -439,6 +440,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
 
   void _startCompassListener() {
     if (!_appActive) return;
+    if (_compassUnavailable) return;
     _compassSubscription ??= _compass.readings().listen(
       _onCompassReading,
       onError: _onCompassError,
@@ -1543,6 +1545,16 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
   }
 
   void _onCompassError(Object error, StackTrace stackTrace) {
+    if (!mounted) return;
+    _compassReading = null;
+    _smoothedSensorHeading = null;
+    if (error is PlatformException && error.code == 'compass_unavailable') {
+      if (_compassUnavailable) return;
+      _compassUnavailable = true;
+      final subscription = _compassSubscription;
+      _compassSubscription = null;
+      if (subscription != null) unawaited(subscription.cancel());
+    }
     unawaited(
       _logs.recordException(
         source: 'Mapa / Bússola',

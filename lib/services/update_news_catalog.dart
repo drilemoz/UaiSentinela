@@ -7,15 +7,16 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.508', build: 508);
+      AppBuildVersion(version: '1.0.510', build: 510);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.508', build: 508),
+      version: AppBuildVersion(version: '1.0.510', build: 510),
       changes: <String>[
-        'Widget opcional Energia e autonomia na HOME, inclusive no modo desktop.',
-        'Painel rápido, widget e resumo compartilham uma leitura real e o ciclo de atualização de 15 segundos.',
-        'Diagnóstico da origem da corrente e acesso ao painel sem criar outro serviço ou histórico.',
+        'Correção do teste preventivo de navegação do build 63, preservando os dois observadores.',
+        'Widget opcional Mapas e localização abre o mapa compartilhado sem iniciar GPS na HOME.',
+        'Bússola indisponível: orientação de reserva e suspensão de novas tentativas na sessão; HTTP 503: intervalo automático de dez minutos.',
+        'Liberação do cache de pesquisa da gaveta sob pressão de memória em segundo plano.',
       ],
     ),
   ]);

@@ -1,6 +1,7 @@
 from tool.release_version_checks import current_release, version_only, catalog_reference, current_build
 """Contratos da trilha de UI 319: não substituem Flutter/Android compilados."""
 import unittest
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,7 +14,10 @@ def source(path):
 class UiDiagnostics319(unittest.TestCase):
     def test_capture_in_material_app(self):
         app = source('lib/app/app.dart')
-        self.assertIn('navigatorObservers: [DiagnosticRouteObserver.instance]', app)
+        observers = re.search(r'navigatorObservers\s*:\s*\[([^]]*)\]', app)
+        self.assertIsNotNone(observers)
+        self.assertIn('DiagnosticRouteObserver.instance', observers.group(1))
+        self.assertIn('_moduleNavigation', observers.group(1))
         self.assertIn('builder: (context, child) => DiagnosticUiInteractionCapture(', app)
         observer = source('lib/services/diagnostic_route_observer.dart')
         for method in ['didPush(', 'didPop(', 'didRemove(', 'didReplace(']:

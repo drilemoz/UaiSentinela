@@ -27,5 +27,9 @@ fun main() {
     verify(energy.widget == HomeWidget.ENERGY && energy.visible)
     verify(energy.shortcuts == listOf(HomeShortcut.ENERGY))
     verify(LauncherWidgetPolicy.decode(energy.widget.id, LauncherWidgetPolicy.encode(energy)) == energy)
+    val maps = LauncherWidgetPolicy.decode("maps", "module_maps")
+    verify(maps.widget == HomeWidget.MAPS && maps.visible)
+    verify(maps.shortcuts == listOf(HomeShortcut.MAPS))
+    verify(LauncherWidgetPolicy.decode(maps.widget.id, LauncherWidgetPolicy.encode(maps)) == maps)
     println("$count verificações LauncherWidgetPolicy aprovadas")
 }

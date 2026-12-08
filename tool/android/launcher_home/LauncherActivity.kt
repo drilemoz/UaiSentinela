@@ -387,6 +387,7 @@ class LauncherActivity : Activity() {
             widgetStrip.render(widgetConfig, drawer)
         }
         lastBatteryRefresh = null
+        widgetStrip.invalidateReading()
         restartTelemetry()
         loadApps()
         updates.onResume()
@@ -917,6 +918,7 @@ class LauncherActivity : Activity() {
             AppDiagnostics.launcherStage("trimMemory:$level")
             if (::icons.isInitialized) icons.trim(level)
             if (::externalWidget.isInitialized) externalWidget.trimPreviews(level)
+            if (!active && level >= LauncherMemoryPolicy.BACKGROUND) drawerResultCache.clear()
             // Displayed bitmaps stay valid; in-flight loads respect the reduced budget.
         }
     }

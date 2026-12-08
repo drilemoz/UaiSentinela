@@ -43,8 +43,14 @@ internal class LauncherWidgetStrip(
             widgetText = null
             if (config.widget != HomeWidget.NONE) {
                 val energy = config.widget == HomeWidget.ENERGY
-                widgetText = tile(config.widget.label, energy).also {
+                val device = config.widget == HomeWidget.DEVICE
+                val uptime = config.widget == HomeWidget.UPTIME
+                val maps = config.widget == HomeWidget.MAPS
+                widgetText = tile(config.widget.label, energy || device || uptime || maps).also {
                     if (energy) it.setOnClickListener { onEnergy() }
+                    if (device) it.setOnClickListener { onModule(LauncherModule.DEVICE) }
+                    if (uptime) it.setOnClickListener { onModule(LauncherModule.HEALTH) }
+                    if (maps) it.setOnClickListener { onModule(LauncherModule.MAPS) }
                     addTile(it)
                 }
             }
@@ -92,8 +98,12 @@ internal class LauncherWidgetStrip(
     private fun refreshInterval(): Long? = if (view.visibility != View.VISIBLE || widgetText == null) null else when (config.widget) {
         HomeWidget.DEVICE -> LauncherRefreshPolicy.DEVICE_MS
         HomeWidget.UPTIME -> LauncherRefreshPolicy.UPTIME_MS
+        HomeWidget.MAPS -> null
         HomeWidget.NONE, HomeWidget.ENERGY -> null
     }
+
+    /** Refresh on returning to HOME without another timer. */
+    fun invalidateReading() { lastRefresh = null }
 
     fun refreshDelay(): Long? = refreshInterval()?.let {
         LauncherRefreshPolicy.remaining(lastRefresh, SystemClock.elapsedRealtime(), it)
@@ -110,6 +120,7 @@ internal class LauncherWidgetStrip(
         val value = when (config.widget) {
             HomeWidget.DEVICE -> deviceText()
             HomeWidget.UPTIME -> "Tempo ligado\n${LauncherWidgetPolicy.uptimeLabel(SystemClock.elapsedRealtime())}"
+            HomeWidget.MAPS -> config.widget.label
             HomeWidget.NONE, HomeWidget.ENERGY -> ""
         }
         if (target.text.toString() != value) target.text = value
@@ -117,11 +128,9 @@ internal class LauncherWidgetStrip(
 
     private fun deviceText(): String {
         val resources = SharedDeviceResources.snapshot(activity)
-        val available = resources.availableMemory
-        val total = resources.totalMemory
-        val ram = if (available != null && total != null) "${size(available)} / ${size(total)}" else "indisponível"
-        val storage = resources.availableStorage?.let(::size) ?: "indisponível"
-        return "RAM disponível: $ram\nEspaço interno disponível: $storage"
+        val ram = LauncherResourceReading(resources.availableMemory, resources.totalMemory)
+        val storage = LauncherResourceReading(resources.availableStorage, resources.totalStorage)
+        return "${ram.summary("RAM", ::size)}\n${storage.summary("Espaço interno", ::size)}"
     }
 
     private fun size(bytes: Long) = Formatter.formatShortFileSize(activity, bytes)

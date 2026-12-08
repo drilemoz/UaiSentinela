@@ -78,9 +78,30 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release510 = _ReleaseCard(
+          version: '1.0.510',
+          current: true,
+          changes: [
+            'Correção do teste preventivo de navegação do build 63, preservando os dois observadores.',
+            'Widget opcional Mapas e localização abre o mapa compartilhado sem iniciar GPS na HOME.',
+            'Bússola indisponível: orientação de reserva e suspensão de novas tentativas na sessão; HTTP 503: intervalo automático de dez minutos.',
+            'Liberação do cache de pesquisa da gaveta sob pressão de memória em segundo plano.',
+          ],
+        );
+
+const _release509 = _ReleaseCard(
+          version: '1.0.509',
+          current: false,
+          changes: [
+            'Widget de memória e armazenamento mostra percentual em uso, espaço livre e capacidade total.',
+            'Toque em Memória e armazenamento para abrir Meu celular; Tempo ligado abre Saúde do sistema.',
+            'Leituras compartilhadas são renovadas ao retornar à HOME, sem novos serviços ou temporizadores.',
+          ],
+        );
+
 const _release508 = _ReleaseCard(
           version: '1.0.508',
-          current: true,
+          current: false,
           changes: [
             'Widget opcional Energia e autonomia na HOME, inclusive no modo desktop.',
             'Painel rápido, widget e resumo compartilham uma leitura real e o ciclo de atualização de 15 segundos.',

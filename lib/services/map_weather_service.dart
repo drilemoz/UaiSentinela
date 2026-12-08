@@ -40,6 +40,7 @@ class MapWeatherService extends ChangeNotifier {
   bool _loading = false;
   String? _lastError;
   DateTime? _lastAttemptAt;
+  DateTime? _retryAutomaticAfter;
   double? _activeLatitude;
   double? _activeLongitude;
   MapWeatherOnlineData? _onlineCache;
@@ -117,6 +118,11 @@ class MapWeatherService extends ChangeNotifier {
       _recomputeSnapshot();
       return;
     }
+    final retryAfter = _retryAutomaticAfter;
+    if (!force && retryAfter != null && now.isBefore(retryAfter)) {
+      _recomputeSnapshot();
+      return;
+    }
     final lastAttempt = _lastAttemptAt;
     if (!force &&
         lastAttempt != null &&
@@ -134,9 +140,13 @@ class MapWeatherService extends ChangeNotifier {
     try {
       final cacheValue = await _fetchOnline(latitude, longitude);
       _onlineCache = cacheValue;
+      _retryAutomaticAfter = null;
       await _persistCache(cacheValue);
     } catch (error, stackTrace) {
       _lastError = _friendlyError(error);
+      if (error is HttpException && error.message == 'HTTP 503') {
+        _retryAutomaticAfter = DateTime.now().add(const Duration(minutes: 10));
+      }
       unawaited(
         _logs.recordException(
           source: 'Mapa / Clima',
@@ -238,7 +248,7 @@ class MapWeatherService extends ChangeNotifier {
       ..connectionTimeout = const Duration(seconds: 5);
     final request = await client.getUrl(uri);
     request.headers.set('accept', 'application/json');
-    request.headers.set('user-agent', 'UaiSentinela/1.0.508 (weather)');
+    request.headers.set('user-agent', 'UaiSentinela/1.0.510 (weather)');
     final response = await request.close().timeout(const Duration(seconds: 8));
     final body = await utf8.decoder
         .bind(response)
@@ -659,7 +669,12 @@ class MapWeatherService extends ChangeNotifier {
   static String _friendlyError(Object error) {
     if (error is SocketException) return 'Sem conexão com o serviço de clima.';
     if (error is TimeoutException) return 'Tempo limite ao consultar o clima.';
-    if (error is HttpException) return error.message;
+    if (error is HttpException) {
+      if (error.message == 'HTTP 503') {
+        return 'Serviço de clima temporariamente indisponível (HTTP 503).';
+      }
+      return error.message;
+    }
     if (error is FormatException) return error.message;
     return 'Falha ao atualizar o clima online.';
   }
