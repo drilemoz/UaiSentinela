@@ -53,9 +53,7 @@ class _AboutPanel extends StatelessWidget {
             title: const Text('Verificar atualizações'),
             subtitle: const Text('GitHub Releases · consultar, baixar e instalar com confirmação'),
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => sharedModuleScreen(SharedModule.updates),
-              ),
+              sharedScreenRoute(sharedModuleScreen(SharedModule.updates)),
             ),
           ),
           const Divider(height: 28),
@@ -80,9 +78,39 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release508 = _ReleaseCard(
+          version: '1.0.508',
+          current: true,
+          changes: [
+            'Widget opcional Energia e autonomia na HOME, inclusive no modo desktop.',
+            'Painel rápido, widget e resumo compartilham uma leitura real e o ciclo de atualização de 15 segundos.',
+            'Diagnóstico da origem da corrente e acesso ao painel sem criar outro serviço ou histórico.',
+          ],
+        );
+
+const _release507 = _ReleaseCard(
+          version: '1.0.507',
+          current: false,
+          changes: [
+            'Atalhos reconhecem módulos já abertos pelo launcher ou pela navegação interna.',
+            'Telas abertas são preservadas; módulos cobertos não são duplicados nem fecham edições automaticamente.',
+            'A pilha acompanha abertura, retorno, remoção e substituição de telas, mantendo as permissões existentes.',
+          ],
+        );
+
+const _release506 = _ReleaseCard(
+          version: '1.0.506',
+          current: false,
+          changes: [
+            'Personalize os nomes e ícones dos módulos do Sentinela, sem alterar suas funções.',
+            'Use imagens pessoais, ícones de referência ou pacotes instalados; restaure o ícone original quando desejar.',
+            'A pesquisa reconhece o nome original e o personalizado; a gaveta, HOME, pastas e dock compartilham a mesma aparência.',
+          ],
+        );
+
 const _release505 = _ReleaseCard(
           version: '1.0.505',
-          current: true,
+          current: false,
           changes: [
             'Corrigida a altura das células ao abrir a gaveta de aplicativos, antes de exibir a primeira página.',
             'A grade normal é recalculada após o layout definitivo; a pesquisa mantém seu próprio espaçamento.',

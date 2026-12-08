@@ -19,7 +19,7 @@ internal object LauncherModuleTiles {
         LauncherModuleCatalog.resolveShortcut(packageName, component.packageName, component.className)
 
     fun searchTerms(app: LauncherApp): String = app.module?.let {
-        "Sentinela ${it.id} ${it.description} ${it.group.label}"
+        "Sentinela ${it.id} ${it.label} ${it.description} ${it.group.label}"
     } ?: app.component.packageName
 
     fun icon(entry: ModuleEntry): Int = when (entry) {

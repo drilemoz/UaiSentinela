@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'launcher_module_routes.dart';
+import 'launcher_module_navigation.dart';
 
 import '../core/uaisentinela_design.dart';
 import '../screens/access_guide_screen.dart';
@@ -46,7 +47,7 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
   bool _moduleReady = false;
   bool _checkingModule = false;
   bool _moduleCheckAgain = false;
-  MaterialPageRoute<void>? _moduleRoute;
+  final _moduleNavigation = LauncherModuleNavigation();
 
   void _enableModuleRequests() {
     _moduleReady = true;
@@ -92,21 +93,20 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
         await _acknowledgeModule(token);
         return;
       }
-      final name = 'launcher-module/$id';
-      if (_moduleRoute?.isCurrent == true && _moduleRoute?.settings.name == name) {
+      final name = launcherModuleRouteName(id);
+      final presence = _moduleNavigation.presence(name);
+      if (presence != ModuleRoutePresence.absent) {
+        if (presence == ModuleRoutePresence.covered) {
+          ScaffoldMessenger.maybeOf(navigator.context)?.showSnackBar(
+            const SnackBar(content: Text('Módulo já aberto. Use Voltar para retornar sem perder alterações.')),
+          );
+        }
         await _acknowledgeModule(token);
         return;
       }
-      final route = MaterialPageRoute<void>(
-        settings: RouteSettings(name: name),
-        builder: (_) => screen,
-      );
+      final route = sharedScreenRoute(screen);
       // Keep the existing stack, including any unsaved editor state.
-      final popped = navigator.push<void>(route);
-      _moduleRoute = route;
-      unawaited(popped.then<void>((_) {
-        if (identical(_moduleRoute, route)) _moduleRoute = null;
-      }));
+      unawaited(navigator.push<void>(route));
       // A newer shortcut must survive acknowledgement of this one.
       await _acknowledgeModule(token);
     } on MissingPluginException {
@@ -189,7 +189,7 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
       service.dismiss(release);
       if (open == true && mounted) {
         _navigatorKey.currentState?.push(
-          MaterialPageRoute<void>(builder: (_) => sharedModuleScreen(SharedModule.updates)),
+          sharedScreenRoute(sharedModuleScreen(SharedModule.updates)),
         );
       }
     } catch (_) {
@@ -211,7 +211,7 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
         debugShowCheckedModeBanner: false,
         title: 'Uai Sentinela',
         navigatorKey: _navigatorKey,
-        navigatorObservers: [DiagnosticRouteObserver.instance],
+        navigatorObservers: [DiagnosticRouteObserver.instance, _moduleNavigation],
         builder: (context, child) => DiagnosticUiInteractionCapture(
           child: child ?? const SizedBox.shrink(),
         ),

@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'package:flutter/material.dart';
 
 import '../screens/error_center_screen.dart';
@@ -36,7 +37,7 @@ class _ErrorCenterButtonState extends State<ErrorCenterButton> {
       tooltip: 'Diagnóstico',
       onPressed: () {
         Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const ErrorCenterScreen()),
+          sharedScreenRoute(const ErrorCenterScreen()),
         );
       },
       icon: Badge(

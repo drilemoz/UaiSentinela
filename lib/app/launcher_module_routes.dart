@@ -24,3 +24,23 @@ Widget? launcherModuleScreen(String? id) => switch (id) {
   'updates' => sharedModuleScreen(SharedModule.updates),
   _ => null,
 };
+
+/// Stable route names for the shared module screens, independent of entry point.
+String launcherModuleRouteName(String id) => 'launcher-module/$id';
+
+String? launcherModuleIdForScreen(Widget screen) => switch (screen) {
+  MonitorConnectScreen() => 'monitor',
+  MapWorkspaceShell() => 'maps',
+  TripPlanningScreen() => 'trips',
+  EventsScreen() => 'history',
+  SettingsScreen() => 'settings',
+  _ => sharedModuleIdForScreen(screen)?.name,
+};
+
+MaterialPageRoute<void> sharedScreenRoute(Widget screen) {
+  final id = launcherModuleIdForScreen(screen);
+  return MaterialPageRoute<void>(
+    settings: RouteSettings(name: id == null ? null : launcherModuleRouteName(id)),
+    builder: (_) => screen,
+  );
+}

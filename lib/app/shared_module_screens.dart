@@ -21,3 +21,14 @@ Widget sharedModuleScreen(SharedModule module) => switch (module) {
   SharedModule.updates => const GitHubUpdatesScreen(),
   SharedModule.device => const MeuCelularScreen(),
 };
+
+SharedModule? sharedModuleIdForScreen(Widget screen) => switch (screen) {
+  AppearanceSettingsScreen() => SharedModule.appearance,
+  StorageBackupScreen() => SharedModule.backup,
+  ErrorCenterScreen() => SharedModule.diagnostics,
+  SystemHealthScreen() => SharedModule.health,
+  MultiCameraScreen() => SharedModule.cameras,
+  GitHubUpdatesScreen() => SharedModule.updates,
+  MeuCelularScreen() => SharedModule.device,
+  _ => null,
+};

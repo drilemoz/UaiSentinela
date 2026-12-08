@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -2955,6 +2956,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
       final routeCandidates = preview ? _previewCandidates : _bikeTripCandidates;
       final result = await Navigator.of(context).push<BikeTripEditorResult>(
         MaterialPageRoute<BikeTripEditorResult>(
+          settings: RouteSettings(name: launcherModuleRouteName('trips')),
           builder: (_) => TripPlanningScreen(
             initialTrip: draft.copyWith(places:
               (existing != null && existing.places.isNotEmpty)

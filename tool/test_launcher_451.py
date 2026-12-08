@@ -18,5 +18,5 @@ class Grid451(unittest.TestCase):
         s=(L/'LauncherIconPack.kt').read_text()
         self.assertIn('getResourcesForApplication',s)
         self.assertIn('appfilter.xml',s)
-        self.assertIn('pack?.drawable(component) ?: runCatching { pm.getActivityIcon(component) }.getOrElse { original(component) }',(L/'LauncherIcons.kt').read_text())
+        self.assertIn('pack?.drawable(component) ?: original(component)',(L/'LauncherIcons.kt').read_text())
         self.assertIn('com.novalauncher.THEME',(R/'tool/AndroidManifest.xml').read_text())

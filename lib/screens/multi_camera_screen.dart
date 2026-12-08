@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -354,7 +355,7 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
   void _openSettings() {
     AutomaticDiagnosticsService.instance.recordUiAction('cameras', 'abrir_configuracoes');
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+      sharedScreenRoute(const SettingsScreen()),
     );
   }
 

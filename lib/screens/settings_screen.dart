@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -21,7 +22,7 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   void _push(BuildContext context, Widget screen) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    Navigator.of(context).push(sharedScreenRoute(screen));
   }
 
   void _openInfo(BuildContext context, AppInfoSection section) {

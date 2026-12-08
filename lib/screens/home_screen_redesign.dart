@@ -12,14 +12,14 @@ extension _HomeRedesign on _HomeScreenState {
 
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+      sharedScreenRoute(const SettingsScreen()),
     );
     if (mounted) await _loadSettings();
   }
 
   void _openScreen(Widget screen) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => screen),
+      sharedScreenRoute(screen),
     );
   }
 

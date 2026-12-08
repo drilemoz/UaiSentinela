@@ -23,6 +23,8 @@ internal class LauncherEnergyReading(private val snapshot: Map<String, Any?>?) {
         }
     val summary: String get() = listOfNotNull(percent?.let { "$it%" }, temperature?.let { format(it, "%.1f °C") },
         current?.let { format(it, "%+.0f mA") }).joinToString(" · ").ifBlank { "Sem leitura" }
+    val widgetSummary: String get() = "Energia · $summary\n" +
+        (power?.let { "${format(it, "%+.2f W")} · " } ?: "") + estimate
     val flow: String get() = when {
         current == null -> "Fluxo desconhecido"
         current > 0 -> "Entrada líquida"
@@ -46,5 +48,6 @@ internal class LauncherEnergyReading(private val snapshot: Map<String, Any?>?) {
             else -> "Indisponível"
         }
     )
+    val sensorDiagnostic: String? get() = (snapshot?.get("currentDiagnostic") as? String)?.takeIf { it.isNotBlank() }
     val warning: String? get() = snapshot?.get("currentWarning") as? String
 }

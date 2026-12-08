@@ -28,6 +28,7 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
     private val heading = label(28f, design.primary).apply { setTypeface(typeface, Typeface.BOLD) }
     private val rows = List(10) { label(15f, design.text) }
     private val warning = label(13f, design.muted)
+    private val diagnostic = label(12f, design.muted)
     private val note = label(12f, design.muted).apply {
         text = "A potência é líquida no terminal da bateria, não a produção do painel solar. A previsão varia conforme o consumo."
     }
@@ -96,6 +97,8 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
         heading.text = reading.percent?.let { "$it%" } ?: "Sem leitura"
         heading.setTextColor(if ((reading.current ?: 0.0) > 0) design.green else design.primary)
         rows.zip(reading.details).forEach { (view, item) -> view.text = "${item.first}: ${item.second}" }
+        diagnostic.text = reading.sensorDiagnostic.orEmpty()
+        diagnostic.visibility = if (reading.sensorDiagnostic == null) View.GONE else View.VISIBLE
         warning.text = reading.warning.orEmpty()
         warning.visibility = if (reading.warning.isNullOrBlank()) View.GONE else View.VISIBLE
         updated.text = timestamp?.let { "Leitura: ${DateFormat.getTimeFormat(body.context).format(Date(it))} · atualização a cada 15 s" } ?: "Leitura indisponível · atualização a cada 15 s"

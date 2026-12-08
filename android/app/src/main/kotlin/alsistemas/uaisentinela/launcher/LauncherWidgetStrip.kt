@@ -42,7 +42,11 @@ internal class LauncherWidgetStrip(
             row.removeAllViews()
             widgetText = null
             if (config.widget != HomeWidget.NONE) {
-                widgetText = tile(config.widget.label, false).also { addTile(it) }
+                val energy = config.widget == HomeWidget.ENERGY
+                widgetText = tile(config.widget.label, energy).also {
+                    if (energy) it.setOnClickListener { onEnergy() }
+                    addTile(it)
+                }
             }
             config.shortcuts.forEach { shortcut ->
                 val tile = tile(shortcut.label, true)
@@ -74,10 +78,21 @@ internal class LauncherWidgetStrip(
         })
     }
 
+    fun energyVisible(): Boolean = view.visibility == View.VISIBLE &&
+        config.widget == HomeWidget.ENERGY && widgetText != null
+
+    /** The activity supplies the same sample used by the quick panel and dashboard. */
+    fun renderEnergy(reading: LauncherEnergyReading) {
+        if (!energyVisible()) return
+        val target = widgetText ?: return
+        val value = reading.widgetSummary
+        if (target.text.toString() != value) target.text = value
+    }
+
     private fun refreshInterval(): Long? = if (view.visibility != View.VISIBLE || widgetText == null) null else when (config.widget) {
         HomeWidget.DEVICE -> LauncherRefreshPolicy.DEVICE_MS
         HomeWidget.UPTIME -> LauncherRefreshPolicy.UPTIME_MS
-        HomeWidget.NONE -> null
+        HomeWidget.NONE, HomeWidget.ENERGY -> null
     }
 
     fun refreshDelay(): Long? = refreshInterval()?.let {
@@ -95,7 +110,7 @@ internal class LauncherWidgetStrip(
         val value = when (config.widget) {
             HomeWidget.DEVICE -> deviceText()
             HomeWidget.UPTIME -> "Tempo ligado\n${LauncherWidgetPolicy.uptimeLabel(SystemClock.elapsedRealtime())}"
-            HomeWidget.NONE -> ""
+            HomeWidget.NONE, HomeWidget.ENERGY -> ""
         }
         if (target.text.toString() != value) target.text = value
     }

@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -1010,7 +1011,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
       }
       _notify('Prévia preparada. No mapa, abra “Rota salva” para visualizar.');
       await Navigator.push<void>(context,
-        MaterialPageRoute<void>(builder: (_) => MapWorkspaceShell(
+        MaterialPageRoute<void>(settings: RouteSettings(name: launcherModuleRouteName('maps')), builder: (_) => MapWorkspaceShell(
           initialFocusPoint: focusPoint,
           initialSavedRoute: SavedBikeRoute(
             target: MapNavigationTarget(
@@ -2002,7 +2003,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
       IconButton(
         tooltip: 'Abrir mapas e downloads offline',
         onPressed: () => Navigator.push<void>(context,
-          MaterialPageRoute<void>(builder: (_) => const MapWorkspaceShell())),
+          sharedScreenRoute(const MapWorkspaceShell())),
         icon: const Icon(Icons.map_rounded),
       ),
     ]),

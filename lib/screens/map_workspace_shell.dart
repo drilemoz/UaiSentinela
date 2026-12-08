@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -60,7 +61,7 @@ class _MapWorkspaceShellState extends State<MapWorkspaceShell> {
     setState(() => _toolVisible = true);
     try {
       await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (_) => destination),
+        sharedScreenRoute(destination),
       );
     } finally {
       if (mounted) setState(() => _toolVisible = false);

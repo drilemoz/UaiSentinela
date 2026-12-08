@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -101,7 +102,7 @@ class _EventsScreenState extends State<EventsScreen> {
 
   void _openSettings() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+      sharedScreenRoute(const SettingsScreen()),
     );
   }
 

@@ -13,7 +13,7 @@ class ModulesDrawer503(unittest.TestCase):
         self.assertIn('LauncherModuleCatalog.shortcutClass(context.packageName, entry)', apps)
         self.assertIn('entry.label, entry)', apps)
         self.assertIn('appsByComponent = displayed.associateBy', activity)
-        self.assertIn('+ LauncherModuleTiles.entries(this))', activity)
+        self.assertIn('apps + LauncherModuleTiles.entries(this)' , activity)
         self.assertNotIn('LauncherModuleTiles', apps.split('internal object LauncherApps {')[1])
     def test_dispatch_and_long_press(self):
         activity = (L/'LauncherActivity.kt').read_text()
@@ -29,10 +29,10 @@ class ModulesDrawer503(unittest.TestCase):
     def test_search_and_local_icons(self):
         apps = (L/'LauncherApps.kt').read_text()
         activity = (L/'LauncherActivity.kt').read_text()
-        self.assertIn('Sentinela ${it.id} ${it.description} ${it.group.label}', apps)
+        self.assertIn('Sentinela ${it.id} ${it.label} ${it.description} ${it.group.label}', apps)
         self.assertIn('LauncherModuleTiles::searchTerms', activity)
-        self.assertIn('icons.unbind(image)\n                image.setImageResource(LauncherModuleTiles.icon(module))', activity)
-        self.assertIn('else icons.bind(tile.getChildAt(0) as ImageView, app.component)', activity)
+        self.assertIn('icons.bind(image, app.component)', activity)
+        self.assertIn('useLocalModuleIcon', (L/'LauncherIcons.kt').read_text())
         self.assertEqual(apps.count('-> android.R.drawable.'), 14)
     def test_bootstrap_mirrors(self):
         for name in ('LauncherApps.kt','LauncherActivity.kt'):

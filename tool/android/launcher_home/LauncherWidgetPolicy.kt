@@ -2,7 +2,7 @@ package alsistemas.uaisentinela.launcher
 
 /** Stable persisted IDs, independent of translated labels and Android APIs. */
 internal enum class HomeWidget(val id: String, val label: String) {
-    NONE("none", "Nenhum"), DEVICE("device", "Memória e armazenamento"), UPTIME("uptime", "Tempo ligado")
+    NONE("none", "Nenhum"), DEVICE("device", "Memória e armazenamento"), UPTIME("uptime", "Tempo ligado"), ENERGY("energy", "Energia e autonomia")
 }
 
 internal enum class HomeShortcut(val id: String, val label: String, val module: LauncherModule? = null) {

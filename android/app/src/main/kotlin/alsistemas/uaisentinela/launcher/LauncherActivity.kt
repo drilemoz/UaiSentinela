@@ -244,7 +244,7 @@ class LauncherActivity : Activity() {
     private fun batteryVisible() = !drawer && !appearance.desktop && appearance.showBattery
     private var lastBatteryRefresh: Long? = null
     private fun telemetryDelay(): Long? = LauncherRefreshPolicy.nextDelay(
-        active, dashboardClockVisible(), batteryVisible() || energyDialog != null,
+        active, dashboardClockVisible(), batteryVisible() || energyDialog != null || widgetStrip.energyVisible(),
         widgetStrip.refreshDelay(), System.currentTimeMillis(),
         LauncherRefreshPolicy.remaining(lastBatteryRefresh, SystemClock.elapsedRealtime(), LauncherRefreshPolicy.BATTERY_MS))
 
@@ -386,6 +386,7 @@ class LauncherActivity : Activity() {
             widgetConfig = nextWidgets
             widgetStrip.render(widgetConfig, drawer)
         }
+        lastBatteryRefresh = null
         restartTelemetry()
         loadApps()
         updates.onResume()
@@ -1011,6 +1012,7 @@ class LauncherActivity : Activity() {
         externalWidget.setDrawer(drawer)
         filterApps()
         selectGridStart()
+        lastBatteryRefresh = null
         restartTelemetry()
     }
 
@@ -2298,7 +2300,7 @@ class LauncherActivity : Activity() {
 
     private fun refreshAppNames() {
         val collator = java.text.Collator.getInstance()
-        val displayed = (apps.map { it.copy(label = names.label(it)) } + LauncherModuleTiles.entries(this))
+        val displayed = (apps + LauncherModuleTiles.entries(this)).map { it.copy(label = names.label(it)) }
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
         appsByComponent = displayed.associateBy { it.component }
         // Both surfaces resolve the same stable keys; the installed-app catalog stays separate.
@@ -2311,13 +2313,13 @@ class LauncherActivity : Activity() {
             Toast.makeText(this, "Aguarde o carregamento dos aplicativos.", Toast.LENGTH_SHORT).show()
             return
         }
-        LauncherAppNamesDialog.show(this, design, apps.map { it.copy(label = names.label(it)) }) { app ->
+        LauncherAppNamesDialog.show(this, design, appsByComponent.values.toList()) { app ->
             renameApp(app)
         }
     }
 
     private fun renameApp(app: LauncherApp) {
-        if (apps.none { it.component == app.component }) return
+        if (app.component !in appsByComponent) return
         val ui = LauncherSettingsUi(this, design)
         val input = ui.textField("Nome do atalho").apply {
             setText(app.label); selectAll()
@@ -2338,7 +2340,8 @@ class LauncherActivity : Activity() {
 
     private fun iconTargetAvailable(target: ComponentName): Boolean =
         LauncherBackupPolicy.component(target.flattenToString()) &&
-            runCatching { packageManager.getActivityInfo(target, 0); true }.getOrDefault(false)
+            (LauncherModuleTiles.resolve(packageName, target) != null ||
+                runCatching { packageManager.getActivityInfo(target, 0); true }.getOrDefault(false))
 
     private fun iconChanged() {
         icons.clear()
@@ -2358,7 +2361,7 @@ class LauncherActivity : Activity() {
         if (packs.isEmpty()) { ui.help("Pacotes de ícones", "Nenhum pacote compatível instalado."); return }
         ui.choices("Escolher pacote de ícones", packs.map { it.second }) { index ->
             val pack = packs[index].first
-            ui.choices("Ícone do pacote", listOf("Ícone correspondente a este aplicativo", "Ícone de outro aplicativo")) { option ->
+            ui.choices("Ícone do pacote", listOf("Ícone correspondente a este atalho", "Ícone de outro aplicativo")) { option ->
                 fun select(source: ComponentName) {
                     val ticket = ++iconEditGeneration
                     worker.execute {
@@ -2384,13 +2387,13 @@ class LauncherActivity : Activity() {
         val ui = LauncherSettingsUi(this, design)
         val current = iconOverrides.get(target)
         val description = when (current?.substringBefore(':')) {
-            "original" -> "Original do Android"
+            "original" -> if (app.module != null) "Original do módulo" else "Original do Android"
             "app" -> "Ícone de outro aplicativo"
             "pack" -> "Pacote individual"
             "image" -> "Imagem pessoal"
             else -> "Padrão do launcher"
         }
-        ui.choices("Ícone de ${names.label(app)} · $description", listOf("Usar imagem do aparelho", "Escolher ícone de outro aplicativo", "Escolher pacote instalado", "Usar ícone original do Android", "Restaurar padrão do launcher")) { option ->
+        ui.choices("Ícone de ${names.label(app)} · $description", listOf("Usar imagem do aparelho", "Escolher ícone de outro aplicativo", "Escolher pacote instalado", (if (app.module != null) "Usar ícone original do módulo" else "Usar ícone original do Android"), "Restaurar padrão do launcher")) { option ->
             when (option) {
                 0 -> {
                     pendingIconImage = target
@@ -2401,7 +2404,7 @@ class LauncherActivity : Activity() {
                         Toast.makeText(this, "Seletor de imagens indisponível", Toast.LENGTH_SHORT).show()
                     }
                 }
-                1 -> LauncherAppNamesDialog.show(this, design, apps, "Escolher ícone original", originalIcons = true) { source ->
+                1 -> LauncherAppNamesDialog.show(this, design, apps + LauncherModuleTiles.entries(this), "Escolher ícone original", originalIcons = true) { source ->
                     saveIconChoice(target, "app:${source.component.flattenToString()}")
                 }
                 2 -> choosePackIcon(target)
@@ -2493,12 +2496,12 @@ class LauncherActivity : Activity() {
         val di = dock.components().indexOf(app.component)
         if (di > 0) actions.add("Dock: mover para antes" to { dock.move(app.component, -1) })
         if (di >= 0 && di < dock.components().lastIndex) actions.add("Dock: mover para depois" to { dock.move(app.component, 1) })
+        actions.add("Renomear atalho" to { renameApp(app) })
+        actions.add("Personalizar ícone" to { customizeIcon(app) })
         val module = app.module
         if (module != null) {
             actions.add("Informações do módulo" to { showModuleActions(module) })
         } else {
-            actions.add("Renomear atalho" to { renameApp(app) })
-            actions.add("Personalizar ícone" to { customizeIcon(app) })
             actions.add("Informações do aplicativo" to {
                 launchSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.component.packageName, null)), "Informações indisponíveis")
             })
@@ -2569,6 +2572,7 @@ class LauncherActivity : Activity() {
                     LauncherWidgetSettings.save(this, next)
                     widgetConfig = next
                     widgetStrip.render(widgetConfig, drawer)
+                    lastBatteryRefresh = null
                     restartTelemetry()
                 }
                 9 -> showModules()
@@ -2730,7 +2734,7 @@ class LauncherActivity : Activity() {
             val dateText = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
             if (date.text.toString() != dateText) date.text = dateText
         }
-        if (energyDialog == null && !batteryVisible()) { lastBatteryRefresh = null; return }
+        if (energyDialog == null && !batteryVisible() && !widgetStrip.energyVisible()) { lastBatteryRefresh = null; return }
         val now = SystemClock.elapsedRealtime()
         if (!forceBattery && !LauncherRefreshPolicy.due(lastBatteryRefresh, now, LauncherRefreshPolicy.BATTERY_MS)) return
         lastBatteryRefresh = now
@@ -2739,6 +2743,7 @@ class LauncherActivity : Activity() {
         }.getOrNull()
         val reading = LauncherEnergyReading(snapshot)
         energyDialog?.render(reading, (snapshot?.get("updatedMs") as? Number)?.toLong())
+        widgetStrip.renderEnergy(reading)
         if (!batteryVisible()) return
         val text = "Bateria · ${reading.summary}\n${reading.estimate} · Detalhes ›"
         if (battery.text.toString() != text) battery.text = text
@@ -2821,11 +2826,7 @@ class LauncherActivity : Activity() {
             image.visibility = View.VISIBLE
             tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             val module = app.module
-            if (module != null) {
-                // Synchronous local resource: no fake activity lookup or async icon job.
-                icons.unbind(image)
-                image.setImageResource(LauncherModuleTiles.icon(module))
-            } else icons.bind(tile.getChildAt(0) as ImageView, app.component)
+            icons.bind(image, app.component)
             (tile.getChildAt(1) as TextView).apply {
                 text = app.label
                 wallpaperLabel(this, design.text)

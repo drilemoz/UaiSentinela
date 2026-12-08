@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -209,9 +210,7 @@ class _MonitorConnectScreenState extends State<MonitorConnectScreen> {
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const MultiCameraScreen(),
-                      ),
+                      sharedScreenRoute(const MultiCameraScreen()),
                     ),
                     icon: const Icon(Icons.dashboard_customize_outlined),
                     label: const Text('Abrir Central multicâmera'),

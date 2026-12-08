@@ -1,4 +1,28 @@
-# Arquitetura — Uai Sentinela 1.0.505+505
+# Arquitetura — Uai Sentinela 1.0.508+508
+
+## 1.0.508+508 — Energia compartilhada na HOME
+
+- Widget opcional Energia e autonomia na HOME, inclusive no modo desktop.
+- Painel rápido, widget e resumo compartilham uma leitura real e o ciclo de atualização de 15 segundos.
+- Diagnóstico da origem da corrente e acesso ao painel sem criar outro serviço ou histórico.
+
+[Notas](RELEASE-1.0.508.md) · [Validação](VALIDATION-1.0.508.md)
+
+## 1.0.507+507 — Navegação compartilhada dos módulos
+
+- Atalhos reconhecem módulos já abertos pelo launcher ou pela navegação interna.
+- Telas abertas são preservadas; módulos cobertos não são duplicados nem fecham edições automaticamente.
+- A pilha acompanha abertura, retorno, remoção e substituição de telas, mantendo as permissões existentes.
+
+[Notas](RELEASE-1.0.507.md) · [Validação](VALIDATION-1.0.507.md)
+
+## 1.0.506+506 — Personalização dos módulos internos
+
+- Personalize os nomes e ícones dos módulos do Sentinela, sem alterar suas funções.
+- Use imagens pessoais, ícones de referência ou pacotes instalados; restaure o ícone original quando desejar.
+- A pesquisa reconhece o nome original e o personalizado; a gaveta, HOME, pastas e dock compartilham a mesma aparência.
+
+[Notas](RELEASE-1.0.506.md) · [Validação](VALIDATION-1.0.506.md)
 
 ## 1.0.505+505 — Correção do layout inicial da gaveta
 

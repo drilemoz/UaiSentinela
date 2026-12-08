@@ -11,7 +11,7 @@ class Launcher412(unittest.TestCase):
         self.assertNotIn('Drawable', s)
     def test_bounded_icons(self):
         s = (N/'LauncherIcons.kt').read_text()
-        for marker in ('LauncherMemoryPolicy.iconBudget', 'allocationByteCount', 'ArrayBlockingQueue<Runnable>(LauncherMemoryPolicy.ICON_QUEUE_LIMIT)', 'pm.getActivityIcon(component)', 'WeakReference(view)', 'it.tag === token', 'ticket != epoch.get()', 'Bitmap.Config.ARGB_8888', 'cache.evictAll()', 'executor.shutdownNow()'):
+        for marker in ('LauncherMemoryPolicy.iconBudget', 'allocationByteCount', 'ArrayBlockingQueue<Runnable>(LauncherMemoryPolicy.ICON_QUEUE_LIMIT)', 'pm.getActivityIcon(target)', 'WeakReference(view)', 'it.tag === token', 'ticket != epoch.get()', 'Bitmap.Config.ARGB_8888', 'cache.evictAll()', 'executor.shutdownNow()'):
             self.assertIn(marker, s)
     def test_invalidation_and_lifecycle(self):
         s = (N/'LauncherActivity.kt').read_text()

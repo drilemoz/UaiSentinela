@@ -23,5 +23,9 @@ fun main() {
     verify(LauncherWidgetPolicy.uptimeLabel(60_000L) == "0h 1min")
     verify(LauncherWidgetPolicy.uptimeLabel(3_720_000L) == "1h 2min")
     verify(LauncherWidgetPolicy.uptimeLabel(90_120_000L) == "1d 1h 2min")
+    val energy = LauncherWidgetPolicy.decode("energy", "energy")
+    verify(energy.widget == HomeWidget.ENERGY && energy.visible)
+    verify(energy.shortcuts == listOf(HomeShortcut.ENERGY))
+    verify(LauncherWidgetPolicy.decode(energy.widget.id, LauncherWidgetPolicy.encode(energy)) == energy)
     println("$count verificações LauncherWidgetPolicy aprovadas")
 }

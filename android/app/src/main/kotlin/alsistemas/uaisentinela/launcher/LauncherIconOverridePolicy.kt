@@ -8,6 +8,9 @@ internal object LauncherIconOverridePolicy {
     const val MAX_SOURCE_PIXELS = 64_000_000L
     const val REQUEST_IMAGE = 7462
     private val digest = Regex("[a-f0-9]{64}")
+    // A module without customization stays synchronous; a pack mapping may override it.
+    fun useLocalModuleIcon(individual: Boolean, choice: String?, pack: String): Boolean =
+        !individual || choice == "original" || (choice == null && pack.isEmpty())
     fun key(component: String) = "icon:$component"
     private fun component(value: String): Boolean {
         if (!LauncherBackupPolicy.component(value)) return false

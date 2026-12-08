@@ -64,7 +64,8 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
 
     // Called on the main thread. The token protects recycled GridView cells.
     fun bind(view: ImageView, component: ComponentName) {
-        LauncherModuleTiles.resolve(appContext.packageName, component)?.let { module ->
+        val module = LauncherModuleTiles.resolve(appContext.packageName, component)
+        if (module != null && LauncherIconOverridePolicy.useLocalModuleIcon(individual, overrides.get(component), iconPack)) {
             unbind(view)
             view.setImageResource(LauncherModuleTiles.icon(module))
             return
@@ -81,12 +82,12 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
             return
         }
         if (suspended || destroyed) {
-            view.setImageResource(android.R.drawable.sym_def_app_icon)
+            view.setImageResource(module?.let(LauncherModuleTiles::icon) ?: android.R.drawable.sym_def_app_icon)
             return
         }
         val ticket = epoch.get()
         synchronized(lock) { cache.get(component) }?.let { view.setImageBitmap(it); token.ready = true; return }
-        view.setImageDrawable(null)
+        if (module != null) view.setImageResource(LauncherModuleTiles.icon(module)) else view.setImageDrawable(null)
         val target = WeakReference(view)
         executor.execute(IconTask(target, token) task@{
             if (ticket != epoch.get() || suspended || destroyed || target.get() == null || token.cancelled) return@task
@@ -94,7 +95,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
             if (bitmap == null) {
                 main.post {
                     if (ticket == epoch.get() && !suspended && !destroyed && !token.cancelled)
-                        target.get()?.takeIf { it.tag === token }?.setImageResource(android.R.drawable.sym_def_app_icon)
+                        target.get()?.takeIf { it.tag === token }?.setImageResource(module?.let(LauncherModuleTiles::icon) ?: android.R.drawable.sym_def_app_icon)
                 }
                 return@task
             }
@@ -123,6 +124,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
                 drawable.draw(Canvas(it))
             }
         fun original(target: ComponentName): android.graphics.drawable.Drawable =
+            LauncherModuleTiles.resolve(appContext.packageName, target)?.let { checkNotNull(appContext.getDrawable(LauncherModuleTiles.icon(it))) } ?:
             if (target.className == LauncherActivity::class.java.name && target.packageName == appContext.packageName)
                 checkNotNull(appContext.getDrawable(android.R.drawable.ic_menu_preferences)) else runCatching { pm.getActivityIcon(target) }.getOrElse { pm.getApplicationIcon(target.packageName) }
         val choice = if (individual) overrides.get(component) else null
@@ -140,7 +142,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
                 else -> null
             }
         }.getOrNull()
-        val drawable = custom ?: if (individual && component.className != LauncherActivity::class.java.name) pack?.drawable(component) ?: runCatching { pm.getActivityIcon(component) }.getOrElse { original(component) } else original(component)
+        val drawable = custom ?: if (individual && component.className != LauncherActivity::class.java.name) pack?.drawable(component) ?: original(component) else original(component)
         runCatching { raster(drawable, custom != null && parts.firstOrNull() == "image") }.getOrElse { raster(original(component)) }
     }.getOrNull()
 

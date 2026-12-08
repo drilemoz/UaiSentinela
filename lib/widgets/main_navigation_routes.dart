@@ -1,3 +1,4 @@
+import '../app/launcher_module_routes.dart';
 import 'package:flutter/material.dart';
 
 import '../screens/events_screen.dart';
@@ -25,7 +26,7 @@ void navigateToMainDestination(
     _ => const HomeScreen(),
   };
   Navigator.of(context).pushAndRemoveUntil<void>(
-    MaterialPageRoute<void>(builder: (_) => screen),
+    sharedScreenRoute(screen),
     (_) => false,
   );
 }

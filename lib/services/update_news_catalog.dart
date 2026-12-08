@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.505', build: 505);
+      AppBuildVersion(version: '1.0.508', build: 508);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.505', build: 505),
+      version: AppBuildVersion(version: '1.0.508', build: 508),
       changes: <String>[
-        'Corrigida a altura das células ao abrir a gaveta de aplicativos, antes de exibir a primeira página.',
-        'A grade normal é recalculada após o layout definitivo; a pesquisa mantém seu próprio espaçamento.',
-        'Preservados os módulos, atalhos, pastas, dock e as opções de aparência.',
+        'Widget opcional Energia e autonomia na HOME, inclusive no modo desktop.',
+        'Painel rápido, widget e resumo compartilham uma leitura real e o ciclo de atualização de 15 segundos.',
+        'Diagnóstico da origem da corrente e acesso ao painel sem criar outro serviço ou histórico.',
       ],
     ),
   ]);
