@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../services/partner_api_key_service.dart';
 import 'api_service_help.dart';
+import '../widgets/compact_action_style.dart';
 
 class PartnerApiKeyScreen extends StatefulWidget {
   const PartnerApiKeyScreen({super.key, required this.provider});
@@ -127,9 +128,9 @@ class _PartnerApiKeyScreenState extends State<PartnerApiKeyScreen> {
         onPressed: () => showApiServiceHelp(context, _help)),
     ]),
     body: ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       children: [
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(
+        Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_title, style: Theme.of(context).textTheme.titleMedium),
@@ -165,32 +166,35 @@ class _PartnerApiKeyScreenState extends State<PartnerApiKeyScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilledButton.icon(onPressed: _busy ? null : _save,
-            icon: const Icon(Icons.save_outlined), label: const Text('Salvar')),
-          OutlinedButton.icon(onPressed: _busy ? null : _paste,
-            icon: const Icon(Icons.content_paste_rounded), label: const Text('Colar')),
-          OutlinedButton.icon(onPressed: _busy ? null : _copy,
-            icon: const Icon(Icons.copy_rounded), label: const Text('Copiar')),
-          TextButton.icon(onPressed: _busy || !_status.configured ? null : _remove,
-            icon: const Icon(Icons.delete_outline_rounded), label: const Text('Remover')),
+        Wrap(spacing: 4, runSpacing: 2, children: [
+          FilledButton(style: compactActionStyle, onPressed: _busy ? null : _save,
+            child: const Text('Salvar')),
+          OutlinedButton(style: compactActionStyle, onPressed: _busy ? null : _paste,
+            child: const Text('Colar')),
+          OutlinedButton(style: compactActionStyle, onPressed: _busy ? null : _copy,
+            child: const Text('Copiar')),
+          TextButton(style: compactActionStyle, onPressed: _busy || !_status.configured ? null : _remove,
+            child: const Text('Remover')),
         ]),
-        const SizedBox(height: 14),
-        FilledButton.tonalIcon(
-          onPressed: _busy || !_status.configured
-              ? null : () => _operation(() => _service.test(widget.provider)),
-          icon: const Icon(Icons.network_check_rounded),
-          label: const Text('Testar conexão'),
-        ),
+        const SizedBox(height: 4),
+        Wrap(spacing: 4, runSpacing: 2, children: [
+          FilledButton.tonalIcon(
+            style: compactActionStyle,
+            onPressed: _busy || !_status.configured
+                ? null : () => _operation(() => _service.test(widget.provider)),
+            icon: const Icon(Icons.network_check_rounded, size: 18),
+            label: const Text('Testar conexão'),
+          ),
+          OutlinedButton.icon(
+            style: compactActionStyle,
+            onPressed: () => showApiServiceHelp(context, _help),
+            icon: const Icon(Icons.help_outline_rounded, size: 18),
+            label: const Text('Obter chave'),
+          ),
+        ]),
         if (_busy) const LinearProgressIndicator(),
         if (_message != null) Card(child: Padding(
           padding: const EdgeInsets.all(12), child: Text(_message!))),
-        const SizedBox(height: 14),
-        OutlinedButton.icon(
-          onPressed: () => showApiServiceHelp(context, _help),
-          icon: const Icon(Icons.help_outline_rounded),
-          label: const Text('Como obter a chave?'),
-        ),
       ],
     ),
   );

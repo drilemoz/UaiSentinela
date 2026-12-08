@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'shared_module_screens.dart';
 
 import '../screens/events_screen.dart';
+import '../screens/remote_gallery_screen.dart';
+import '../screens/statistics_screen.dart';
 import '../screens/clock_dashboard_screen.dart';
 import '../screens/monitor_connect_screen.dart';
 import '../screens/map_workspace_shell.dart';
@@ -17,6 +19,8 @@ Widget? launcherModuleScreen(String? id) => switch (id) {
   'trips' => const TripPlanningScreen(),
   'cameras' => sharedModuleScreen(SharedModule.cameras),
   'history' => const EventsScreen(),
+  'gallery' => const RemoteGalleryScreen(autoConnect: false),
+  'statistics' => const StatisticsScreen(),
   'device' => sharedModuleScreen(SharedModule.device),
   'settings' => const SettingsScreen(),
   'health' => sharedModuleScreen(SharedModule.health),
@@ -36,6 +40,8 @@ String? launcherModuleIdForScreen(Widget screen) => switch (screen) {
   MapWorkspaceShell() => 'maps',
   TripPlanningScreen() => 'trips',
   EventsScreen() => 'history',
+  RemoteGalleryScreen() => 'gallery',
+  StatisticsScreen() => 'statistics',
   SettingsScreen() => 'settings',
   _ => sharedModuleIdForScreen(screen)?.name,
 };

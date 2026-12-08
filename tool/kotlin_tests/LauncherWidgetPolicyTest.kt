@@ -50,5 +50,19 @@ fun main() {
     }
     verify(HomeShortcut.MONITOR.module == LauncherModule.MONITOR)
     verify(HomeShortcut.values().map { it.id }.distinct().size == HomeShortcut.values().size)
+    for ((widget, shortcut) in listOf(HomeWidget.HISTORY to HomeShortcut.HISTORY, HomeWidget.GALLERY to HomeShortcut.GALLERY, HomeWidget.STATISTICS to HomeShortcut.STATISTICS)) {
+        verify(widget.id == shortcut.module?.id)
+        val config = LauncherWidgetPolicy.decode(widget.id, shortcut.id + "," + shortcut.id)
+        verify(config.visible && config.widget == widget)
+        verify(config.shortcuts == listOf(shortcut))
+        verify(LauncherWidgetPolicy.decode(widget.id, LauncherWidgetPolicy.encode(config)) == config)
+    }
+    val sync = LauncherWidgetPolicy.decode("al_systems", "al_systems,al_systems")
+    verify(sync.widget == HomeWidget.AL_SYSTEMS && sync.visible)
+    verify(sync.shortcuts == listOf(HomeShortcut.AL_SYSTEMS))
+    verify(LauncherWidgetPolicy.decode(sync.widget.id, LauncherWidgetPolicy.encode(sync)) == sync)
+    verify(LauncherSyncWidgetText.summary(null, null, false) == "AL Sistemas\nConfiguração indisponível\nÚltimo envio: não registrado")
+    verify(LauncherSyncWidgetText.summary("Vínculo local salvo", "08/12/26 15:20", true).endsWith("08/12/26 15:20 · pendente"))
+    verify(!LauncherSyncWidgetText.summary("Não vinculado", null, false).contains("Conectado"))
     println("$count verificações LauncherWidgetPolicy aprovadas")
 }

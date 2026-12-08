@@ -5,7 +5,7 @@ L=Path(__file__).resolve().parent/'android/launcher_home'
 class Widgets474(unittest.TestCase):
     def test_shortcut_limit(self):
         s=(L/'LauncherWidgetSettings.kt').read_text()
-        for token in ('ui.selector(form', 'ui.switch(form', 'checks.count { it.second.isChecked }', 'control.isChecked || total < LauncherWidgetPolicy.MAX_SHORTCUTS', 'current.shortcuts.filter { it in selected }', 'LauncherWidgetPolicy.canSave(selected)'):
+        for token in ('ui.selector(form', 'ui.switch(form', 'checks.count { it.second.isChecked }', 'control.isChecked || total < LauncherWidgetPolicy.MAX_SHORTCUTS', 'LauncherWidgetPolicy.selectedOrder(order, selected)', 'LauncherWidgetPolicy.canSave(selected)'):
             self.assertIn(token,s)
         self.assertEqual(s.count('onSave(LauncherWidgetConfig'),1)
     def test_clock_actions(self):

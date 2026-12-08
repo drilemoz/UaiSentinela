@@ -65,9 +65,9 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openLauncher(BuildContext context) async {
+  Future<void> _openLauncher(BuildContext context, {bool settings = false}) async {
     try {
-      await const MethodChannel('uaisentinela/launcher').invokeMethod<bool>('openPreview');
+      await const MethodChannel('uaisentinela/launcher').invokeMethod<bool>(settings ? 'openLauncherSettings' : 'openPreview');
     } on PlatformException {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -101,16 +101,29 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final left = <Widget>[
       UaiSentinelaSettingsSection(
+        icon: Icons.home_outlined,
+        title: 'Launcher e tela inicial',
+        subtitle: 'Grade, ícones, gestos, dock e widgets.',
+        children: [
+          UaiSentinelaSettingsTile(
+            icon: Icons.settings_outlined,
+            title: 'Configurações do launcher',
+            subtitle: 'Abre os ajustes nativos já existentes.',
+            onTap: () => _openLauncher(context, settings: true),
+          ),
+          UaiSentinelaSettingsTile(
+            icon: Icons.home_outlined,
+            title: 'Abrir tela inicial',
+            subtitle: 'Experimente o launcher e escolha se deseja torná-lo padrão.',
+            onTap: () => _openLauncher(context),
+          ),
+        ],
+      ),
+      UaiSentinelaSettingsSection(
         icon: Icons.tune_rounded,
         title: 'Preferências',
         subtitle: 'Áudio, aparência e opções gerais do aplicativo.',
         children: [
-          UaiSentinelaSettingsTile(
-            icon: Icons.home_outlined,
-            title: 'Tela inicial do Android',
-            subtitle: 'Experimente o launcher nativo e escolha se deseja torná-lo padrão.',
-            onTap: () => _openLauncher(context),
-          ),
           UaiSentinelaSettingsTile(
             icon: Icons.cloud_outlined,
             title: 'AL Sistemas',

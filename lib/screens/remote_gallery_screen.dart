@@ -15,7 +15,15 @@ import '../widgets/main_navigation_routes.dart';
 /// Galeria do transmissor (Minha Câmera/MCRP) acessível independentemente do
 /// visor ao vivo. Downloads nunca apagam o original do telefone remoto.
 class RemoteGalleryScreen extends StatefulWidget {
-  const RemoteGalleryScreen({super.key, this.savedStore, this.storage});
+  const RemoteGalleryScreen({
+    super.key,
+    this.savedStore,
+    this.storage,
+    this.autoConnect = true,
+  });
+
+  /// Launcher entry loads saved devices and local media, but waits for selection.
+  final bool autoConnect;
 
   final McrpSavedCamerasStore? savedStore;
   final RemoteGalleryStorage? storage;
@@ -66,14 +74,16 @@ class _RemoteGalleryScreenState extends State<RemoteGalleryScreen> {
       final local = await _storage.savedFiles();
       if (!mounted) return;
       setState(() { _devices = devices; _localFiles = local; });
-      if (devices.length == 1) await _connect(devices.first);
+      if (widget.autoConnect && devices.length == 1) {
+        await _connect(devices.first);
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Não foi possível carregar os aparelhos salvos.');
     }
   }
 
   Future<void> _connect(SavedMcrpCamera device) async {
-    if (_loading || _transferring) return;
+    if (!mounted || _loading || _transferring) return;
     setState(() { _loading = true; _error = null; });
     McrpClient? next;
     try {

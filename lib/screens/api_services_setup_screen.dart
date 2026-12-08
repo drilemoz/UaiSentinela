@@ -9,6 +9,7 @@ import '../services/native_platform_service.dart';
 import '../services/partner_api_key_service.dart';
 import '../services/offline_map_service.dart';
 import '../widgets/offline_map_manager_sheet.dart';
+import '../widgets/compact_action_style.dart';
 import 'api_service_help.dart';
 import 'partner_api_key_screen.dart';
 import 'gemini_map_settings_screen.dart';
@@ -442,7 +443,7 @@ class _ApiServiceCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Icon(icon, color: scheme.primary),
@@ -467,17 +468,20 @@ class _ApiServiceCard extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           ],
           const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            FilledButton.tonalIcon(
+          Wrap(spacing: 4, runSpacing: 2, children: [
+            Tooltip(message: !keyRequired ? 'Informações' : configured ? 'Gerenciar chave' : 'Configurar chave',
+              child: FilledButton.tonalIcon(
+              style: compactActionStyle,
               onPressed: onConfigure,
-              icon: const Icon(Icons.settings_outlined),
-              label: Text(!keyRequired ? 'Informações' : configured ? 'Gerenciar chave' : 'Configurar chave'),
-            ),
-            TextButton.icon(
+              icon: const Icon(Icons.settings_outlined, size: 18),
+              label: Text(!keyRequired ? 'Informações' : configured ? 'Gerenciar' : 'Configurar'),
+            )),
+            Tooltip(message: helpLabel, child: TextButton.icon(
+              style: compactActionStyle,
               onPressed: onHelp,
-              icon: const Icon(Icons.help_outline_rounded),
-              label: Text(helpLabel),
-            ),
+              icon: const Icon(Icons.help_outline_rounded, size: 18),
+              label: const Text('Ajuda'),
+            )),
           ]),
         ]),
       ),

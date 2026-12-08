@@ -4,7 +4,7 @@ fun main() {
     var count = 0
     fun verify(value: Boolean) { check(value) { "Case ${count + 1}" }; count++ }
     val modules = LauncherModule.values()
-    verify(modules.size == 13)
+    verify(modules.size == 15)
     verify(modules.map { it.id }.distinct().size == modules.size)
     LauncherModuleRequest.clear()
     verify(LauncherModuleRequest.take(0L) == null)
@@ -31,7 +31,7 @@ fun main() {
     // Preserve the seven previous shortcut IDs and the new monitor shortcut.
     verify(HomeShortcut.values().mapNotNull { it.module }.toSet() == setOf(
         LauncherModule.MAPS, LauncherModule.TRIPS, LauncherModule.CAMERAS,
-        LauncherModule.HISTORY, LauncherModule.DEVICE, LauncherModule.SETTINGS, LauncherModule.HEALTH, LauncherModule.MONITOR
+        LauncherModule.HISTORY, LauncherModule.DEVICE, LauncherModule.SETTINGS, LauncherModule.HEALTH, LauncherModule.MONITOR, LauncherModule.GALLERY, LauncherModule.STATISTICS
     ))
     verify(LauncherWidgetPolicy.decode("none", "module_unknown").shortcuts.isEmpty())
     println("$count verificações de módulos aprovadas")

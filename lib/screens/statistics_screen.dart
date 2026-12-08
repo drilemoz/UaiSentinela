@@ -17,6 +17,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   final _statistics = const StatisticsService();
   Duration? _period = const Duration(days: 7);
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -25,13 +26,45 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   Future<void> _load() async {
-    await _history.initialize();
-    if (mounted) setState(() => _loading = false);
+    try {
+      await _history.initialize();
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loadFailed) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Estatísticas')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Não foi possível carregar o histórico.'),
+              TextButton(
+                onPressed: () {
+                  setState(() => _loading = true);
+                  unawaited(_load());
+                },
+                child: const Text('Tentar novamente'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final stats = _statistics.calculate(_history.events, period: _period);
     return Scaffold(
       appBar: AppBar(title: const Text('Estatísticas')),

@@ -7,14 +7,16 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.515', build: 515);
+      AppBuildVersion(version: '1.0.519', build: 519);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.515', build: 515),
+      version: AppBuildVersion(version: '1.0.519', build: 519),
       changes: <String>[
-        'Corrigida a construção da condição climática opcional na central do relógio, eliminando o lint que bloqueou o build 66.',
-        'Preservadas a previsão, a bateria, o AL Sistemas e as correções de gestos; análise rigorosa do Flutter mantida.',
+        'Acesso direto entre os ajustes nativos do launcher e as configurações gerais do Sentinela.',
+        'Ações de APIs e ajuda compactas, com quebra responsiva e áreas de toque de 48 dp.',
+        'Relógio com datas em português do Brasil e previsão horária sem corte lateral.',
+        'Preferências e serviços existentes preservados; nenhuma nova permissão.',
       ],
     ),
   ]);

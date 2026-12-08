@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/map_weather.dart';
+import '../widgets/compact_action_style.dart';
 import '../modules/meu_celular/battery_snapshot.dart';
 import '../services/location_tracking_service.dart';
 import '../services/map_weather_policy.dart';
@@ -136,18 +137,30 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     super.dispose();
   }
 
-  String _dateTime(BuildContext context, DateTime value) {
+  String _two(int value) => value.toString().padLeft(2, '0');
+
+  String _time(DateTime value) => '${_two(value.hour)}:${_two(value.minute)}';
+
+  String _dateTime(DateTime value) {
     final local = value.toLocal();
-    final labels = MaterialLocalizations.of(context);
-    return '${labels.formatCompactDate(local)} · ${labels.formatTimeOfDay(TimeOfDay.fromDateTime(local), alwaysUse24HourFormat: true)}';
+    return '${_two(local.day)}/${_two(local.month)}/${local.year} · ${_time(local)}';
+  }
+
+  String _fullDate(DateTime value) {
+    const weekdays = ['Segunda-feira', 'Terça-feira', 'Quarta-feira',
+      'Quinta-feira', 'Sexta-feira', 'Sábado', 'Domingo'];
+    const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+      'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    return '${weekdays[value.weekday - 1]}, ${value.day} de ${months[value.month - 1]} de ${value.year}';
   }
 
   Widget _section(String title, List<Widget> children) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         ...children,
       ]),
     ),
@@ -167,25 +180,27 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
       if (_weatherReady) ...[
         Text(current.isEmpty ? 'Condições atuais indisponíveis' : current),
         if (snapshot.onlineUpdatedAt != null)
-          Text('Open-Meteo · ${_dateTime(context, snapshot.onlineUpdatedAt!)}${stale ? ' · cache desatualizado' : ''}'),
+          Text('Open-Meteo · ${_dateTime(snapshot.onlineUpdatedAt!)}${stale ? ' · cache desatualizado' : ''}'),
         if (hours.isEmpty) const Text('Previsão horária indisponível'),
-        if (hours.isNotEmpty) SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final hour in hours) SizedBox(width: 108, child: Padding(
-              padding: const EdgeInsets.only(top: 8, right: 8, bottom: 4),
+        if (hours.isNotEmpty) LayoutBuilder(builder: (context, constraints) {
+          final textScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+          final columns = ((constraints.maxWidth + 6) / (102 * textScale + 6)).floor().clamp(1, 6).toInt();
+          final width = (constraints.maxWidth - (columns - 1) * 6) / columns;
+          return Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final hour in hours) SizedBox(width: width, child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(hour.time.toLocal()), alwaysUse24HourFormat: true)),
+                Text(_time(hour.time.toLocal())),
                 Text('${hour.temperatureC?.toStringAsFixed(0) ?? '—'} °C', style: Theme.of(context).textTheme.titleMedium),
-                Text('Chuva: ${hour.precipitationProbabilityPercent?.toStringAsFixed(0) ?? '—'}%'),
-                Text(MapWeatherPolicy.conditionLabel(hour.weatherCode) ?? 'Sem condição', maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text('Chuva: ${hour.precipitationProbabilityPercent?.toStringAsFixed(0) ?? '—'}%', style: Theme.of(context).textTheme.bodySmall),
+                Text(MapWeatherPolicy.conditionLabel(hour.weatherCode) ?? 'Sem condição', style: Theme.of(context).textTheme.bodySmall),
               ]),
             )),
-          ]),
-        ),
+          ]);
+        }),
       ] else if (!_weatherBusy) const Text('Previsão local ainda indisponível.'),
       if (_weatherNotice != null) Text(_weatherNotice!),
-      TextButton.icon(onPressed: _weatherBusy ? null : () => _refreshWeather(requestPermission: true),
+      TextButton.icon(style: compactActionStyle, onPressed: _weatherBusy ? null : () => _refreshWeather(requestPermission: true),
         icon: const Icon(Icons.refresh), label: const Text('Atualizar previsão')),
     ]);
   }
@@ -197,15 +212,14 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     final temperature = battery?.temperatureC;
     final current = battery?.currentMa;
     final confirmed = DateTime.tryParse(_sync?['confirmedAt']?.toString() ?? '');
-    final labels = MaterialLocalizations.of(context);
-    final time = labels.formatTimeOfDay(TimeOfDay.fromDateTime(_now), alwaysUse24HourFormat: true);
+    final time = _time(_now);
     return Scaffold(
       appBar: AppBar(title: const Text('Relógio')),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         Center(child: Text('$time:${_now.second.toString().padLeft(2, '0')}',
           style: Theme.of(context).textTheme.displayMedium)),
-        Center(child: Text(labels.formatFullDate(_now))),
-        const SizedBox(height: 12),
+        Center(child: Text(_fullDate(_now))),
+        const SizedBox(height: 8),
         _weatherCard(context),
         _section('Bateria', [
           Text(percent == null ? 'Leitura indisponível' : '$percent%', style: Theme.of(context).textTheme.headlineSmall),
@@ -217,10 +231,10 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
         _section('AL Sistemas', [
           Text(_sync?['status']?.toString() ?? 'Estado indisponível'),
           if (_sync?['network'] != null) Text(_sync!['network'].toString()),
-          Text('Última sincronização confirmada: ${confirmed == null ? 'não registrada' : _dateTime(context, confirmed)}'),
+          Text('Última sincronização confirmada: ${confirmed == null ? 'não registrada' : _dateTime(confirmed)}'),
           if (_sync?['pending'] == true) const Text('Envio pendente'),
           const Text('Estado local; não confirma uma conexão ativa ao servidor.'),
-          TextButton.icon(onPressed: () async {
+          TextButton.icon(style: compactActionStyle, onPressed: () async {
             try { await _launcher.invokeMethod<bool>('openAlSystems'); }
             catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Central AL Sistemas indisponível'))); }
           }, icon: const Icon(Icons.sync), label: const Text('Abrir AL Sistemas')),

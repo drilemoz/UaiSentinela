@@ -20,6 +20,7 @@ internal class LauncherWidgetStrip(
     private val onUpdates: () -> Unit,
     private val onModule: (LauncherModule) -> Unit,
     private val onSync: () -> Unit,
+    private val requestSyncStatus: ((String) -> Unit) -> Unit,
     private val onSettings: (Intent) -> Unit
 ) {
     private fun dp(value: Int) = LauncherDesign.dp(activity, value)
@@ -27,6 +28,8 @@ internal class LauncherWidgetStrip(
     private var widgetText: TextView? = null
     private var rendered = false
     private var lastRefresh: Long? = null
+    private var syncEpoch = 0L
+    private var syncBusy = false
     private val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
     val view = HorizontalScrollView(activity).apply {
         isHorizontalScrollBarEnabled = false
@@ -37,7 +40,7 @@ internal class LauncherWidgetStrip(
     fun render(next: LauncherWidgetConfig, drawer: Boolean) {
         if (!rendered || config != next) {
             config = next
-            lastRefresh = null
+            invalidateReading()
             rendered = true
             row.removeAllViews()
             widgetText = null
@@ -49,13 +52,21 @@ internal class LauncherWidgetStrip(
                 val trips = config.widget == HomeWidget.TRIPS
                 val cameras = config.widget == HomeWidget.CAMERAS
                 val monitor = config.widget == HomeWidget.MONITOR
+                val history = config.widget == HomeWidget.HISTORY
+                val gallery = config.widget == HomeWidget.GALLERY
+                val statistics = config.widget == HomeWidget.STATISTICS
+                val sync = config.widget == HomeWidget.AL_SYSTEMS
                 val label = when {
+                    sync -> "AL Sistemas\nConsultando estado local…"
                     trips -> "${config.widget.label}\n${LauncherModule.TRIPS.description}"
                     cameras -> "${config.widget.label}\n${LauncherModule.CAMERAS.description}"
                     monitor -> "${config.widget.label}\nConexão e análise por IA"
+                    history -> "${config.widget.label}\n${LauncherModule.HISTORY.description}"
+                    gallery -> "${config.widget.label}\n${LauncherModule.GALLERY.description}"
+                    statistics -> "${config.widget.label}\n${LauncherModule.STATISTICS.description}"
                     else -> config.widget.label
                 }
-                widgetText = tile(label, energy || device || uptime || maps || trips || cameras || monitor).also {
+                widgetText = tile(label, energy || device || uptime || maps || trips || cameras || monitor || history || gallery || statistics || sync).also {
                     if (energy) it.setOnClickListener { onEnergy() }
                     if (device) it.setOnClickListener { onModule(LauncherModule.DEVICE) }
                     if (uptime) it.setOnClickListener { onModule(LauncherModule.HEALTH) }
@@ -63,6 +74,10 @@ internal class LauncherWidgetStrip(
                     if (trips) it.setOnClickListener { onModule(LauncherModule.TRIPS) }
                     if (cameras) it.setOnClickListener { onModule(LauncherModule.CAMERAS) }
                     if (monitor) it.setOnClickListener { onModule(LauncherModule.MONITOR) }
+                    if (history) it.setOnClickListener { onModule(LauncherModule.HISTORY) }
+                    if (gallery) it.setOnClickListener { onModule(LauncherModule.GALLERY) }
+                    if (statistics) it.setOnClickListener { onModule(LauncherModule.STATISTICS) }
+                    if (sync) it.setOnClickListener { onSync() }
                     addTile(it)
                 }
             }
@@ -74,7 +89,7 @@ internal class LauncherWidgetStrip(
         }
         val wasVisible = view.visibility == View.VISIBLE
         view.visibility = if (drawer || !config.visible) View.GONE else View.VISIBLE
-        if (!wasVisible || view.visibility != View.VISIBLE) lastRefresh = null
+        if (!wasVisible || view.visibility != View.VISIBLE) invalidateReading()
     }
 
     private fun tile(value: String, clickable: Boolean) = TextView(activity).apply {
@@ -108,18 +123,20 @@ internal class LauncherWidgetStrip(
     }
 
     private fun refreshInterval(): Long? = if (view.visibility != View.VISIBLE || widgetText == null) null else when (config.widget) {
+        HomeWidget.AL_SYSTEMS -> LauncherRefreshPolicy.SYNC_STATUS_MS
         HomeWidget.DEVICE -> LauncherRefreshPolicy.DEVICE_MS
         HomeWidget.UPTIME -> LauncherRefreshPolicy.UPTIME_MS
         HomeWidget.MAPS -> null
         HomeWidget.TRIPS -> null
         HomeWidget.CAMERAS, HomeWidget.MONITOR -> null
+        HomeWidget.HISTORY, HomeWidget.GALLERY, HomeWidget.STATISTICS -> null
         HomeWidget.NONE, HomeWidget.ENERGY -> null
     }
 
     /** Refresh on returning to HOME without another timer. */
-    fun invalidateReading() { lastRefresh = null }
+    fun invalidateReading() { lastRefresh = null; syncEpoch++ }
 
-    fun refreshDelay(): Long? = refreshInterval()?.let {
+    fun refreshDelay(): Long? = if (syncBusy && config.widget == HomeWidget.AL_SYSTEMS) null else refreshInterval()?.let {
         LauncherRefreshPolicy.remaining(lastRefresh, SystemClock.elapsedRealtime(), it)
     }
 
@@ -130,14 +147,26 @@ internal class LauncherWidgetStrip(
         val interval = refreshInterval() ?: return
         val now = SystemClock.elapsedRealtime()
         if (!LauncherRefreshPolicy.due(lastRefresh, now, interval)) return
+        if (config.widget == HomeWidget.AL_SYSTEMS && syncBusy) return
         lastRefresh = now
+        if (config.widget == HomeWidget.AL_SYSTEMS) {
+            syncBusy = true
+            val epoch = syncEpoch
+            requestSyncStatus { summary ->
+                syncBusy = false
+                if (epoch != syncEpoch || config.widget != HomeWidget.AL_SYSTEMS || view.visibility != View.VISIBLE) return@requestSyncStatus
+                if (target.text.toString() != summary) target.text = summary
+            }
+            return
+        }
         val value = when (config.widget) {
             HomeWidget.DEVICE -> deviceText()
             HomeWidget.UPTIME -> "Tempo ligado\n${LauncherWidgetPolicy.uptimeLabel(SystemClock.elapsedRealtime())}"
             HomeWidget.MAPS -> config.widget.label
             HomeWidget.TRIPS -> config.widget.label
             HomeWidget.CAMERAS, HomeWidget.MONITOR -> config.widget.label
-            HomeWidget.NONE, HomeWidget.ENERGY -> ""
+            HomeWidget.HISTORY, HomeWidget.GALLERY, HomeWidget.STATISTICS -> config.widget.label
+            HomeWidget.NONE, HomeWidget.ENERGY, HomeWidget.AL_SYSTEMS -> ""
         }
         if (target.text.toString() != value) target.text = value
     }

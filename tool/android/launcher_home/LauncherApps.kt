@@ -41,6 +41,8 @@ internal object LauncherModuleTiles {
             LauncherModule.UPDATES -> android.R.drawable.ic_popup_sync
             LauncherModule.MONITOR -> android.R.drawable.ic_menu_view
             LauncherModule.CLOCK -> android.R.drawable.ic_menu_recent_history
+            LauncherModule.GALLERY -> android.R.drawable.ic_menu_gallery
+            LauncherModule.STATISTICS -> android.R.drawable.ic_menu_sort_by_size
         }
     }
 }

@@ -34,7 +34,7 @@ import java.io.File
 import org.json.JSONObject
 
 /** User-initiated pairing, capability checks and reports with optional battery, resources and network data; no background work. */
-internal class LauncherSyncCenter(private val activity: Activity) {
+internal class LauncherSyncCenter(private val activity: Activity, private val onClosed: () -> Unit = {}) {
     private val identity = AtomicFile(File(activity.noBackupFilesDir, "al-sync-installation-id"))
     private var dialog: AlertDialog? = null
     private val periodic = LauncherPeriodicSync(activity, ::serverOrigin) { network() == LauncherSyncPolicy.Network.VALIDATED }
@@ -114,6 +114,16 @@ internal class LauncherSyncCenter(private val activity: Activity) {
         mapOf("status" to status, "network" to network().label,
             "confirmedAt" to receipt?.confirmedAt, "pending" to (receipt?.pendingSequence != null))
     }.getOrElse { mapOf("status" to "Configuração indisponível") }
+
+    /** Read-only summary for the HOME widget. Call off the main thread. */
+    fun widgetSummary(): String {
+        val local = localStatus()
+        val confirmed = (local["confirmedAt"] as? String)?.let { raw -> runCatching {
+            java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                .format(java.util.Date.from(java.time.Instant.parse(raw)))
+        }.getOrNull() }
+        return LauncherSyncWidgetText.summary(local["status"] as? String, confirmed, local["pending"] == true)
+    }
 
     fun show(scannedCode: String? = null) {
         if (dialog?.isShowing == true || activity.isFinishing || activity.isDestroyed) return
@@ -312,7 +322,7 @@ internal class LauncherSyncCenter(private val activity: Activity) {
             forget.isEnabled = !running
         }
         dialog = sheet
-        sheet.setOnDismissListener { if (dialog === sheet) { dialog = null; periodic.changed = null }; invite.text.clear() }
+        sheet.setOnDismissListener { if (dialog === sheet) { dialog = null; periodic.changed = null; onClosed() }; invite.text.clear() }
         periodic.changed = { if (dialog === sheet && sheet.isShowing) render() }
         sheet.show()
         sheet.window?.setBackgroundDrawable(design.shape(ui, design.background, 20, false))

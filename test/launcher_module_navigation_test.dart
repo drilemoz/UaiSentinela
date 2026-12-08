@@ -6,7 +6,7 @@ import 'package:uaisentinela/app/launcher_module_routes.dart';
 void main() {
   test('canonical names match all Flutter modules', () {
     for (final id in ['maps', 'trips', 'cameras', 'history', 'device',
-      'settings', 'health', 'appearance', 'backup', 'diagnostics', 'updates', 'monitor', 'clock']) {
+      'settings', 'health', 'appearance', 'backup', 'diagnostics', 'updates', 'monitor', 'clock', 'gallery', 'statistics']) {
       final screen = launcherModuleScreen(id)!;
       expect(launcherModuleIdForScreen(screen), id);
       expect(sharedScreenRoute(screen).settings.name, launcherModuleRouteName(id));

@@ -1,4 +1,40 @@
-**Versão atual:** `1.0.515+515`
+**Versão atual:** `1.0.519+519`
+
+## 1.0.519+519 — Configurações integradas e interface compacta
+
+- Acesso direto entre os ajustes nativos do launcher e as configurações gerais do Sentinela.
+- Ações de APIs e ajuda compactas, com quebra responsiva e áreas de toque de 48 dp.
+- Relógio com datas em português do Brasil e previsão horária sem corte lateral.
+- Preferências e serviços existentes preservados; nenhuma nova permissão.
+
+[Notas](RELEASE-1.0.519.md) · [Validação](VALIDATION-1.0.519.md)
+
+## 1.0.518+518 — Organização dos widgets e atalhos
+
+- Configuração de atalhos internos agrupada por categoria, com contador e ordem visível.
+- Setas permitem alterar a sequência dos atalhos antes de salvar; novos atalhos entram ao final.
+- IDs, preferências, limite de quatro atalhos e widget interno único preservados.
+- Nenhum serviço, permissão ou consulta adicional na HOME.
+
+[Notas](RELEASE-1.0.518.md) · [Validação](VALIDATION-1.0.518.md)
+
+## 1.0.517+517 — Integração AL Sistemas
+
+- Widget opcional AL Sistemas mostra vínculo local, último envio confirmado e pendências.
+- Leitura local em trabalhador existente, sem novas consultas remotas, serviços ou autorização de envio.
+- Atualização ao voltar à HOME, ao fechar a central de sincronização e a cada minuto enquanto o widget está visível.
+- Preservados relógio, atalhos e configurações anteriores; estado local não significa conexão autenticada ativa.
+
+[Notas](RELEASE-1.0.517.md) · [Validação](VALIDATION-1.0.517.md)
+
+## 1.0.516+516 — Histórico, galeria e estatísticas
+
+- Histórico, Galeria e Estatísticas disponíveis como widgets opcionais e atalhos, com os dados existentes do Sentinela.
+- Galeria e Estatísticas ganham entradas próprias na gaveta e rotas compartilhadas com a navegação interna.
+- Galeria aberta pelo launcher exige seleção de câmera antes de conectar; estatísticas permitem tentar novamente após falha de carregamento.
+- Preservados relógio, gestos, ícones, IDs anteriores e limite de quatro atalhos.
+
+[Notas](RELEASE-1.0.516.md) · [Validação](VALIDATION-1.0.516.md)
 
 ## 1.0.515+515 — Correção do build 66
 

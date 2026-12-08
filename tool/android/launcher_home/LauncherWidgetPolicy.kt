@@ -6,7 +6,11 @@ internal enum class HomeWidget(val id: String, val label: String) {
     MAPS("maps", "Mapas e localização"),
     TRIPS(LauncherModule.TRIPS.id, LauncherModule.TRIPS.label),
     CAMERAS(LauncherModule.CAMERAS.id, LauncherModule.CAMERAS.label),
-    MONITOR(LauncherModule.MONITOR.id, LauncherModule.MONITOR.label)
+    MONITOR(LauncherModule.MONITOR.id, LauncherModule.MONITOR.label),
+    HISTORY(LauncherModule.HISTORY.id, LauncherModule.HISTORY.label),
+    GALLERY(LauncherModule.GALLERY.id, LauncherModule.GALLERY.label),
+    STATISTICS(LauncherModule.STATISTICS.id, LauncherModule.STATISTICS.label),
+    AL_SYSTEMS(NativeModule.AL_SYSTEMS.id, NativeModule.AL_SYSTEMS.label)
 }
 
 internal enum class HomeShortcut(val id: String, val label: String, val module: LauncherModule? = null) {
@@ -21,7 +25,9 @@ internal enum class HomeShortcut(val id: String, val label: String, val module: 
     APP_SETTINGS("module_settings", LauncherModule.SETTINGS.label, LauncherModule.SETTINGS),
     HEALTH("module_health", LauncherModule.HEALTH.label, LauncherModule.HEALTH),
     AL_SYSTEMS(NativeModule.AL_SYSTEMS.id, NativeModule.AL_SYSTEMS.label),
-    MONITOR("module_monitor", LauncherModule.MONITOR.label, LauncherModule.MONITOR)
+    MONITOR("module_monitor", LauncherModule.MONITOR.label, LauncherModule.MONITOR),
+    GALLERY("module_gallery", LauncherModule.GALLERY.label, LauncherModule.GALLERY),
+    STATISTICS("module_statistics", LauncherModule.STATISTICS.label, LauncherModule.STATISTICS)
 }
 
 internal data class LauncherWidgetConfig(
@@ -47,11 +53,41 @@ internal object LauncherWidgetPolicy {
 
     fun canSave(shortcuts: List<HomeShortcut>) = shortcuts.distinct().size <= MAX_SHORTCUTS
 
+    /** Preserve the selected order; newly enabled shortcuts join at the end. */
+    fun selectedOrder(previous: List<HomeShortcut>, selected: List<HomeShortcut>): List<HomeShortcut> =
+        (previous.filter { it in selected } + selected).distinct().take(MAX_SHORTCUTS)
+
+    fun moveShortcut(order: List<HomeShortcut>, shortcut: HomeShortcut, delta: Int): List<HomeShortcut> {
+        val index = order.indexOf(shortcut)
+        if (index < 0 || (delta != -1 && delta != 1)) return order
+        val target = index + delta
+        if (target !in order.indices) return order
+        return order.toMutableList().apply { add(target, removeAt(index)) }
+    }
+
+    fun shortcutGroups(): List<Pair<String, List<HomeShortcut>>> = listOf(
+        "Celular e energia" to listOf(HomeShortcut.ENERGY, HomeShortcut.DEVICE, HomeShortcut.HEALTH, HomeShortcut.STORAGE),
+        "Conectividade e Android" to listOf(HomeShortcut.INTERNET, HomeShortcut.BLUETOOTH, HomeShortcut.DISPLAY, HomeShortcut.SOUND),
+        "Mapas e viagens" to listOf(HomeShortcut.MAPS, HomeShortcut.TRIPS),
+        "Monitoramento e registros" to listOf(HomeShortcut.CAMERAS, HomeShortcut.MONITOR, HomeShortcut.HISTORY, HomeShortcut.GALLERY, HomeShortcut.STATISTICS),
+        "Sistema e sincronização" to listOf(HomeShortcut.APP_SETTINGS, HomeShortcut.UPDATES, HomeShortcut.AL_SYSTEMS)
+    )
+
     fun uptimeLabel(milliseconds: Long): String {
         val minutes = milliseconds.coerceAtLeast(0L) / 60_000L
         val days = minutes / 1440L
         val hours = minutes / 60L % 24L
         val rest = minutes % 60L
         return if (days > 0) "${days}d ${hours}h ${rest}min" else "${hours}h ${rest}min"
+    }
+}
+
+internal object LauncherSyncWidgetText {
+    fun summary(status: String?, confirmed: String?, pending: Boolean): String = buildString {
+        append("AL Sistemas\n")
+        append(status ?: "Configuração indisponível")
+        append("\nÚltimo envio: ")
+        append(confirmed ?: "não registrado")
+        if (pending) append(" · pendente")
     }
 }

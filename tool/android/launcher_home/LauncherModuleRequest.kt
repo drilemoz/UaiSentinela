@@ -17,7 +17,9 @@ internal enum class LauncherModule(
     DIAGNOSTICS("diagnostics", "Diagnóstico geral", "Erros e relatórios", "!", ModuleGroup.SYSTEM),
     UPDATES("updates", "Atualizações do Sentinela", "Consultar e gerenciar atualizações", "↻", ModuleGroup.SYSTEM),
     MONITOR("monitor", "Monitoramento", "Conectar a uma câmera remota e configurar análise", "◎", ModuleGroup.MONITOR),
-    CLOCK("clock", "Relógio", "Horário, clima, bateria e sincronização", "◷", ModuleGroup.DEVICE)
+    CLOCK("clock", "Relógio", "Horário, clima, bateria e sincronização", "◷", ModuleGroup.DEVICE),
+    GALLERY("gallery", "Galeria", "Mídias locais e de câmeras cadastradas", "▧", ModuleGroup.MONITOR),
+    STATISTICS("statistics", "Estatísticas", "Resumo dos eventos por período", "▥", ModuleGroup.MONITOR)
 }
 
 internal enum class ModuleGroup(val label: String) {

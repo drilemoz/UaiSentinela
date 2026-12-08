@@ -5,6 +5,7 @@ internal object LauncherRefreshPolicy {
     const val BATTERY_MS = 15_000L
     const val DEVICE_MS = 30_000L
     const val UPTIME_MS = 60_000L
+    const val SYNC_STATUS_MS = 60_000L
     const val PACKAGE_DELAY_MS = 350L
     const val CATALOG_FALLBACK_MS = 60_000L
     const val CATALOG_REGISTERED_MS = 300_000L

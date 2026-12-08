@@ -317,11 +317,13 @@ class MainActivity : FlutterActivity() {
                     } catch (_: Exception) {
                         result.error("al_systems_unavailable", "Painel indisponível", null)
                     }
-                } else if (call.method != "openPreview") {
+                } else if (call.method != "openPreview" && call.method != "openLauncherSettings") {
                     result.notImplemented()
                 } else {
                     try {
-                        startActivity(Intent(this, alsistemas.uaisentinela.launcher.LauncherActivity::class.java))
+                        val target = Intent(this, alsistemas.uaisentinela.launcher.LauncherActivity::class.java)
+                        if (call.method == "openLauncherSettings") target.putExtra("open_launcher_settings", true)
+                        startActivity(target)
                         result.success(true)
                     } catch (error: Exception) {
                         result.error("launcher_unavailable", error.message, null)

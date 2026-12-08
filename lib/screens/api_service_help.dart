@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/native_platform_service.dart';
+import '../widgets/compact_action_style.dart';
 
 enum ApiHelpProvider { gemini, googleMaps, stadia, geoapify, openrouteservice, openMeteo }
 
@@ -74,10 +75,18 @@ Future<void> showApiServiceHelp(BuildContext context, ApiHelpProvider provider) 
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      titlePadding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+      contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      buttonPadding: EdgeInsets.zero,
+      actionsOverflowButtonSpacing: 2,
       title: Row(children: [
         const Icon(Icons.help_outline_rounded),
         const SizedBox(width: 8),
         Expanded(child: Text(data.name)),
+        IconButton(tooltip: 'Fechar', onPressed: () => Navigator.pop(dialogContext),
+          icon: const Icon(Icons.close_rounded)),
       ]),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 450),
@@ -101,20 +110,19 @@ Future<void> showApiServiceHelp(BuildContext context, ApiHelpProvider provider) 
         )),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Fechar')),
         if (provider == ApiHelpProvider.openMeteo)
-          OutlinedButton.icon(
+          OutlinedButton(
+            style: compactActionStyle,
             onPressed: () async {
               final status = await testOpenMeteoConnection();
               if (dialogContext.mounted) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(status)));
               }
             },
-            icon: const Icon(Icons.network_check_outlined),
-            label: const Text('Testar previsão'),
+            child: const Text('Testar previsão'),
           ),
-        FilledButton.tonalIcon(
-          icon: const Icon(Icons.open_in_new_rounded),
+        FilledButton.tonal(
+          style: compactActionStyle,
           onPressed: () async {
             final opened = await NativePlatformService.instance.openExternalUrl(data.url);
             if (!opened) {
@@ -125,7 +133,7 @@ Future<void> showApiServiceHelp(BuildContext context, ApiHelpProvider provider) 
               }
             }
           },
-          label: const Text('Site oficial'),
+          child: const Text('Site oficial'),
         ),
       ],
     ),

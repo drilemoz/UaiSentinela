@@ -78,9 +78,53 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release519 = _ReleaseCard(
+          version: '1.0.519',
+          current: true,
+          changes: [
+            'Acesso direto entre os ajustes nativos do launcher e as configurações gerais do Sentinela.',
+            'Ações de APIs e ajuda compactas, com quebra responsiva e áreas de toque de 48 dp.',
+            'Relógio com datas em português do Brasil e previsão horária sem corte lateral.',
+            'Preferências e serviços existentes preservados; nenhuma nova permissão.',
+          ],
+        );
+
+const _release518 = _ReleaseCard(
+          version: '1.0.518',
+          current: false,
+          changes: [
+            'Configuração de atalhos internos agrupada por categoria, com contador e ordem visível.',
+            'Setas permitem alterar a sequência dos atalhos antes de salvar; novos atalhos entram ao final.',
+            'IDs, preferências, limite de quatro atalhos e widget interno único preservados.',
+            'Nenhum serviço, permissão ou consulta adicional na HOME.',
+          ],
+        );
+
+const _release517 = _ReleaseCard(
+          version: '1.0.517',
+          current: false,
+          changes: [
+            'Widget opcional AL Sistemas mostra vínculo local, último envio confirmado e pendências.',
+            'Leitura local em trabalhador existente, sem novas consultas remotas, serviços ou autorização de envio.',
+            'Atualização ao voltar à HOME, ao fechar a central de sincronização e a cada minuto enquanto o widget está visível.',
+            'Preservados relógio, atalhos e configurações anteriores; estado local não significa conexão autenticada ativa.',
+          ],
+        );
+
+const _release516 = _ReleaseCard(
+          version: '1.0.516',
+          current: false,
+          changes: [
+            'Histórico, Galeria e Estatísticas disponíveis como widgets opcionais e atalhos, com os dados existentes do Sentinela.',
+            'Galeria e Estatísticas ganham entradas próprias na gaveta e rotas compartilhadas com a navegação interna.',
+            'Galeria aberta pelo launcher exige seleção de câmera antes de conectar; estatísticas permitem tentar novamente após falha de carregamento.',
+            'Preservados relógio, gestos, ícones, IDs anteriores e limite de quatro atalhos.',
+          ],
+        );
+
 const _release515 = _ReleaseCard(
           version: '1.0.515',
-          current: true,
+          current: false,
           changes: [
             'Corrigida a construção da condição climática opcional na central do relógio, eliminando o lint que bloqueou o build 66.',
             'Preservadas a previsão, a bateria, o AL Sistemas e as correções de gestos; análise rigorosa do Flutter mantida.',

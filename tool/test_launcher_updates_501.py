@@ -44,5 +44,5 @@ class Update501(unittest.TestCase):
         groups = a.split('private fun showLauncherSettings()')[1].split('fun dispatch')[0]
         self.assertIn('"Atualizações e backup" to listOf(6, 19)', groups)
         ids = [int(i) for g in re.findall(r'to listOf\(([^)]+)\)', groups) for i in g.split(',')]
-        self.assertEqual(sorted(ids), list(range(26)))
+        self.assertEqual(sorted(ids), list(range(27)))
         self.assertIn('summaries.getOrElse(index)', read('tool/android/launcher_home/LauncherSettingsMenu.kt'))

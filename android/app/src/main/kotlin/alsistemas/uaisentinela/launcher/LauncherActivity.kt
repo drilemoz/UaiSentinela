@@ -287,7 +287,9 @@ class LauncherActivity : Activity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         diagnostics = LauncherDiagnostics(this)
         updates = LauncherUpdateCenter(this)
-        syncCenter = LauncherSyncCenter(this)
+        syncCenter = LauncherSyncCenter(this) {
+            if (active && ::widgetStrip.isInitialized) { widgetStrip.invalidateReading(); restartTelemetry() }
+        }
         iconOverrides = LauncherIconOverrides(this)
         pendingIconImage = savedInstanceState?.getString("pendingIconImage")?.takeIf(LauncherBackupPolicy::component)?.let(ComponentName::unflattenFromString)
         icons = LauncherIcons(this, LauncherIconRasterPolicy.size(dp(appearance.drawerIconSize)), appearance.iconPack)
@@ -407,6 +409,11 @@ class LauncherActivity : Activity() {
         updates.onResume()
         syncCenter.resume()
         AppDiagnostics.launcherStage("resumed")
+        if (intent.getBooleanExtra("open_launcher_settings", false)) {
+            intent.removeExtra("open_launcher_settings")
+            returnToWorkspace()
+            showLauncherSettings()
+        }
     }
 
     override fun onPause() {
@@ -414,6 +421,7 @@ class LauncherActivity : Activity() {
         clearAppPress()
         AppDiagnostics.launcherStage("pause")
         active = false
+        widgetStrip.invalidateReading()
         catalogAfterPopup = null
         appActionsPopup?.dismiss()
         appActionsPopup = null
@@ -772,7 +780,19 @@ class LauncherActivity : Activity() {
         val workspace = vertical()
         root.addView(workspace, if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
             else LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
-        widgetStrip = LauncherWidgetStrip(this, design, { showEnergy() }, { openModule(LauncherModule.UPDATES) }, ::openModule, { syncCenter.show() }) { intent ->
+        widgetStrip = LauncherWidgetStrip(this, design, { showEnergy() }, { openModule(LauncherModule.UPDATES) }, ::openModule, { syncCenter.show() }, { deliver ->
+            try {
+                worker.execute {
+                    val summary = runCatching { syncCenter.widgetSummary() }
+                        .getOrElse { LauncherSyncWidgetText.summary(null, null, false) }
+                    handler.post {
+                        if (!isDestroyed) { deliver(summary); if (active) restartTelemetry() }
+                    }
+                }
+            } catch (_: java.util.concurrent.RejectedExecutionException) {
+                deliver(LauncherSyncWidgetText.summary(null, null, false))
+            }
+        }) { intent ->
             launchSafely(intent, "Configurações indisponíveis")
         }
         desktopClock = vertical().apply {
@@ -2625,7 +2645,7 @@ class LauncherActivity : Activity() {
         val groups = listOf(
             "Ícones e aparência" to listOf(24, 25, 20), "Tela inicial" to listOf(0, 12, 13, 7, 15),
             "Gaveta de aplicativos" to listOf(23), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
-            "Sistema e diagnóstico" to listOf(1, 2, 14, 21), "Sentinela e integrações" to listOf(3, 9, 5, 10), "Atualizações e backup" to listOf(6, 19))
+            "Sistema e diagnóstico" to listOf(1, 2, 14, 21), "Sentinela e integrações" to listOf(26, 3, 9, 5, 10), "Atualizações e backup" to listOf(6, 19))
         fun dispatch(which: Int) {
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.HOME) { next ->
@@ -2665,6 +2685,7 @@ class LauncherActivity : Activity() {
                     if (next != appearance) { next.save(this); recreate() }
                 }
                 25 -> showAppNamesSettings()
+                26 -> openModule(LauncherModule.SETTINGS)
                 4 -> {
                     val ui = LauncherSettingsUi(this, design)
                     val dialog = AlertDialog.Builder(ui.context).setTitle("Limpar dock?")
@@ -2675,7 +2696,7 @@ class LauncherActivity : Activity() {
                 }
             }
         }
-        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos")
+        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos", "Configurações gerais do Sentinela")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 
