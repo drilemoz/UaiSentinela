@@ -374,7 +374,9 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
   Future<void> download(UaiSentinelaGitHubRelease release) async {
     if (downloading || readyToInstall || _changingDownload ||
         status != UaiSentinelaUpdateStatus.available ||
-        !identical(latest, release)) return;
+        !identical(latest, release)) {
+      return;
+    }
     if (!release.hasDownloadableApk) {
       downloadError = 'Esta Release não tem APK compatível verificável para download interno.';
       notifyListeners();

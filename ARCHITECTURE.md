@@ -1,4 +1,12 @@
-# Arquitetura — Uai Sentinela 1.0.501+501
+# Arquitetura — Uai Sentinela 1.0.502+502
+
+## 1.0.502+502 — Correção da análise estática do atualizador
+
+- Corrige a análise estática do atualizador, com bloco explícito na condição de início do download.
+- Mantém o download em segundo plano e as verificações de integridade e assinatura da versão anterior.
+- Sincroniza o versionamento, documentação e histórico de mudanças sem alterar as funções do launcher.
+
+[Notas](RELEASE-1.0.502.md) · [Validação](VALIDATION-1.0.502.md)
 
 ## 1.0.501+501 — Central de atualizações e revisão das configurações
 

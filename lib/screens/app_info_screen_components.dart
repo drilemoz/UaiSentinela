@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release502 = _ReleaseCard(
+          version: '1.0.502',
+          current: true,
+          changes: [
+            'Corrige a análise estática do atualizador, com bloco explícito na condição de início do download.',
+            'Mantém o download em segundo plano e as verificações de integridade e assinatura da versão anterior.',
+            'Sincroniza o versionamento, documentação e histórico de mudanças sem alterar as funções do launcher.',
+          ],
+        );
+
 const _release501 = _ReleaseCard(
           version: '1.0.501',
-          current: true,
+          current: false,
           changes: [
             'Configurações reorganizadas, categorias descritivas e central de atualização e backup.',
             'Download de atualização em segundo plano pelo Android, com progresso, cancelamento e opção Wi-Fi.',
