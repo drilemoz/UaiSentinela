@@ -33,3 +33,15 @@ internal object LauncherClockPolicy {
         if (travel <= 0 || !offset.isFinite()) fallback.coerceIn(0, MAX_POSITION)
         else ((offset / travel).coerceIn(0f, 1f) * MAX_POSITION).toInt()
 }
+
+/** Immutable gesture baseline, reset on pointer changes to avoid jumps. No persistence. */
+internal class LauncherClockEditGesture(private val config: LauncherClockConfig,
+    private val width: Int, private val height: Int, private val bounds: LauncherClockPolicy.Bounds,
+    private val startX: Float, private val startY: Float, private val startSpan: Float) {
+    fun move(x: Float, y: Float): LauncherClockConfig {
+        val moved = LauncherClockPolicy.move(config, x - startX, y - startY, width, height, bounds)
+        return moved.copy(x = if (x == startX) config.x else moved.x, y = if (y == startY) config.y else moved.y)
+    }
+    fun resize(span: Float) = if (startSpan > 0f && startSpan.isFinite())
+        config.copy(size = LauncherClockPolicy.scaledSize(config.size, span / startSpan)) else config
+}

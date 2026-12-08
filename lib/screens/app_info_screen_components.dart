@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release484 = _ReleaseCard(
+          version: '1.0.484',
+          current: true,
+          changes: [
+            'Menu de toque prolongado com opção Desinstalar aplicativo e confirmação do Android.',
+            'Segure e solte para abrir ações ou mantenha pressionado e arraste para mover o atalho.',
+            'Escolha explícita de célula livre ou troca de posição na HOME, sem alterar os demais atalhos.',
+          ],
+        );
+
+const _release483 = _ReleaseCard(
+          version: '1.0.483',
+          current: false,
+          changes: [
+            'Edição direta do relógio na HOME com arraste de um dedo e gesto de pinça de dois dedos.',
+            'Prévia real da posição e tamanho, com Salvar e Cancelar sem abrir o editor de ajustes.',
+            'Proteção dos atalhos e cancelamento ao sair da HOME; editor com controles deslizantes preservado.',
+          ],
+        );
+
 const _release482 = _ReleaseCard(
           version: '1.0.482',
-          current: true,
+          current: false,
           changes: [
             'Margens laterais e verticais da área de trabalho configuráveis de 0 a 24 dp, com opção Automático.',
             'A grade, o relógio e o dock respeitam as margens e as áreas reservadas pelo Android.',

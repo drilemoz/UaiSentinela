@@ -183,7 +183,7 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
         dialog.show(); style(dialog)
     }
     fun actionSymbol(label: String): String = when {
-        label.startsWith("Excluir") || label.startsWith("Remover") -> "−"
+        label.startsWith("Excluir") || label.startsWith("Remover") || label.startsWith("Desinstalar") -> "−"
         label.startsWith("Renomear") -> "✎"
         label.contains("esquerda") || label.contains("antes") -> "←"
         label.contains("direita") || label.contains("depois") -> "→"

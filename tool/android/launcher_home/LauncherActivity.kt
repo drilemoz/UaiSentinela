@@ -79,6 +79,10 @@ class LauncherActivity : Activity() {
     private lateinit var desktopClock: LinearLayout
     private lateinit var clockSurface: LauncherClockSurface
     private var clockDrag: Any? = null
+    private var clockEdit: LauncherClockConfig? = null
+    private var clockEditTouch = false
+    private var clockEditBackground: android.graphics.drawable.Drawable? = null
+    private var clockEditSplitParents = emptyList<Pair<android.view.ViewGroup, Boolean>>()
     private var appliedClockSize = -1
     private lateinit var names: LauncherNames
     private lateinit var externalWidget: LauncherExternalWidget
@@ -111,6 +115,9 @@ class LauncherActivity : Activity() {
     private data class LocalDrag(val component: ComponentName, val area: Area, val source: View,
         val directPage: Int? = null, var openActions: Boolean = false, var changed: Boolean = false)
     private var localDrag: LocalDrag? = null
+    private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float)
+    private var gridPressPoint: Pair<Float, Float>? = null
+    private var pendingAppPress: PendingAppPress? = null
     private var workspaceRefreshPending = false
     private var gestureStart: Pair<Float, Float>? = null
     private var gestureConsumed = false
@@ -156,6 +163,7 @@ class LauncherActivity : Activity() {
             icons.invalidatePack()
             icons.clear()
             val draggingFromDrawer = localDrag?.area == Area.DRAWER
+            finishClockEdit(false)
             cancelClockDrag()
             cancelOrganizationDrag()
             if (draggingFromDrawer) setOrganizing(false)
@@ -307,9 +315,11 @@ class LauncherActivity : Activity() {
 
     override fun onPause() {
         resetDrawerFade()
+        clearAppPress()
         AppDiagnostics.launcherStage("pause")
         active = false
         diagnostics.onPause()
+        finishClockEdit(false)
         cancelClockDrag()
         cancelOrganizationDrag()
         if (organizing) setOrganizing(false)
@@ -328,8 +338,10 @@ class LauncherActivity : Activity() {
 
     override fun onDestroy() {
         resetDrawerFade()
+        clearAppPress()
         AppDiagnostics.launcherStage(if (isChangingConfigurations) "destroyConfiguration" else if (isFinishing) "destroyFinishing" else "destroy")
         active = false
+        finishClockEdit(false)
         cancelClockDrag()
         diagnostics.close()
         externalWidget.destroy()
@@ -370,8 +382,10 @@ class LauncherActivity : Activity() {
     }
 
     private fun returnToWorkspace() {
+        clearAppPress()
         // HOME can arrive while this Activity is already on the workspace.
         // Do not reset the grid/scroll or rebuild widgets on redundant HOME intents.
+        finishClockEdit(false)
         cancelClockDrag()
         if (localDrag?.directPage != null) cancelOrganizationDrag()
         if (drawer) showDrawer(false)
@@ -605,11 +619,11 @@ class LauncherActivity : Activity() {
             }
             setOnItemLongClickListener { _, tile, position, _ ->
                 this@LauncherActivity.adapter.getItem(position)?.let {
-                    if (drawer && appearance.desktop && getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) beginDrawerDrag(tile, it)
+                    if (drawer && appearance.desktop && getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) queueAppPress(tile, it)
                     else if (organizing && !drawer) beginOrganizationDrag(tile, it, Area.FAVORITES)
                     else if (appearance.desktop && !drawer && loaded &&
                         getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
-                        beginDirectWorkspaceDrag(tile, it)
+                        queueAppPress(tile, it)
                     } else showAppActions(it, tile)
                 } ?: if (appearance.desktop && !drawer && !organizing) showDesktopActions() else Unit
                 true
@@ -639,7 +653,7 @@ class LauncherActivity : Activity() {
                 gravity = Gravity.CENTER; maxLines = 1
                 setAutoSizeTextTypeUniformWithConfiguration(8, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             }, LinearLayout.LayoutParams(-1, 0, 1f))
-            contentDescription = "Relógio; toque para ajustar ou mantenha pressionado para mover"
+            contentDescription = "Relógio; toque para editar ou mantenha pressionado para mover"
             isFocusable = true
             setOnClickListener { showClockActions() }
             setOnLongClickListener { beginClockDrag(); true }
@@ -790,8 +804,9 @@ class LauncherActivity : Activity() {
     }
 
     private fun showDrawer(open: Boolean) {
+        clearAppPress()
         AppDiagnostics.launcherStage(if (open) "openDrawer" else "closeDrawer")
-        if (open) cancelClockDrag()
+        if (open) { finishClockEdit(false); cancelClockDrag() }
         if (open && localDrag?.directPage != null) cancelOrganizationDrag()
         if (open && organizing) setOrganizing(false)
         val changed = drawer != open
@@ -901,6 +916,7 @@ class LauncherActivity : Activity() {
 
     private fun handleBack() {
         when {
+            clockEdit != null -> finishClockEdit(false)
             clockDrag != null -> cancelClockDrag()
             localDrag?.directPage != null -> cancelOrganizationDrag()
             drawer -> showDrawer(false)
@@ -919,6 +935,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun filterDrawer() {
+        clearAppPress()
         val query = search.text.toString().trim()
         val filtered = drawerResultCache.get(drawerEntries, query) { LauncherDrawerPolicy.filter(drawerEntries, query) }
         adapter.drawerResults = filtered
@@ -955,6 +972,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun filterApps() {
+        clearAppPress()
         if (!drawer) workspaceRefreshPending = false
         if (drawer) filterDrawer() else {
             adapter.items = favorites.components().mapNotNull { key -> appsByComponent[key] }
@@ -970,11 +988,11 @@ class LauncherActivity : Activity() {
         renderDesktopEmpty()
         if (!drawer && appearance.desktop) selectGridStart()
         if (!drawer) empty.text = if (!loaded) "Carregando aplicativos…"
-            else "Página ${favorites.page() + 1} vazia. Abra Aplicativos e mantenha um ícone pressionado para fixá-lo."
+            else "Página ${favorites.page() + 1} vazia. Abra Aplicativos, segure um ícone e solte para opções ou arraste para fixá-lo."
     }
 
     private fun renderDesktopClock() {
-        val config = names.clockConfig()
+        val config = clockEdit ?: names.clockConfig()
         clockSurface.configure(config)
         val time = desktopClock.getChildAt(0) as TextView
         if (appliedClockSize != config.size) {
@@ -982,11 +1000,67 @@ class LauncherActivity : Activity() {
             appliedClockSize = config.size
         }
         desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
-        if (desktopClock.visibility != View.VISIBLE) cancelClockDrag()
+        if (desktopClock.visibility != View.VISIBLE) { finishClockEdit(false); cancelClockDrag() }
+    }
+
+    private fun beginClockEdit() {
+        if (!active || drawer || organizing || localDrag != null || clockDrag != null || clockEdit != null) return
+        if (!appearance.desktop || !names.clockVisible() || favorites.page() != 0 ||
+            getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true) {
+            showClockEditor(); return
+        }
+        val ui = LauncherSettingsUi(this, design)
+        val initial = names.clockConfig()
+        clockEdit = initial
+        // Keep all pointers in the same target, even when the second finger lands outside the clock.
+        val parents = mutableListOf<Pair<android.view.ViewGroup, Boolean>>()
+        var ancestor: android.view.ViewParent? = clockSurface
+        while (ancestor is android.view.ViewGroup) {
+            parents.add(ancestor to ancestor.isMotionEventSplittingEnabled)
+            ancestor.setMotionEventSplittingEnabled(false)
+            ancestor = ancestor.parent
+        }
+        clockEditSplitParents = parents
+        gestureStart = null; gestureConsumed = false
+        clockEditBackground = desktopClock.background
+        desktopClock.background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(android.graphics.Color.TRANSPARENT); cornerRadius = dp(8).toFloat(); setStroke(dp(2), design.primary)
+        }
+        val info = ui.label("Editar relógio · ${initial.size} sp", 13f)
+        val bar = ui.column().apply {
+            background = design.shape(ui.context, design.surface, 12)
+            isClickable = true
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            addView(info)
+            addView(LinearLayout(ui.context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(ui.button("Cancelar") { finishClockEdit(false) }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(ui.button("Salvar", style = LauncherSettingsUi.ActionStyle.PRIMARY) { finishClockEdit(true) }, LinearLayout.LayoutParams(0, -2, 1f))
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+        clockSurface.setEditor(bar) { next ->
+            clockEdit = next
+            info.text = "Editar relógio · ${next.size} sp · ${next.x / 10}% × ${next.y / 10}%"
+            renderDesktopClock()
+        }
+        Toast.makeText(this, "Arraste com um dedo ou use dois dedos para mudar o tamanho.", Toast.LENGTH_LONG).show()
+        renderDesktopClock()
+    }
+
+    private fun finishClockEdit(save: Boolean) {
+        val draft = clockEdit ?: return
+        clockEdit = null; clockEditTouch = false
+        gestureStart = null; gestureConsumed = false
+        clockSurface.setEditor(null, null)
+        clockEditSplitParents.forEach { (view, split) -> view.setMotionEventSplittingEnabled(split) }
+        clockEditSplitParents = emptyList()
+        desktopClock.background = clockEditBackground; clockEditBackground = null
+        if (save) names.setClockConfig(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))
+        renderDesktopClock()
     }
 
     private fun beginClockDrag() {
-        if (!active || drawer || organizing || localDrag != null || clockDrag != null || favorites.page() != 0) return
+        if (!active || drawer || organizing || localDrag != null || clockDrag != null || clockEdit != null || favorites.page() != 0) return
         if (getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true) {
             showClockActions(); return
         }
@@ -1023,7 +1097,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun showClockActions() {
-        if (clockDrag != null || localDrag != null) return
+        if (clockDrag != null || clockEdit != null || localDrag != null) return
         val visible = names.clockVisible()
         val ui = LauncherSettingsUi(this, design)
         val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
@@ -1037,6 +1111,10 @@ class LauncherActivity : Activity() {
             if (checked && !drawer) selectPage(0)
             renderDesktopClock()
         }
+        if (appearance.desktop && visible && !drawer && !organizing) ui.append(content,
+            ui.navigationRow("↔", "Editar diretamente na HOME", "Arrastar e redimensionar com dois dedos") {
+                dialog.dismiss(); selectPage(0); beginClockEdit()
+            })
         ui.append(content, ui.navigationRow("↔", "Posição e tamanho") { dialog.dismiss(); showClockEditor() })
         ui.append(content, ui.navigationRow("↻", "Restaurar posição e tamanho") {
             val confirm = AlertDialog.Builder(ui.context).setTitle("Restaurar relógio?")
@@ -1047,7 +1125,7 @@ class LauncherActivity : Activity() {
             confirm.show(); ui.style(confirm)
         })
         ui.append(content, ui.helpRow("Como mover o relógio") {
-            ui.help("Relógio", "Ajuste a posição na prévia, arraste com um dedo ou use dois dedos para redimensionar. Na HOME, mantenha pressionado para mover. A grade permanece fora da área do relógio.")
+            ui.help("Relógio", "Ajuste a posição na prévia, arraste com um dedo ou use dois dedos para redimensionar. Na HOME, escolha Editar diretamente na HOME para mover ou redimensionar e confirme em Salvar. O toque prolongado continua permitindo mover. A grade permanece fora da área do relógio.")
         })
         dialog.show(); ui.style(dialog)
     }
@@ -1185,6 +1263,8 @@ class LauncherActivity : Activity() {
     }
 
     private fun selectPage(index: Int) {
+        clearAppPress()
+        if (clockEdit != null) finishClockEdit(false)
         if (clockDrag != null) return
         if (drawer || localDrag != null || !favorites.selectPage(index)) return
         filterApps()
@@ -1306,8 +1386,35 @@ class LauncherActivity : Activity() {
 
     /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
     /** Observe only the desktop grid. Cancel its touch stream before executing a swipe. */
+    private fun clearAppPress() {
+        gridPressPoint = null
+        pendingAppPress = null
+    }
+
+    private fun queueAppPress(tile: View, app: LauncherApp) {
+        val point = gridPressPoint
+        gestureStart = null
+        if (point == null || !loaded) { showAppActions(app, tile); return }
+        pendingAppPress = PendingAppPress(app, tile, drawer, favorites.page(), point.first, point.second)
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (clockEdit != null) {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                val bounds = android.graphics.Rect()
+                clockEditTouch = clockSurface.getGlobalVisibleRect(bounds) && bounds.contains(event.rawX.toInt(), event.rawY.toInt())
+            }
+            if (clockEditTouch) super.dispatchTouchEvent(event)
+            return true // Do not launch apps or route workspace swipes during direct editing.
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            clearAppPress()
+            if (::grid.isInitialized && !organizing && localDrag == null) {
+                val bounds = android.graphics.Rect()
+                if (grid.getGlobalVisibleRect(bounds) && bounds.contains(event.rawX.toInt(), event.rawY.toInt())) {
+                    gridPressPoint = event.rawX to event.rawY
+                }
+            }
             gestureConsumed = false
             gestureStart = null
             if (::grid.isInitialized && (horizontalDrawer() || (appearance.desktop && !drawer)) && !organizing && localDrag == null &&
@@ -1319,6 +1426,32 @@ class LauncherActivity : Activity() {
                 }
             }
         }
+        pendingAppPress?.let { press ->
+            val valid = active && !isDestroyed && press.drawer == drawer && press.page == favorites.page() &&
+                press.tile.isAttachedToWindow && press.app.component in appsByComponent && localDrag == null &&
+                adapter.getItem(grid.getPositionForView(press.tile))?.component == press.app.component
+            val decision = LauncherWorkspaceInteraction.pressDecision(valid, event.actionMasked == MotionEvent.ACTION_MOVE,
+                event.actionMasked == MotionEvent.ACTION_UP, event.actionMasked == MotionEvent.ACTION_CANCEL ||
+                    event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_UP,
+                event.rawX - press.x, event.rawY - press.y, ViewConfiguration.get(this).scaledTouchSlop.toFloat())
+            if (decision != LauncherWorkspaceInteraction.Press.WAIT) {
+                clearAppPress(); gestureStart = null
+                if (decision == LauncherWorkspaceInteraction.Press.DRAG) {
+                    val it = press.app
+                    val tile = press.tile
+                    if (press.drawer) beginDrawerDrag(tile, it) else beginDirectWorkspaceDrag(tile, it)
+                }
+                // Clear GridView's pressed state, without dispatching a normal click.
+                val cancel = MotionEvent.obtain(event)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                super.dispatchTouchEvent(cancel)
+                cancel.recycle()
+                if (decision == LauncherWorkspaceInteraction.Press.MENU) showAppActions(press.app, press.tile)
+            }
+            return true
+        }
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL ||
+            event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) gridPressPoint = null
         if (gestureConsumed) {
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) gestureConsumed = false
             return true
@@ -1498,6 +1631,8 @@ class LauncherActivity : Activity() {
     }
 
     private fun setOrganizing(enabled: Boolean) {
+        clearAppPress()
+        finishClockEdit(false)
         if (drawer && enabled) return
         if (!enabled) cancelOrganizationDrag()
         organizing = enabled
@@ -1762,7 +1897,8 @@ class LauncherActivity : Activity() {
                 .setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null))
             return
         }
-        LauncherAppNamesDialog.showItems(this, design, folderItems(folder), folder.name, "Organizar", { manageFolder(id) }) { row ->
+        LauncherAppNamesDialog.showItems(this, design, folderItems(folder), folder.name, "Organizar", { manageFolder(id) },
+            onLongPress = { row -> row.component?.let { appsByComponent[it] }?.let { showAppActions(it) } }) { row ->
             val app = row.component?.let { appsByComponent[it] }
             if (app != null) launchApp(app)
             else Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
@@ -1847,6 +1983,55 @@ class LauncherActivity : Activity() {
         dialog.show(); ui.style(dialog)
     }
 
+    private fun chooseAppPosition(app: LauncherApp) {
+        if (!appearance.desktop || !loaded || localDrag != null || clockEdit != null) return
+        val page = favorites.page()
+        val slots = favorites.slots()
+        val columns = if (drawer) {
+            // Calculate HOME columns, not the drawer's independently configured columns.
+            val bars = ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val width = root.width - (bars?.left ?: 0) - (bars?.right ?: 0) -
+                2 * dp(LauncherLayoutPolicy.horizontalMargin(true, false, compact, appearance.homeHorizontalMargin)) - grid.paddingLeft - grid.paddingRight
+            LauncherGridPolicy.columns(appearance.homeColumns, width, dp(maxOf(if (appearance.homeColumns == 0) 76 else 48, appearance.iconSize + 12)),
+                dp(LauncherGridPolicy.spacing(appearance.homeGap, 4)))
+        } else gridColumns
+        val targets = LauncherWorkspaceInteraction.targets(slots, app.component, columns)
+        val ui = LauncherSettingsUi(this, design)
+        if (targets.isEmpty()) { ui.help("Posicionar na grade", "Não há outra posição disponível nesta página."); return }
+        val options = targets.map { target ->
+            val occupant = slots[target.slot]
+            val label = occupant?.let { appsByComponent[it]?.let(names::label) ?: "Atalho indisponível" }
+            "Linha ${target.rowFromBottom} (de baixo), coluna ${target.column} — ${label?.let { "Trocar com $it" } ?: "Vazia"}"
+        }
+        ui.choices("Posicionar na página ${page + 1}", options, symbol = { index -> if (slots[targets[index].slot] == null) "+" else "↔" }) { index ->
+            val target = targets[index].slot
+            if (favorites.page() == page && appearance.desktop && app.component in appsByComponent &&
+                favorites.slots() == slots && favorites.placeAt(app.component, target)) {
+                if (drawer) showDrawer(false) else filterApps()
+            } else Toast.makeText(this, "A grade mudou ou o destino não está disponível. Tente novamente.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun canRequestUninstall(app: LauncherApp): Boolean {
+        val target = app.component.packageName
+        if (target == packageName) return false
+        return runCatching {
+            val flags = packageManager.getApplicationInfo(target, 0).flags
+            LauncherWorkspaceInteraction.canUninstall(target, packageName,
+                flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0)
+        }.getOrDefault(false)
+    }
+
+    private fun requestUninstall(app: LauncherApp) {
+        if (!canRequestUninstall(app)) {
+            Toast.makeText(this, "Desinstalação indisponível para este aplicativo", Toast.LENGTH_SHORT).show()
+            return
+        }
+        // Android owns confirmation and removal; do not remove shortcuts or report success here.
+        launchSafely(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.packageName, null)),
+            "Não foi possível abrir a desinstalação do Android")
+    }
+
     private fun showAppActions(app: LauncherApp, anchor: View? = null) {
         val pinned = favorites.contains(app.component)
         val docked = app.component in dock.components()
@@ -1858,6 +2043,7 @@ class LauncherActivity : Activity() {
             if (!dock.toggle(app.component)) Toast.makeText(this, "Limite de 4 aplicativos no dock", Toast.LENGTH_SHORT).show()
         })
         actions.add("Adicionar à pasta" to { addToFolder(app) })
+        if (appearance.desktop) actions.add("Posicionar na grade" to { chooseAppPosition(app) })
         if (favorites.pageCount() > 1) {
             actions.add("Fixar em outra página" to { transferToPage(app, false) })
             if (pinned) actions.add("Mover para outra página" to { transferToPage(app, true) })
@@ -1872,12 +2058,13 @@ class LauncherActivity : Activity() {
         actions.add("Informações do aplicativo" to {
             launchSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.component.packageName, null)), "Informações indisponíveis")
         })
+        if (canRequestUninstall(app)) actions.add("Desinstalar aplicativo" to { requestUninstall(app) })
         val ui = LauncherSettingsUi(this, design)
         if (anchor != null && anchor.isAttachedToWindow) {
             android.widget.PopupMenu(ui.popupContext, anchor).apply {
                 actions.forEachIndexed { index, action ->
                     val icon = when {
-                        action.first.startsWith("Remover") -> android.R.drawable.ic_menu_delete
+                        action.first.startsWith("Remover") || action.first.startsWith("Desinstalar") -> android.R.drawable.ic_menu_delete
                         action.first.startsWith("Renomear") -> android.R.drawable.ic_menu_edit
                         action.first.startsWith("Informações") -> android.R.drawable.ic_menu_info_details
                         action.first.contains("mover", ignoreCase = true) -> android.R.drawable.ic_menu_sort_by_size

@@ -32,14 +32,14 @@ internal object LauncherAppNamesDialog {
     }
 
     fun showItems(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onSelect: (Item) -> Unit) {
-        showPicker(activity, design, rows, title, null, extraLabel, extraAction) { selected ->
+                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, onSelect: (Item) -> Unit) {
+        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress) { selected ->
             selected.firstOrNull()?.let(onSelect)
         }
     }
 
     private fun showPicker(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onConfirm: (List<Item>) -> Unit) {
+                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, onConfirm: (List<Item>) -> Unit) {
         val ui = LauncherSettingsUi(activity, design)
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
@@ -112,6 +112,11 @@ internal object LauncherAppNamesDialog {
                 refreshCount(); adapter.notifyDataSetChanged()
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = selected.isNotEmpty()
             }
+        }
+        if (onLongPress != null) list.setOnItemLongClickListener { _, _, position, _ ->
+            val row = items.getOrNull(position) ?: return@setOnItemLongClickListener false
+            if (row.component == null) return@setOnItemLongClickListener false
+            dialog.dismiss(); onLongPress(row); true
         }
         dialog.setOnDismissListener { loader.destroy() }
         filter(); root.requestFocus()

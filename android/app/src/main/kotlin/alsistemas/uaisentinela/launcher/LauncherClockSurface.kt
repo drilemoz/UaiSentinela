@@ -1,7 +1,9 @@
 package alsistemas.uaisentinela.launcher
 
 import android.content.Context
+import android.view.MotionEvent
 import android.view.View
+import kotlin.math.hypot
 import android.widget.FrameLayout
 
 /** Dedicated HOME surface. The dock, page bar and widget host stay outside it. */
@@ -11,6 +13,66 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
     lateinit var empty: View
     private var config = LauncherClockConfig()
     private var geometry = LauncherClockPolicy.layout(0, 0, 0, 0, config)
+    private var editBar: View? = null
+    private var onEdit: ((LauncherClockConfig) -> Unit)? = null
+    private var gesture: LauncherClockEditGesture? = null
+    private var tracking = false
+    private var oldAccessibility = emptyList<Int>()
+    fun setEditor(bar: View?, change: ((LauncherClockConfig) -> Unit)?) {
+        editBar?.let { removeView(it) }
+        if (onEdit != null) listOf(apps, clock, empty).forEachIndexed { i, v -> v.importantForAccessibility = oldAccessibility[i] }
+        editBar = bar; onEdit = change; tracking = false; gesture = null
+        parent?.requestDisallowInterceptTouchEvent(false)
+        if (bar != null && change != null) {
+            oldAccessibility = listOf(apps, clock, empty).map { it.importantForAccessibility }
+            listOf(apps, clock, empty).forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+            addView(bar, LayoutParams(-1, -2))
+        }
+        requestLayout(); invalidate()
+    }
+    private fun bounds(next: LauncherClockConfig): LauncherClockPolicy.Bounds = LauncherClockPolicy.layout(width, height,
+        LauncherDesign.dp(context, LauncherClockPolicy.requestedWidthDp(next)),
+        LauncherDesign.dp(context, LauncherClockPolicy.requestedHeightDp(next)), next).clock
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (onEdit == null) return super.onInterceptTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            val bar = editBar
+            return bar == null || event.x < bar.left || event.x >= bar.right || event.y < bar.top || event.y >= bar.bottom
+        }
+        return false
+    }
+    private fun rebase(event: MotionEvent, skip: Int = -1) {
+        val indices = (0 until event.pointerCount).filter { it != skip }
+        if (indices.isEmpty() || indices.size > 2) { gesture = null; return }
+        val a = indices[0]; val b = indices.getOrNull(1)
+        gesture = LauncherClockEditGesture(config, width, height, bounds(config), event.getX(a), event.getY(a),
+            if (b == null) 0f else hypot(event.getX(b)-event.getX(a), event.getY(b)-event.getY(a)))
+    }
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val change = onEdit ?: return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val c = bounds(config)
+                tracking = event.x >= c.left && event.x < c.left + c.width && event.y >= c.top && event.y < c.top + c.height
+                if (tracking) rebase(event)
+                parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> if (tracking) rebase(event)
+            MotionEvent.ACTION_POINTER_UP -> if (tracking) rebase(event, event.actionIndex)
+            MotionEvent.ACTION_MOVE -> if (tracking) {
+                val next = gesture?.let { g ->
+                    if (event.pointerCount == 1) g.move(event.x, event.y)
+                    else if (event.pointerCount == 2) g.resize(hypot(event.getX(1)-event.getX(0), event.getY(1)-event.getY(0)))
+                    else config
+                }
+                if (next != null && next != config) { configure(next); change(next) }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                tracking = false; gesture = null; parent?.requestDisallowInterceptTouchEvent(false)
+            }
+        }
+        return true
+    }
     fun configure(next: LauncherClockConfig) {
         if (config == next) return
         config = next
@@ -33,12 +95,18 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
         apps.measure(exact(g.width), exact(g.height))
         if (visible) clock.measure(exact(c.width), exact(c.height))
         if (empty.visibility != View.GONE) empty.measure(exact(g.width), View.MeasureSpec.makeMeasureSpec(g.height, View.MeasureSpec.AT_MOST))
+        editBar?.measure(exact(w), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST))
     }
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         if (!::apps.isInitialized || !::clock.isInitialized || !::empty.isInitialized) return
         val g = geometry.grid; val c = geometry.clock
         apps.layout(g.left, g.top, g.left + g.width, g.top + g.height)
         if (clock.visibility != View.GONE) clock.layout(c.left, c.top, c.left + c.width, c.top + c.height)
+        editBar?.let { bar ->
+            // Overlay does not change the measured workspace or the saved clock geometry.
+            val y = if (c.top >= height - c.top - c.height) 0 else (height - bar.measuredHeight).coerceAtLeast(0)
+            bar.layout(0, y, width, y + bar.measuredHeight)
+        }
         if (empty.visibility != View.GONE) {
             val y = g.top + (g.height - empty.measuredHeight).coerceAtLeast(0) / 2
             empty.layout(g.left, y, g.left + g.width, y + empty.measuredHeight)

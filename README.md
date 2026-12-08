@@ -1,4 +1,22 @@
-**Versão atual:** `1.0.482+482`
+**Versão atual:** `1.0.484+484`
+
+## 1.0.484+484 — Posicionamento e desinstalação
+
+- Menu de toque prolongado com opção Desinstalar aplicativo e confirmação do Android.
+- Segure e solte para abrir ações ou mantenha pressionado e arraste para mover o atalho.
+- Escolha explícita de célula livre ou troca de posição na HOME, sem alterar os demais atalhos.
+- Base exclusiva 1.0.483; limite de 24 atalhos, relógio, margens, gaveta, AL Sistemas, SDK 36, dependências e workflow preservados.
+
+[Notas](RELEASE-1.0.484.md) · [Validação](VALIDATION-1.0.484.md)
+
+## 1.0.483+483 — Edição direta do relógio
+
+- Edição direta do relógio na HOME com arraste de um dedo e gesto de pinça de dois dedos.
+- Prévia real da posição e tamanho, com Salvar e Cancelar sem abrir o editor de ajustes.
+- Proteção dos atalhos e cancelamento ao sair da HOME; editor com controles deslizantes preservado.
+- Base exclusiva 1.0.482; margens, gaveta, integração, SDK 36, dependências e workflow preservados.
+
+[Notas](RELEASE-1.0.483.md) · [Validação](VALIDATION-1.0.483.md)
 
 ## 1.0.482+482 — Margens personalizáveis da HOME
 
