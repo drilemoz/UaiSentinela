@@ -32,14 +32,14 @@ internal object LauncherAppNamesDialog {
     }
 
     fun showItems(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, onSelect: (Item) -> Unit) {
-        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress) { selected ->
+                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, onSelect: (Item) -> Unit) {
+        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress, backgroundOpacity) { selected ->
             selected.firstOrNull()?.let(onSelect)
         }
     }
 
     private fun showPicker(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, onConfirm: (List<Item>) -> Unit) {
+                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, onConfirm: (List<Item>) -> Unit) {
         val ui = LauncherSettingsUi(activity, design)
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
@@ -121,7 +121,7 @@ internal object LauncherAppNamesDialog {
         dialog.setOnDismissListener { loader.destroy() }
         filter(); root.requestFocus()
         try {
-            dialog.show(); ui.style(dialog)
+            dialog.show(); ui.style(dialog, backgroundOpacity)
             if (capacity != null) dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
         } catch (error: RuntimeException) {
             loader.destroy(); throw error

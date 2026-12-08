@@ -67,7 +67,7 @@ class LauncherActivity : Activity() {
     private lateinit var role: Button
     private lateinit var search: EditText
     private lateinit var searchRow: LinearLayout
-    private lateinit var drawerSettingsButton: View
+    private lateinit var drawerSettingsButton: Button
     private lateinit var clearSearch: Button
     private lateinit var drawerIndex: Button
     private var drawerEntries = emptyList<LauncherDrawerPolicy.Entry<LauncherApp>>()
@@ -439,7 +439,8 @@ class LauncherActivity : Activity() {
         controls.addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) })
     }
 
-    private val wallpaperVisible: Boolean get() = LauncherWallpaperPolicy.visible(appearance.desktop, appearance.systemWallpaper, drawer)
+    private val wallpaperVisible: Boolean get() = LauncherWallpaperPolicy.visible(appearance.desktop, appearance.systemWallpaper, drawer) ||
+        LauncherOpacityPolicy.drawerWallpaper(appearance.desktop, appearance.systemWallpaper, drawer, appearance.drawerOpacity)
 
     /** White labels with shadow on wallpaper; ordinary theme colors elsewhere. */
     private fun wallpaperLabel(view: TextView, normalColor: Int) {
@@ -453,7 +454,9 @@ class LauncherActivity : Activity() {
         val visible = wallpaperVisible
         if (visible) window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-        root.background = if (visible) ColorDrawable(LauncherWallpaperPolicy.scrim(appearance.wallpaperShade)) else design.backdrop()
+        root.background = if (visible) ColorDrawable(if (drawer)
+            LauncherOpacityPolicy.withOpacity(Color.BLACK, appearance.drawerOpacity)
+            else LauncherWallpaperPolicy.scrim(appearance.wallpaperShade)) else design.backdrop()
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -470,9 +473,17 @@ class LauncherActivity : Activity() {
         wallpaperLabel(desktopEmptyLabel, design.muted)
         wallpaperLabel(sectionTitle, design.muted)
         wallpaperLabel(empty, design.muted)
-        dockPanel.background = if (!appearance.dockBackground) null else if (visible)
+        // Search field itself remains opaque; only surrounding flat controls need wallpaper contrast.
+        for (i in 0 until searchRow.childCount) {
+            val child = searchRow.getChildAt(i)
+            if (child is Button) wallpaperLabel(child, design.text)
+        }
+        wallpaperLabel(drawerIndex, design.text)
+        wallpaperLabel(drawerSettingsButton, design.text)
+        dockPanel.background = if (!appearance.dockBackground) null else if (appearance.dockOpacity == 0) null else if (visible && appearance.dockOpacity == LauncherOpacityPolicy.AUTO)
             design.shape(this, LauncherWallpaperPolicy.dockColor(), radius = 24, outlined = false)
-        else design.shape(this, radius = 24, outlined = !appearance.desktop)
+        else design.shape(this, LauncherOpacityPolicy.dockColor(appearance.dockOpacity, visible, design.surface), radius = 24,
+            outlined = !appearance.desktop && appearance.dockOpacity == LauncherOpacityPolicy.AUTO)
     }
 
     private fun openWallpaperPicker() {
@@ -669,6 +680,10 @@ class LauncherActivity : Activity() {
         previousPage = button("‹") { stepPage(-1) }.apply { contentDescription = "Página anterior" }
         nextPage = button("›") { stepPage(1) }.apply { contentDescription = "Próxima página" }
         pageIndicator = button("Página 1/1") { if (horizontalDrawer()) showDrawerIndex() else managePages() }
+        pageIndicator.apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         installPageGesture(pageIndicator)
         if (appearance.desktop) {
             pageBar.gravity = Gravity.CENTER
@@ -681,7 +696,7 @@ class LauncherActivity : Activity() {
             }
         }
         pageBar.addView(previousPage, LinearLayout.LayoutParams(dp(48), dp(48)))
-        pageBar.addView(pageIndicator, if (appearance.desktop) LinearLayout.LayoutParams(-2, dp(48)) else LinearLayout.LayoutParams(0, dp(48), 1f))
+        pageBar.addView(pageIndicator, if (appearance.desktop) LinearLayout.LayoutParams(-2, -2) else LinearLayout.LayoutParams(0, -2, 1f))
         pageBar.addView(nextPage, LinearLayout.LayoutParams(dp(48), dp(48)))
         // The desktop has a dedicated empty-state overlay, not a dashboard heading.
         val appSurface = LauncherClockSurface(this)
@@ -1243,6 +1258,41 @@ class LauncherActivity : Activity() {
     }
 
     private fun renderPages() {
+        externalWidget.setPage(favorites.page(), favorites.pageCount())
+        val policy = LauncherPageIndicatorPolicy
+        val parent = pageBar.parent as? LinearLayout
+        if (parent != null) {
+            val above = policy.aboveGrid(appearance.pageIndicatorPosition, drawer)
+            val barIndex = parent.indexOfChild(pageBar)
+            val gridIndex = parent.indexOfChild(clockSurface)
+            if (gridIndex >= 0 && barIndex >= 0 && (barIndex < gridIndex) != above) {
+                val params = pageBar.layoutParams
+                parent.removeView(pageBar)
+                val destination = parent.indexOfChild(clockSurface) + (if (above) 0 else 1)
+                parent.addView(pageBar, destination, params)
+            }
+        }
+        pageBar.gravity = Gravity.CENTER_VERTICAL or (if (drawer) {
+            if (appearance.desktop) Gravity.CENTER_HORIZONTAL else Gravity.START
+        } else when (appearance.pageIndicatorAlignment) {
+            "start" -> Gravity.START
+            "end" -> Gravity.END
+            else -> Gravity.CENTER_HORIZONTAL
+        })
+        // A weighted panel indicator would fill the row and defeat custom alignment.
+        val centerParams = pageIndicator.layoutParams as LinearLayout.LayoutParams
+        val weighted = !appearance.desktop && (drawer || appearance.pageIndicatorAlignment == "center")
+        val width = if (weighted) 0 else -2
+        val weight = if (weighted) 1f else 0f
+        val height = if (drawer) dp(48) else -2
+        if (centerParams.width != width || centerParams.weight != weight || centerParams.height != height) {
+            centerParams.width = width; centerParams.weight = weight; centerParams.height = height
+            pageIndicator.layoutParams = centerParams
+        }
+        val size = if (drawer) 14f else appearance.pageIndicatorSize.toFloat()
+        if (pageIndicator.textSize != android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)) {
+            pageIndicator.textSize = size
+        }
         if (horizontalDrawer()) {
             val pages = LauncherGridPolicy.pageCount(adapter.drawerResults.size, drawerPageSize)
             pageBar.visibility = View.VISIBLE
@@ -1254,11 +1304,11 @@ class LauncherActivity : Activity() {
         }
         val count = favorites.pageCount()
         val current = favorites.page()
-        pageBar.visibility = if (drawer || (appearance.desktop && count == 1 && !organizing)) View.GONE else View.VISIBLE
+        pageBar.visibility = if (!drawer && policy.visible(appearance.pageIndicatorVisibility, appearance.desktop, count, organizing)) View.VISIBLE else View.GONE
         val loop = favorites.loopPages() && count > 1
         previousPage.isEnabled = (current > 0 || loop) && localDrag == null
         nextPage.isEnabled = (current < count - 1 || loop) && localDrag == null
-        pageIndicator.text = (if (appearance.desktop) "" else "Página ${current + 1}/$count · ") + (1..count).joinToString(" ") { if (it == current + 1) "●" else "○" }
+        pageIndicator.text = policy.text(appearance.pageIndicatorStyle, appearance.desktop, current, count)
         pageIndicator.contentDescription = "Página ${current + 1} de $count; gerenciar páginas; deslize lateralmente"
     }
 
@@ -1894,11 +1944,11 @@ class LauncherActivity : Activity() {
         if (folder.members.isEmpty()) {
             ui.show(AlertDialog.Builder(ui.context).setTitle(folder.name)
                 .setMessage("Pasta vazia. Pressione um aplicativo na gaveta e escolha Adicionar à pasta.")
-                .setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null))
+                .setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null), appearance.folderOpacity)
             return
         }
         LauncherAppNamesDialog.showItems(this, design, folderItems(folder), folder.name, "Organizar", { manageFolder(id) },
-            onLongPress = { row -> row.component?.let { appsByComponent[it] }?.let { showAppActions(it) } }) { row ->
+            onLongPress = { row -> row.component?.let { appsByComponent[it] }?.let { showAppActions(it) } }, backgroundOpacity = appearance.folderOpacity) { row ->
             val app = row.component?.let { appsByComponent[it] }
             if (app != null) launchApp(app)
             else Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
@@ -2307,6 +2357,7 @@ class LauncherActivity : Activity() {
             val tile = (convertView as? LinearLayout) ?: vertical().apply {
                 gravity = Gravity.CENTER
                 background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, radius = 14, outlined = false)
+                tag = Color.TRANSPARENT
                 minimumHeight = dp(48)
                 setPadding(dp(4), dp(if (compact || sparse) 3 else 6), dp(4), dp(if (compact || sparse) 3 else 6))
                 addView(ImageView(this@LauncherActivity), LinearLayout.LayoutParams(dp(tileIconSize()), dp(tileIconSize())))
@@ -2320,6 +2371,11 @@ class LauncherActivity : Activity() {
             val verticalPad = plan?.padding ?: dp(if (compact || sparse) 3 else 6)
             tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)
             val app = getItem(position)
+            val tileColor = LauncherOpacityPolicy.homeColor(appearance.homeTileOpacity, wallpaperVisible, design.raised, app != null, drawer)
+            if (tile.tag != tileColor) {
+                tile.background = design.interactive(this@LauncherActivity, tileColor, radius = 14, outlined = false)
+                tile.tag = tileColor
+            }
             val image = tile.getChildAt(0) as ImageView
             val caption = tile.getChildAt(1) as TextView
             val renderedIcon = plan?.icon ?: dp(tileIconSize())

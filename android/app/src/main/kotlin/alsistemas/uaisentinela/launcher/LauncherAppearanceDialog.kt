@@ -86,6 +86,41 @@ internal object LauncherAppearanceDialog {
         val homeLabel = ui.selector(form, "Tamanho dos nomes", labelSizes.map { "$it sp" }, labelSizes.indexOf(current.homeLabelSize))
         homeLabel.isEnabled = labels.isChecked
         labels.setOnCheckedChangeListener { _, checked -> homeLabel.isEnabled = checked }
+        val indicatorForm = ui.column().apply { visibility = View.GONE }
+        ui.append(form, ui.navigationRow("●", "Indicador de páginas", "Visibilidade, estilo, tamanho e posição") {
+            indicatorForm.visibility = if (indicatorForm.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        })
+        ui.append(form, indicatorForm)
+        val indicator = LauncherPageIndicatorPolicy
+        val pageVisibility = ui.selector(indicatorForm, "Visibilidade", listOf("Automático", "Sempre", "Oculto"), indicator.visibility.indexOf(current.pageIndicatorVisibility))
+        val pageStyle = ui.selector(indicatorForm, "Estilo do indicador", listOf("Padrão", "Pontos", "Numérico", "Número e pontos"), indicator.styles.indexOf(current.pageIndicatorStyle))
+        val pageSize = ui.selector(indicatorForm, "Tamanho do indicador", indicator.sizes.map { "$it sp" }, indicator.sizes.indexOf(current.pageIndicatorSize))
+        val pagePosition = ui.selector(indicatorForm, "Posição", listOf("Abaixo da grade", "Acima da grade"), indicator.positions.indexOf(current.pageIndicatorPosition))
+        val pageAlignment = ui.selector(indicatorForm, "Alinhamento", listOf("Centro", "Início", "Fim"), indicator.alignments.indexOf(current.pageIndicatorAlignment))
+        val pagePreview = ui.label("", 14f, true)
+        ui.append(indicatorForm, pagePreview)
+        fun previewIndicator() {
+            val hidden = indicator.visibility[pageVisibility.selectedItemPosition] == "hidden"
+            pagePreview.text = if (hidden) "Prévia: oculto" else indicator.text(indicator.styles[pageStyle.selectedItemPosition], current.desktop, 1, 3)
+            pagePreview.textSize = indicator.sizes[pageSize.selectedItemPosition].toFloat()
+            pagePreview.gravity = when (indicator.alignments[pageAlignment.selectedItemPosition]) {
+                "start" -> android.view.Gravity.START
+                "end" -> android.view.Gravity.END
+                else -> android.view.Gravity.CENTER
+            }
+            listOf(pageStyle, pageSize, pagePosition, pageAlignment).forEach { it.isEnabled = !hidden }
+        }
+        val previewListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) { previewIndicator() }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        listOf(pageVisibility, pageStyle, pageSize, pagePosition, pageAlignment).forEach { it.onItemSelectedListener = previewListener }
+        previewIndicator()
+        ui.append(indicatorForm, ui.label("Exemplo com três páginas. Oculto mantém o acesso pelo menu de páginas e pelos gestos configurados na área de trabalho limpa. Durante a organização o indicador reaparece.", 13f, true))
+        form.addView(ui.heading("Fundos e transparência"))
+        val homeOpacity = opacity(ui, form, "Fundo dos atalhos da HOME", LauncherOpacityPolicy.home, current.homeTileOpacity)
+        val folderOpacity = opacity(ui, form, "Fundo da pasta aberta", LauncherOpacityPolicy.folder, current.folderOpacity)
+        ui.append(form, ui.label("0% deixa os atalhos sem fundo. A pasta aberta mantém o fundo parcialmente opaco para facilitar a leitura.", 13f, true))
         form.addView(ui.heading("Estilo e papel de parede"))
         val desktop = ui.switch(form, "Área de trabalho limpa", current.desktop)
         val style = ui.selector(form, "Estilo do layout", listOf("Painel", "Compacto"), styles.indexOf(current.layoutStyle))
@@ -104,6 +139,11 @@ internal object LauncherAppearanceDialog {
         return { current.copy(iconSize = sizes[icons.selectedItemPosition], homeColumns = columns[home.selectedItemPosition],
             homeRows = rows[homeRows.selectedItemPosition], homeGap = gaps[homeGap.selectedItemPosition],
             homeHorizontalMargin = margins[horizontalMargin.selectedItemPosition], homeVerticalMargin = margins[verticalMargin.selectedItemPosition],
+            pageIndicatorVisibility = indicator.visibility[pageVisibility.selectedItemPosition],
+            pageIndicatorStyle = indicator.styles[pageStyle.selectedItemPosition], pageIndicatorSize = indicator.sizes[pageSize.selectedItemPosition],
+            pageIndicatorPosition = indicator.positions[pagePosition.selectedItemPosition], pageIndicatorAlignment = indicator.alignments[pageAlignment.selectedItemPosition],
+            homeTileOpacity = LauncherOpacityPolicy.home[homeOpacity.selectedItemPosition],
+            folderOpacity = LauncherOpacityPolicy.folder[folderOpacity.selectedItemPosition],
             showLabels = labels.isChecked, homeLabelSize = labelSizes[homeLabel.selectedItemPosition],
             layoutStyle = styles[style.selectedItemPosition], desktop = desktop.isChecked,
             showBattery = battery.isChecked, systemWallpaper = wallpaper.isChecked, wallpaperShade = shades[shade.selectedItemPosition]) }
@@ -141,6 +181,10 @@ internal object LauncherAppearanceDialog {
         form.addView(ui.heading("Ícones e nomes"))
         val drawerIcons = ui.selector(form, "Tamanho dos ícones", dimensions(sizes), sizes.indexOf(current.drawerIconSize))
         val drawerLabel = ui.selector(form, "Tamanho dos nomes", labelSizes.map { "$it sp" }, labelSizes.indexOf(current.drawerLabelSize))
+        form.addView(ui.heading("Fundo da gaveta"))
+        val drawerOpacity = opacity(ui, form, "Opacidade do fundo", LauncherOpacityPolicy.drawer, current.drawerOpacity)
+        drawerOpacity.isEnabled = current.desktop && current.systemWallpaper
+        ui.append(form, ui.label("A transparência da gaveta usa o papel de parede do Android quando a HOME limpa e o papel de parede estão ativos. 100% mantém o fundo do tema.", 13f, true))
         form.addView(ui.heading("Animação"))
         val transition = ui.selector(form, "Transição ao abrir ou fechar", listOf("Sem animação", "Desvanecer"), LauncherGridPolicy.transitions.indexOf(current.drawerTransition))
         form.addView(ui.heading("Pesquisa e navegação"))
@@ -150,7 +194,8 @@ internal object LauncherAppearanceDialog {
         return { current.copy(drawerColumns = columns[drawer.selectedItemPosition], drawerRows = rows[drawerRows.selectedItemPosition],
             drawerIconSize = sizes[drawerIcons.selectedItemPosition], drawerMode = LauncherGridPolicy.modes[mode.selectedItemPosition],
             drawerGap = gaps[drawerGap.selectedItemPosition], drawerLabelSize = labelSizes[drawerLabel.selectedItemPosition],
-            drawerTransition = LauncherGridPolicy.transitions[transition.selectedItemPosition]) }
+            drawerTransition = LauncherGridPolicy.transitions[transition.selectedItemPosition],
+            drawerOpacity = LauncherOpacityPolicy.drawer[drawerOpacity.selectedItemPosition]) }
     }
 
     private fun dock(ui: LauncherSettingsUi, form: LinearLayout, current: LauncherAppearance): () -> LauncherAppearance {
@@ -160,6 +205,7 @@ internal object LauncherAppearanceDialog {
         form.addView(ui.heading("Visibilidade e fundo"))
         val dock = ui.switch(form, "Mostrar dock", current.showDock)
         val dockBackground = ui.switch(form, "Fundo do dock", current.dockBackground)
+        val dockOpacity = opacity(ui, form, "Opacidade do fundo do dock", LauncherOpacityPolicy.dock, current.dockOpacity)
         form.addView(ui.heading("Ícones e nomes"))
         val dockLabels = ui.switch(form, "Mostrar nomes no dock", current.dockLabels)
         val dockIcons = ui.selector(form, "Tamanho dos ícones do dock", dockSizes.map { if (it == 0) "Automático (HOME até 48 dp)" else "$it dp" }, dockSizes.indexOf(current.dockIconSize))
@@ -169,15 +215,17 @@ internal object LauncherAppearanceDialog {
             dockLabels.isEnabled = dock.isChecked
             dockIcons.isEnabled = dock.isChecked; dockGap.isEnabled = dock.isChecked
             dockBackground.isEnabled = dock.isChecked
+            dockOpacity.isEnabled = dock.isChecked && dockBackground.isChecked
             dockLabel.isEnabled = dock.isChecked && dockLabels.isChecked
         }
         dock.setOnCheckedChangeListener { _, _ -> refresh() }
         dockLabels.setOnCheckedChangeListener { _, _ -> refresh() }
+        dockBackground.setOnCheckedChangeListener { _, _ -> refresh() }
         refresh()
         return { current.copy(showDock = dock.isChecked,
             dockLabels = dockLabels.isChecked, dockIconSize = dockSizes[dockIcons.selectedItemPosition],
             dockGap = gaps[dockGap.selectedItemPosition], dockLabelSize = labelSizes[dockLabel.selectedItemPosition],
-            dockBackground = dockBackground.isChecked) }
+            dockBackground = dockBackground.isChecked, dockOpacity = LauncherOpacityPolicy.dock[dockOpacity.selectedItemPosition]) }
     }
 
     private fun icons(activity: Activity, ui: LauncherSettingsUi, form: LinearLayout, current: LauncherAppearance,
@@ -219,6 +267,9 @@ internal object LauncherAppearanceDialog {
         renderPreview()
         return { current.copy(iconPack = selectedPack()) }
     }
+    private fun opacity(ui: LauncherSettingsUi, form: LinearLayout, title: String, values: List<Int>, selected: Int) =
+        ui.selector(form, title, values.map { if (it == LauncherOpacityPolicy.AUTO) "Automático" else "$it% opaco" }, values.indexOf(selected))
+
     private fun limits(values: List<Int>, unit: String) = values.map { if (it == 0) "Automático" else "$it $unit (até)" }
     private fun dimensions(values: List<Int>) = values.map { if (it == 0) "Automático" else "$it dp" }
 }

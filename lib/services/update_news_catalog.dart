@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.484', build: 484);
+      AppBuildVersion(version: '1.0.488', build: 488);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.484', build: 484),
+      version: AppBuildVersion(version: '1.0.488', build: 488),
       changes: <String>[
-        'Menu de toque prolongado com opção Desinstalar aplicativo e confirmação do Android.',
-        'Segure e solte para abrir ações ou mantenha pressionado e arraste para mover o atalho.',
-        'Escolha explícita de célula livre ou troca de posição na HOME, sem alterar os demais atalhos.',
+        'Widgets externos por página ou compartilhados entre todas as páginas da HOME.',
+        'Largura horizontal de 25% a 100% e alinhamento individual, respeitando os limites do provedor.',
+        'Migração do registro local sem alterar IDs, altura ou ordem dos widgets existentes.',
       ],
     ),
   ]);

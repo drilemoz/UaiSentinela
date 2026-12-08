@@ -32,6 +32,15 @@ internal data class LauncherAppearance(
     val drawerTransition: String = "none",
     val homeHorizontalMargin: Int = LauncherLayoutPolicy.AUTO_MARGIN,
     val homeVerticalMargin: Int = LauncherLayoutPolicy.AUTO_MARGIN,
+    val pageIndicatorStyle: String = "default",
+    val pageIndicatorSize: Int = 14,
+    val pageIndicatorPosition: String = "bottom",
+    val pageIndicatorAlignment: String = "center",
+    val pageIndicatorVisibility: String = "auto",
+    val homeTileOpacity: Int = 0,
+    val dockOpacity: Int = LauncherOpacityPolicy.AUTO,
+    val drawerOpacity: Int = 100,
+    val folderOpacity: Int = 100,
 ) {
     fun save(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -48,7 +57,12 @@ internal data class LauncherAppearance(
             .putInt("drawerGap", drawerGap).putInt("dockGap", dockGap)
             .putInt("homeLabelSize", homeLabelSize).putInt("drawerLabelSize", drawerLabelSize)
             .putInt("dockLabelSize", dockLabelSize).putString("drawerTransition", drawerTransition)
-            .putInt("homeHorizontalMargin", homeHorizontalMargin).putInt("homeVerticalMargin", homeVerticalMargin).apply()
+            .putInt("homeHorizontalMargin", homeHorizontalMargin).putInt("homeVerticalMargin", homeVerticalMargin)
+            .putString("pageIndicatorStyle", pageIndicatorStyle).putInt("pageIndicatorSize", pageIndicatorSize)
+            .putString("pageIndicatorPosition", pageIndicatorPosition).putString("pageIndicatorAlignment", pageIndicatorAlignment)
+            .putString("pageIndicatorVisibility", pageIndicatorVisibility)
+            .putInt("homeTileOpacity", homeTileOpacity).putInt("dockOpacity", dockOpacity)
+            .putInt("drawerOpacity", drawerOpacity).putInt("folderOpacity", folderOpacity).apply()
     }
 
     companion object {
@@ -67,6 +81,8 @@ internal data class LauncherAppearance(
             }
             fun integer(key: String, values: List<Int>, fallback: Int): Int =
                 LauncherGridPolicy.option(runCatching { prefs.getInt(key, fallback) }.getOrDefault(fallback), values, fallback)
+            fun choice(key: String, values: List<String>, fallback: String): String =
+                runCatching { prefs.getString(key, fallback) }.getOrNull()?.takeIf { it in values } ?: fallback
             return LauncherAppearance(
                 theme = runCatching { prefs.getString("theme", "inherit") }.getOrNull()
                     ?.takeIf { it in themes } ?: "inherit",
@@ -100,6 +116,15 @@ internal data class LauncherAppearance(
                     ?.takeIf { it in LauncherGridPolicy.transitions } ?: "none",
                 homeHorizontalMargin = integer("homeHorizontalMargin", LauncherLayoutPolicy.margins, LauncherLayoutPolicy.AUTO_MARGIN),
                 homeVerticalMargin = integer("homeVerticalMargin", LauncherLayoutPolicy.margins, LauncherLayoutPolicy.AUTO_MARGIN),
+                pageIndicatorStyle = choice("pageIndicatorStyle", LauncherPageIndicatorPolicy.styles, "default"),
+                pageIndicatorSize = integer("pageIndicatorSize", LauncherPageIndicatorPolicy.sizes, 14),
+                pageIndicatorPosition = choice("pageIndicatorPosition", LauncherPageIndicatorPolicy.positions, "bottom"),
+                pageIndicatorAlignment = choice("pageIndicatorAlignment", LauncherPageIndicatorPolicy.alignments, "center"),
+                pageIndicatorVisibility = choice("pageIndicatorVisibility", LauncherPageIndicatorPolicy.visibility, "auto"),
+                homeTileOpacity = integer("homeTileOpacity", LauncherOpacityPolicy.home, 0),
+                dockOpacity = integer("dockOpacity", LauncherOpacityPolicy.dock, LauncherOpacityPolicy.AUTO),
+                drawerOpacity = integer("drawerOpacity", LauncherOpacityPolicy.drawer, 100),
+                folderOpacity = integer("folderOpacity", LauncherOpacityPolicy.folder, 100),
                 layoutStyle = LauncherLayoutPolicy.normalize(runCatching { prefs.getString("layoutStyle", "panel") }.getOrNull()),
             )
         }

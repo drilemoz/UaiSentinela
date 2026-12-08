@@ -4,6 +4,22 @@ Documentos correntes: [README](../README.md), [Arquitetura](../ARCHITECTURE.md),
 
 Histórico original mantido nos caminhos legados para não quebrar os verificadores de CI. As notas antigas permanecem inalteradas.
 
+## Entrega 1.0.488
+
+- [Notas](../RELEASE-1.0.488.md) · [Validação](../VALIDATION-1.0.488.md)
+
+## Entrega 1.0.487
+
+- [Notas](../RELEASE-1.0.487.md) · [Validação](../VALIDATION-1.0.487.md)
+
+## Entrega 1.0.486
+
+- [Notas](../RELEASE-1.0.486.md) · [Validação](../VALIDATION-1.0.486.md)
+
+## Entrega 1.0.485
+
+- [Notas](../RELEASE-1.0.485.md) · [Validação](../VALIDATION-1.0.485.md)
+
 ## Entrega 1.0.484
 
 - [Notas](../RELEASE-1.0.484.md) · [Validação](../VALIDATION-1.0.484.md)

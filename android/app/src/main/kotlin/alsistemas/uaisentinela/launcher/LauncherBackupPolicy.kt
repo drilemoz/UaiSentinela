@@ -7,8 +7,8 @@ internal object LauncherBackupPolicy {
     val sections = listOf("launcher_home", "launcher_names", "launcher_appearance", "launcher_widgets", "launcher_gestures")
     private val pageKey = Regex("favorites(?:_page_[1-4])?(?:_cells_v1)?")
     private val boolAppearance = setOf("showLabels", "showDock", "dockLabels", "dockBackground", "showBattery", "desktop", "systemWallpaper")
-    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows", "dockIconSize", "homeGap", "drawerGap", "dockGap", "homeLabelSize", "drawerLabelSize", "dockLabelSize", "homeHorizontalMargin", "homeVerticalMargin")
-    private val stringAppearance = setOf("theme", "layoutStyle", "drawerMode", "iconPack", "drawerTransition")
+    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows", "dockIconSize", "homeGap", "drawerGap", "dockGap", "homeLabelSize", "drawerLabelSize", "dockLabelSize", "homeHorizontalMargin", "homeVerticalMargin", "pageIndicatorSize", "homeTileOpacity", "dockOpacity", "drawerOpacity", "folderOpacity")
+    private val stringAppearance = setOf("theme", "layoutStyle", "drawerMode", "iconPack", "drawerTransition", "pageIndicatorStyle", "pageIndicatorPosition", "pageIndicatorAlignment", "pageIndicatorVisibility")
     fun allowed(section: String, key: String): Boolean = when(section) {
         "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders", "loop_pages") || pageKey.matches(key)
         "launcher_names" -> key in setOf("clock_visible", "clock_x", "clock_y", "clock_size") || (key.startsWith("name:") && component(key.removePrefix("name:")))
@@ -44,6 +44,15 @@ internal object LauncherBackupPolicy {
                 "homeGap", "drawerGap", "dockGap" -> value in LauncherGridPolicy.gaps
                 "homeHorizontalMargin", "homeVerticalMargin" -> value in LauncherLayoutPolicy.margins
                 "homeLabelSize", "drawerLabelSize", "dockLabelSize" -> value in LauncherGridPolicy.labelSizes
+                "homeTileOpacity" -> value in LauncherOpacityPolicy.home
+                "dockOpacity" -> value in LauncherOpacityPolicy.dock
+                "drawerOpacity" -> value in LauncherOpacityPolicy.drawer
+                "folderOpacity" -> value in LauncherOpacityPolicy.folder
+                "pageIndicatorSize" -> value in LauncherPageIndicatorPolicy.sizes
+                "pageIndicatorStyle" -> value in LauncherPageIndicatorPolicy.styles
+                "pageIndicatorPosition" -> value in LauncherPageIndicatorPolicy.positions
+                "pageIndicatorAlignment" -> value in LauncherPageIndicatorPolicy.alignments
+                "pageIndicatorVisibility" -> value in LauncherPageIndicatorPolicy.visibility
                 "drawerTransition" -> value in LauncherGridPolicy.transitions
                 "drawerMode" -> value in LauncherGridPolicy.modes
                 "iconPack" -> value is String && LauncherGridPolicy.validPack(value)

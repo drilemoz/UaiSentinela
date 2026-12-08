@@ -10,11 +10,11 @@ class Launcher428(unittest.TestCase):
             self.assertIn(marker,self.s)
     def test_explicit_save(self):
         s=self.s.split('private fun resizeDialog(')[1].split('private fun pick()')[0]
-        for marker in ('SeekBar(ui.context)','setNegativeButton("Cancelar", null)','setNeutralButton("Padrão", null)','range.initial - range.minimum','state.active == id','currentRange.adjustable','save(state.copy(height = currentRange.clamp','render(force = true)'):
+        for marker in ('SeekBar(ui.context)','setNegativeButton("Cancelar", null)','setNeutralButton("Padrão", null)','range.initial - range.minimum','state.record(id) != null','currentRange.adjustable','save(state.resize(id, currentRange.clamp','render(force = true)'):
             self.assertIn(marker,s)
-        self.assertEqual(s.count('save(state.copy('),1)
+        self.assertEqual(s.count('save(state.resize('),1)
     def test_fixed_widget_and_actual_size(self):
-        for marker in ('range?.adjustable == true','provider?.let { bounds(it).clamp(state.height) }','widget.updateAppWidgetSize','width != lastWidth || height != lastHeight'):
+        for marker in ('range?.adjustable == true','provider?.let { bounds(it).clamp(record.height) }','widget.updateAppWidgetSize','width != lastWidth || height != lastHeight'):
             self.assertIn(marker,self.s)
     def test_mirror_and_history(self):
         for name in ('LauncherExternalWidget.kt','LauncherExternalWidgetPolicy.kt'):

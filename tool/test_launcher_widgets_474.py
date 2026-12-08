@@ -18,8 +18,8 @@ class Widgets474(unittest.TestCase):
             self.assertIn(token,s)
         self.assertNotIn('.setItems(',s)
     def test_external_manager(self):
-        s=(L/'LauncherExternalWidget.kt').read_text().split('private fun manageActive()')[1].split('private fun add(')[0]
-        for token in ('range?.adjustable == true','ui.navigationRow','setTitle("Remover widget?")','state.active == id','currentRange.adjustable','ui.style(dialog)','adapter.close()'):
+        s=(L/'LauncherExternalWidget.kt').read_text().split('private fun manageActive(id: Int)')[1].split('private fun add(')[0]
+        for token in ('range?.adjustable == true','ui.navigationRow','setTitle("Remover widget?")','state.record(id) != null','currentRange.adjustable','ui.style(dialog)','adapter.close()'):
             self.assertIn(token,s)
     def test_dock_section(self):
         s=(L/'LauncherAppearanceDialog.kt').read_text().split('private fun dock(')[1].split('private fun icons(')[0]

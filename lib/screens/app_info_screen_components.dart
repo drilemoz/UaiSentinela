@@ -80,9 +80,49 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release488 = _ReleaseCard(
+          version: '1.0.488',
+          current: true,
+          changes: [
+            'Widgets externos por página ou compartilhados entre todas as páginas da HOME.',
+            'Largura horizontal de 25% a 100% e alinhamento individual, respeitando os limites do provedor.',
+            'Migração do registro local sem alterar IDs, altura ou ordem dos widgets existentes.',
+          ],
+        );
+
+const _release487 = _ReleaseCard(
+          version: '1.0.487',
+          current: false,
+          changes: [
+            'Até quatro widgets externos na área rolável da HOME, com o mesmo host Android.',
+            'Gerenciamento individual de ordem, altura e remoção, mantendo os demais vínculos.',
+            'Migração do registro local anterior e proteção contra remoção de IDs em caso de registro ilegível.',
+          ],
+        );
+
+const _release486 = _ReleaseCard(
+          version: '1.0.486',
+          current: false,
+          changes: [
+            'Opacidade independente dos fundos dos atalhos da HOME, dock, gaveta e pasta aberta.',
+            'Gaveta com fundo parcialmente translúcido quando o papel de parede está ativo, sem reduzir a opacidade dos ícones ou textos.',
+            'Preferências no backup e restauração independente, preservando os padrões anteriores.',
+          ],
+        );
+
+const _release485 = _ReleaseCard(
+          version: '1.0.485',
+          current: false,
+          changes: [
+            'Indicadores de páginas da HOME com estilos padrão, pontos, numérico ou combinado.',
+            'Visibilidade automática, permanente ou oculta; tamanho, posição e alinhamento configuráveis.',
+            'Seção recolhível com prévia, preferências no backup e restauração isolada da HOME.',
+          ],
+        );
+
 const _release484 = _ReleaseCard(
           version: '1.0.484',
-          current: true,
+          current: false,
           changes: [
             'Menu de toque prolongado com opção Desinstalar aplicativo e confirmação do Android.',
             'Segure e solte para abrir ações ou mantenha pressionado e arraste para mover o atalho.',

@@ -158,16 +158,17 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
     fun append(parent: LinearLayout, child: View) {
         parent.addView(child, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
     }
-    fun style(dialog: AlertDialog) {
-        dialog.window?.setBackgroundDrawable(design.shape(context, design.surface, 20, false))
+    fun style(dialog: AlertDialog) = style(dialog, 100)
+    fun style(dialog: AlertDialog, backgroundOpacity: Int) {
+        dialog.window?.setBackgroundDrawable(design.shape(context, LauncherOpacityPolicy.folderColor(design.surface, backgroundOpacity), 20, false))
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         for (which in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {
             dialog.getButton(which)?.apply { isAllCaps = false; setTextColor(stateColors(design.primary)); minimumHeight = dp(48) }
         }
     }
-    fun show(builder: AlertDialog.Builder): AlertDialog = builder.create().also {
-        it.show(); style(it)
+    fun show(builder: AlertDialog.Builder, backgroundOpacity: Int = 100): AlertDialog = builder.create().also {
+        it.show(); style(it, backgroundOpacity)
     }
     /** Shared scrollable action list. Dismiss before dispatch, including nested dialogs. */
     fun choices(title: String, options: List<String>, negative: String = "Cancelar",

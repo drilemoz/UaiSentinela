@@ -10,8 +10,10 @@ internal object LauncherExternalWidgetPolicy {
     const val MAX_HEIGHT = 480
     enum class Stage { NONE, BIND, CONFIG }
     data class State(val active: Int = NONE, val pending: Int = NONE,
-        val stage: Stage = Stage.NONE, val provider: String = "", val height: Int = 180) {
+        val stage: Stage = Stage.NONE, val provider: String = "", val height: Int = 180,
+        val page: Int = ALL_PAGES, val widthPercent: Int = 100, val alignment: String = "center") {
         fun valid(): Boolean = height in MIN_HEIGHT..MAX_HEIGHT &&
+            page in ALL_PAGES until LauncherPagePolicy.MAX_PAGES && widthPercent in 25..100 && alignment in ALIGNMENTS &&
             (active == NONE || active > 0) && (pending == NONE || pending > 0) &&
             !(active > 0 && pending > 0) &&
             ((pending > 0) == (stage != Stage.NONE)) &&
@@ -43,4 +45,47 @@ internal object LauncherExternalWidgetPolicy {
     }
     fun orphans(owned: IntArray, state: State): List<Int> =
         owned.filter { it > 0 && it != state.active && it != state.pending }.distinct()
+    const val ALL_PAGES = -1
+    val ALIGNMENTS = setOf("start", "center", "end")
+    fun effectivePage(page: Int, count: Int) = if (page == ALL_PAGES) ALL_PAGES else LauncherPagePolicy.selected(page, count)
+    fun visible(record: State, page: Int, count: Int) = record.page == ALL_PAGES || effectivePage(record.page, count) == LauncherPagePolicy.selected(page, count)
+    /** Width in dp: available space is the hard upper bound, even on narrow windows. */
+    fun widthFor(available: Int, percent: Int, minimum: Int, maximum: Int, horizontal: Boolean): Int {
+        if (available <= 0) return 0
+        if (!horizontal) return available
+        val low = minimum.coerceIn(1, available)
+        val high = if (maximum > 0) maximum.coerceIn(low, available) else available
+        return ((available.toLong() * percent.coerceIn(25, 100) + 50) / 100).toInt().coerceIn(low, high)
+    }
+    const val MAX_WIDGETS = 4
+    data class Collection(val widgets: List<State> = emptyList(), val transaction: State = State()) {
+        fun valid(): Boolean = widgets.size <= MAX_WIDGETS &&
+            widgets.all { it.valid() && it.active > 0 } &&
+            widgets.map { it.active }.distinct().size == widgets.size &&
+            transaction.valid() && transaction.active == NONE &&
+            (transaction.pending == NONE || (widgets.size < MAX_WIDGETS && widgets.none { it.active == transaction.pending }))
+        fun canAdd() = valid() && widgets.size < MAX_WIDGETS && transaction.pending == NONE
+        fun record(id: Int) = widgets.firstOrNull { it.active == id }
+        fun complete(): Collection = copy(widgets = widgets + activate(transaction), transaction = State()).also { require(it.valid()) }
+        fun remove(id: Int) = copy(widgets = widgets.filterNot { it.active == id })
+        fun resize(id: Int, height: Int) = copy(widgets = widgets.map { if (it.active == id) it.copy(height = LauncherExternalWidgetPolicy.height(height)) else it })
+        fun place(id: Int, page: Int, widthPercent: Int, alignment: String): Collection = copy(widgets = widgets.map {
+            if (it.active == id) it.copy(page = page.coerceIn(ALL_PAGES, LauncherPagePolicy.MAX_PAGES - 1),
+                widthPercent = widthPercent.coerceIn(25, 100), alignment = alignment.takeIf { value -> value in ALIGNMENTS } ?: "center") else it
+        })
+        fun move(id: Int, delta: Int): Collection {
+            val from = widgets.indexOfFirst { it.active == id }
+            if (from < 0 || delta !in listOf(-1, 1)) return this
+            val to = from + delta
+            if (to !in widgets.indices) return this
+            return copy(widgets = widgets.toMutableList().apply { add(to, removeAt(from)) })
+        }
+    }
+    fun migrate(state: State): Collection {
+        require(state.valid())
+        return if (state.active > 0) Collection(listOf(state)) else Collection(transaction = state)
+    }
+    fun orphans(owned: IntArray, collection: Collection): List<Int> =
+        if (!collection.valid()) emptyList() else owned.filter { id -> id > 0 &&
+            id != collection.transaction.pending && collection.widgets.none { it.active == id } }.distinct()
 }

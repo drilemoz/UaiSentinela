@@ -1,4 +1,40 @@
-**Versão atual:** `1.0.484+484`
+**Versão atual:** `1.0.488+488`
+
+## 1.0.488+488 — Posição e largura dos widgets
+
+- Widgets externos por página ou compartilhados entre todas as páginas da HOME.
+- Largura horizontal de 25% a 100% e alinhamento individual, respeitando os limites do provedor.
+- Migração do registro local sem alterar IDs, altura ou ordem dos widgets existentes.
+- Base exclusiva 1.0.487; integração AL Sistemas, SDK 36, dependências e workflow preservados.
+
+[Notas](RELEASE-1.0.488.md) · [Validação](VALIDATION-1.0.488.md)
+
+## 1.0.487+487 — Múltiplos widgets externos
+
+- Até quatro widgets externos na área rolável da HOME, com o mesmo host Android.
+- Gerenciamento individual de ordem, altura e remoção, mantendo os demais vínculos.
+- Migração do registro local anterior e proteção contra remoção de IDs em caso de registro ilegível.
+- Base exclusiva 1.0.486; integração AL Sistemas, SDK 36, dependências e workflow preservados.
+
+[Notas](RELEASE-1.0.487.md) · [Validação](VALIDATION-1.0.487.md)
+
+## 1.0.486+486 — Transparência dos fundos
+
+- Opacidade independente dos fundos dos atalhos da HOME, dock, gaveta e pasta aberta.
+- Gaveta com fundo parcialmente translúcido quando o papel de parede está ativo, sem reduzir a opacidade dos ícones ou textos.
+- Preferências no backup e restauração independente, preservando os padrões anteriores.
+- Base exclusiva 1.0.485; grade, relógio, indicadores, desinstalação, AL Sistemas, SDK 36, dependências e workflow preservados.
+
+[Notas](RELEASE-1.0.486.md) · [Validação](VALIDATION-1.0.486.md)
+
+## 1.0.485+485 — Indicadores de páginas
+
+- Indicadores de páginas da HOME com estilos padrão, pontos, numérico ou combinado.
+- Visibilidade automática, permanente ou oculta; tamanho, posição e alinhamento configuráveis.
+- Seção recolhível com prévia, preferências no backup e restauração isolada da HOME.
+- Base exclusiva 1.0.484; gaveta, atalhos, relógio, desinstalação, AL Sistemas, SDK 36, dependências e workflow preservados.
+
+[Notas](RELEASE-1.0.485.md) · [Validação](VALIDATION-1.0.485.md)
 
 ## 1.0.484+484 — Posicionamento e desinstalação
 
