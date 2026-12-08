@@ -160,7 +160,7 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     final condition = MapWeatherPolicy.conditionLabel(
       MapWeatherPolicy.currentValue(snapshot, snapshot.weatherCode, now: _now)?.value);
     final current = [if (temp != null) '${temp.value.toStringAsFixed(1)} °C (${temp.source.label})',
-      if (condition != null) condition].join(' · ');
+      ?condition].join(' · ');
     final hours = snapshot.hourlyForecast.where((hour) => hour.time.isAfter(_now)).take(6);
     return _section('Previsão do tempo', [
       if (_weatherBusy) const LinearProgressIndicator(),

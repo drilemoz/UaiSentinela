@@ -1,3 +1,10 @@
+## 1.0.515+515 — Correção do build 66
+
+- Corrigida a construção da condição climática opcional na central do relógio, eliminando o lint que bloqueou o build 66.
+- Preservadas a previsão, a bateria, o AL Sistemas e as correções de gestos; análise rigorosa do Flutter mantida.
+
+[Notas](RELEASE-1.0.515.md) · [Validação](VALIDATION-1.0.515.md)
+
 ## 1.0.514+514 — Relógio e gestos da HOME
 
 - Toque no relógio abre a central de horário, previsão, bateria e AL Sistemas; edição permanece nas configurações da HOME.

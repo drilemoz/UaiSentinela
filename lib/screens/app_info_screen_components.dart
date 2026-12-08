@@ -78,9 +78,18 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release515 = _ReleaseCard(
+          version: '1.0.515',
+          current: true,
+          changes: [
+            'Corrigida a construção da condição climática opcional na central do relógio, eliminando o lint que bloqueou o build 66.',
+            'Preservadas a previsão, a bateria, o AL Sistemas e as correções de gestos; análise rigorosa do Flutter mantida.',
+          ],
+        );
+
 const _release514 = _ReleaseCard(
           version: '1.0.514',
-          current: true,
+          current: false,
           changes: [
             'Toque no relógio abre a central de horário, previsão, bateria e AL Sistemas; edição permanece nas configurações da HOME.',
             'Previsão reutiliza Mapas, bateria reutiliza Meu celular e AL Sistemas exibe vínculo local e último envio confirmado sem enviar dados.',
