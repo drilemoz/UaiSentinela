@@ -9,7 +9,7 @@ L = NATIVE/'launcher'
 
 class Launcher416(unittest.TestCase):
     def test_same_allowlist(self):
-        native = (L/'LauncherModuleRequest.kt').read_text().split('internal object')[0]
+        native = (L/'LauncherModuleRequest.kt').read_text().split('internal enum class ModuleGroup')[0]
         dart = (ROOT/'lib/app/launcher_module_routes.dart').read_text()
         self.assertEqual(set(re.findall(r'\("([a-z]+)",', native)), set(re.findall(r"'([a-z]+)' =>", dart)))
         self.assertIn('_ => null', dart)
@@ -28,7 +28,7 @@ class Launcher416(unittest.TestCase):
 
     def test_native_user_action(self):
         activity = (L/'LauncherActivity.kt').read_text()
-        for marker in ('9 -> showModules()', '0 -> showEnergy()', '6 -> openModule(LauncherModule.UPDATES)', '::openModule', 'LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime())', 'LauncherModuleRequest.clear()', 'MainActivity::class.java'):
+        for marker in ('9 -> showModules()', 'NativeModule.ENERGY -> showEnergy()', '6 -> openModule(LauncherModule.UPDATES)', '::openModule', 'LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime())', 'LauncherModuleRequest.clear()', 'MainActivity::class.java'):
             self.assertIn(marker, activity)
         self.assertNotIn('putExtra("launcher_module', activity)
         self.assertIn('else -> shortcut.module?.let(onModule)', (L/'LauncherWidgetStrip.kt').read_text())
@@ -47,8 +47,10 @@ class Launcher416(unittest.TestCase):
 
     def test_shortcut_compatibility(self):
         policy = (L/'LauncherWidgetPolicy.kt').read_text()
-        for id in ('energy','updates','internet','bluetooth','display','sound','storage'):
+        for id in ('internet','bluetooth','display','sound','storage'):
             self.assertIn(f'"{id}"', policy)
+        self.assertIn('NativeModule.ENERGY.id', policy)
+        self.assertIn('LauncherModule.UPDATES.id', policy)
         self.assertIn('MAX_SHORTCUTS = 4', policy)
         self.assertEqual(policy.count('"module_'), 7)
         for p in L.glob('*.kt'):

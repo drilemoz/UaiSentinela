@@ -4,7 +4,7 @@ fun main() {
     var count = 0
     fun verify(value: Boolean) { check(value) { "Case ${count + 1}" }; count++ }
     val modules = LauncherModule.values()
-    verify(modules.size == 11)
+    verify(modules.size == 12)
     verify(modules.map { it.id }.distinct().size == modules.size)
     LauncherModuleRequest.clear()
     verify(LauncherModuleRequest.take(0L) == null)

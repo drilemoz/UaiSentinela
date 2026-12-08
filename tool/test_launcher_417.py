@@ -11,7 +11,7 @@ class Launcher417(unittest.TestCase):
         self.assertIn('10 -> syncCenter.show()',a)
         self.assertEqual(a.count('syncCenter.close()'),2)
         self.assertIn('HomeShortcut.AL_SYSTEMS -> onSync()', (L/'LauncherWidgetStrip.kt').read_text())
-        self.assertIn('AL_SYSTEMS("al_systems", "AL Sistemas")', (L/'LauncherWidgetPolicy.kt').read_text())
+        self.assertIn('AL_SYSTEMS(NativeModule.AL_SYSTEMS.id, NativeModule.AL_SYSTEMS.label)', (L/'LauncherWidgetPolicy.kt').read_text())
     def test_local_only(self):
         s=(L/'LauncherSyncCenter.kt').read_text()
         for marker in ('noBackupFilesDir','AtomicFile','finishWrite','failWrite','NET_CAPABILITY_VALIDATED','LauncherSyncPolicy.DEFAULT_ORIGIN','Sincronização: envio manual; sem coleta automática','createId(); saveServer(origin)','setPositiveButton("Autorizar")'):

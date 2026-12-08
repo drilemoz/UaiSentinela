@@ -64,6 +64,11 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
 
     // Called on the main thread. The token protects recycled GridView cells.
     fun bind(view: ImageView, component: ComponentName) {
+        LauncherModuleTiles.resolve(appContext.packageName, component)?.let { module ->
+            unbind(view)
+            view.setImageResource(LauncherModuleTiles.icon(module))
+            return
+        }
         val old = view.tag as? Binding
         if (old != null && old.component == component && old.epoch == epoch.get() && !old.cancelled && old.ready && !suspended && !destroyed) return
         unbind(view)

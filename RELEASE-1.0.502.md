@@ -1,11 +1,11 @@
 # Uai Sentinela 1.0.502+502
 
-Base: ZIP local 1.0.501 corrigido.
+Base: ZIP local 1.0.501 corrigido, metadados confirmados.
 
-- Corrige a análise estática do atualizador, com bloco explícito na condição de início do download.
-- Mantém o download em segundo plano e as verificações de integridade e assinatura da versão anterior.
-- Sincroniza o versionamento, documentação e histórico de mudanças sem alterar as funções do launcher.
+- Catálogo de 14 destinos do Sentinela organizado por categorias, com descrições e ícones no menu do launcher.
+- Atalho para conectar ao monitoramento existente, sem iniciar captura ou análise automaticamente pelo catálogo.
+- Energia rápida e AL Sistemas reutilizam as centrais nativas; os atalhos e identificadores anteriores são preservados.
 
-## Buildfix
+## Arquitetura
 
-GitHub Actions Android APK #60, commit d227eebb1bd507efd89a7c02220ffc2ef881a81a: flutter analyze --fatal-infos --fatal-warnings rejeitou a condição sem chaves em lib/services/github_release_update_service.dart:377:38 (curly_braces_in_flow_control_structures). A correção local envolve o return em um bloco, sem alterar a condição. Nenhuma alteração no repositório ou workflow. A integração dos módulos fica para a próxima versão.
+`LauncherModuleCatalog` organiza 12 destinos Flutter e dois nativos. `ModuleEntry` diferencia destinos por tipo; o menu usa os componentes visuais existentes e a ponte com confirmação e TTL permanece inalterada. O novo destino `monitor` abre `MonitorConnectScreen`, que carrega preferências; a conexão depende de ações do usuário. Os IDs antigos e o limite de quatro atalhos rápidos não mudam. A gaveta e a HOME não recebem ícones automaticamente nesta etapa. Nenhum serviço ou permissão novo foi adicionado.

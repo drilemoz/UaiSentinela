@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.502', build: 502);
+      AppBuildVersion(version: '1.0.505', build: 505);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.502', build: 502),
+      version: AppBuildVersion(version: '1.0.505', build: 505),
       changes: <String>[
-        'Corrige a análise estática do atualizador, com bloco explícito na condição de início do download.',
-        'Mantém o download em segundo plano e as verificações de integridade e assinatura da versão anterior.',
-        'Sincroniza o versionamento, documentação e histórico de mudanças sem alterar as funções do launcher.',
+        'Corrigida a altura das células ao abrir a gaveta de aplicativos, antes de exibir a primeira página.',
+        'A grade normal é recalculada após o layout definitivo; a pesquisa mantém seu próprio espaçamento.',
+        'Preservados os módulos, atalhos, pastas, dock e as opções de aparência.',
       ],
     ),
   ]);

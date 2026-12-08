@@ -6,7 +6,7 @@ internal enum class HomeWidget(val id: String, val label: String) {
 }
 
 internal enum class HomeShortcut(val id: String, val label: String, val module: LauncherModule? = null) {
-    ENERGY("energy", "Energia"), UPDATES("updates", "Atualizações"),
+    ENERGY(NativeModule.ENERGY.id, "Energia"), UPDATES(LauncherModule.UPDATES.id, "Atualizações"),
     INTERNET("internet", "Internet"), BLUETOOTH("bluetooth", "Bluetooth"),
     DISPLAY("display", "Tela"), SOUND("sound", "Som"), STORAGE("storage", "Armazenamento"),
     MAPS("module_maps", LauncherModule.MAPS.label, LauncherModule.MAPS),
@@ -16,7 +16,7 @@ internal enum class HomeShortcut(val id: String, val label: String, val module: 
     DEVICE("module_device", LauncherModule.DEVICE.label, LauncherModule.DEVICE),
     APP_SETTINGS("module_settings", LauncherModule.SETTINGS.label, LauncherModule.SETTINGS),
     HEALTH("module_health", LauncherModule.HEALTH.label, LauncherModule.HEALTH),
-    AL_SYSTEMS("al_systems", "AL Sistemas")
+    AL_SYSTEMS(NativeModule.AL_SYSTEMS.id, NativeModule.AL_SYSTEMS.label)
 }
 
 internal data class LauncherWidgetConfig(

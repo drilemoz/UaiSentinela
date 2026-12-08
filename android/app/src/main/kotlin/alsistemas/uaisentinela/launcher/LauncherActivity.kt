@@ -138,6 +138,24 @@ class LauncherActivity : Activity() {
     private var drawerRowLayout: LauncherGridPolicy.DrawerRows? = null
     private val labelMeasure by lazy { TextView(this) }
     private var gridRowLayoutHeight = -1
+    // HOME, drawer and search can share the same GridView bounds temporarily.
+    // Rebind only after the parent has applied the new visibility and insets.
+    private var drawerGeometryDirty = true
+    private val drawerGeometryPreDraw = android.view.ViewTreeObserver.OnPreDrawListener {
+        if (!drawer || !drawerGeometryDirty || grid.width <= 0 || grid.height <= 0) {
+            true
+        } else {
+            drawerGeometryDirty = false
+            updateGridColumns(refresh = false)
+            filterDrawer()
+            renderPages()
+            if (horizontalDrawer()) grid.setSelection(0)
+            // Force recycled cells to use the final plan, outside GridView.onLayout.
+            grid.invalidateViews()
+            grid.requestLayout()
+            false // Do not display a frame with the previous surface's row geometry.
+        }
+    }
     private var drawerPageSize = 1
     private fun horizontalDrawer() = drawer && !searchExpanded && appearance.drawerMode == "horizontal"
     private fun listDrawer() = drawer && appearance.drawerMode == "list"
@@ -400,6 +418,9 @@ class LauncherActivity : Activity() {
 
     override fun onDestroy() {
         resetDrawerMotion()
+        if (::grid.isInitialized && grid.viewTreeObserver.isAlive) {
+            grid.viewTreeObserver.removeOnPreDrawListener(drawerGeometryPreDraw)
+        }
         clearAppPress()
         AppDiagnostics.launcherStage(if (isChangingConfigurations) "destroyConfiguration" else if (isFinishing) "destroyFinishing" else "destroy")
         active = false
@@ -718,9 +739,13 @@ class LauncherActivity : Activity() {
             }
         }
         grid.setOnDragListener { _, event -> handleOrganizationDrop(event, Area.FAVORITES) }
-        grid.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left != oldRight - oldLeft || grid.height != gridRowLayoutHeight) updateGridColumns()
+        grid.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            val boundsChanged = right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop
+            if (drawer) {
+                if (boundsChanged || grid.height != gridRowLayoutHeight) drawerGeometryDirty = true
+            } else if (boundsChanged || grid.height != gridRowLayoutHeight) updateGridColumns()
         }
+        grid.viewTreeObserver.addOnPreDrawListener(drawerGeometryPreDraw)
         // The grid keeps its own vertical scroll; the dock stays outside it.
         val workspace = vertical()
         root.addView(workspace, if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
@@ -919,6 +944,7 @@ class LauncherActivity : Activity() {
     /** Search stays collapsed until explicitly opened; closing it restores the complete catalog. */
     private fun setDrawerSearch(open: Boolean) {
         searchExpanded = open && drawer
+        if (drawer) drawerGeometryDirty = true
         searchRow.visibility = if (searchExpanded) View.VISIBLE else View.GONE
         drawerSearchButton.contentDescription = if (searchExpanded) "Fechar pesquisa" else "Buscar aplicativos"
         drawerSearchButton.isSelected = searchExpanded
@@ -950,6 +976,7 @@ class LauncherActivity : Activity() {
         renderWallpaper()
         ViewCompat.requestApplyInsets(root)
         resetDrawerMotion()
+        if (drawer) drawerGeometryDirty = true
         heading.visibility = if (appearance.desktop || drawer) View.GONE else View.VISIBLE
         sectionRow.visibility = if (appearance.desktop && !drawer && !organizing) View.GONE else View.VISIBLE
         homePanel.visibility = if (drawer) View.GONE else View.VISIBLE
@@ -1079,7 +1106,7 @@ class LauncherActivity : Activity() {
 
     private fun filterDrawer() {
         clearAppPress()
-        val query = search.text.toString().trim()
+        val query = if (searchExpanded) search.text.toString().trim() else ""
         val filtered = drawerResultCache.get(drawerEntries, query) { LauncherDrawerPolicy.filter(drawerEntries, query) }
         adapter.drawerResults = filtered
         drawerPage = drawerPage.coerceIn(0, LauncherGridPolicy.pageCount(filtered.size, drawerPageSize) - 1)
@@ -1087,7 +1114,7 @@ class LauncherActivity : Activity() {
         adapter.notifyDataSetChanged()
         clearSearch.isEnabled = true // Closing an empty search must also be possible.
         drawerIndex.isEnabled = adapter.items.isNotEmpty()
-        sectionTitle.text = if (!loaded) "Aplicativos" else "${filtered.size} ${if (filtered.size == 1) "aplicativo" else "aplicativos"}"
+        sectionTitle.text = if (!loaded) "Aplicativos" else "${filtered.size} ${if (filtered.size == 1) "item" else "itens"}"
         empty.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
         empty.text = when {
             !loaded -> "Carregando aplicativos…"
@@ -1401,7 +1428,7 @@ class LauncherActivity : Activity() {
         val page = favorites.page()
         val slots = favorites.slots()
         if (position !in slots.indices || slots[position] != null) return
-        val candidates = apps.filter { it.component !in slots }
+        val candidates = appsByComponent.values.filter { it.component !in slots }
         if (candidates.isEmpty()) return
         LauncherAppNamesDialog.show(this, design, candidates.map { it.copy(label = names.label(it)) }, "Adicionar nesta posição") { app ->
             if (page == favorites.page() && organizing && !drawer && app.component in appsByComponent &&
@@ -1434,7 +1461,7 @@ class LauncherActivity : Activity() {
         if (drawer || localDrag != null || !loaded) return
         val page = favorites.page()
         val existing = favorites.components()
-        val candidates = apps.filter { it.component !in existing }
+        val candidates = appsByComponent.values.filter { it.component !in existing }
         val capacity = LauncherWorkspacePolicy.remaining(existing.size, LauncherFavorites.MAX_FAVORITES)
         if (capacity == 0 || candidates.isEmpty()) {
             Toast.makeText(this, "Página cheia ou nenhum aplicativo disponível para adicionar.", Toast.LENGTH_SHORT).show()
@@ -1898,7 +1925,7 @@ class LauncherActivity : Activity() {
     private fun chooseDockApp() {
         if (drawer || localDrag != null || !loaded) return
         val existing = dock.components()
-        val candidates = apps.filter { it.component !in existing }
+        val candidates = appsByComponent.values.filter { it.component !in existing }
         if (existing.size >= LauncherDock.MAX_DOCK || candidates.isEmpty()) {
             Toast.makeText(this, if (existing.size >= LauncherDock.MAX_DOCK) "Dock cheio: até quatro atalhos" else "Nenhum aplicativo disponível", Toast.LENGTH_SHORT).show()
             return
@@ -2214,7 +2241,7 @@ class LauncherActivity : Activity() {
     private fun chooseFolderApp(id: String) {
         if (drawer || localDrag != null || !loaded) return
         val folder = folders.all().firstOrNull { it.id == id } ?: return
-        val candidates = apps.filter { it.component.flattenToString() !in folder.members }
+        val candidates = appsByComponent.values.filter { it.component.flattenToString() !in folder.members }
         if (folder.members.size >= LauncherFolderPolicy.MAX_MEMBERS || candidates.isEmpty()) return
         LauncherAppNamesDialog.show(this, design, candidates.map { it.copy(label = names.label(it)) }, "Adicionar a ${folder.name}") { app ->
             if (app.component in appsByComponent) {
@@ -2271,10 +2298,12 @@ class LauncherActivity : Activity() {
 
     private fun refreshAppNames() {
         val collator = java.text.Collator.getInstance()
-        val displayed = apps.map { it.copy(label = names.label(it)) }.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        val displayed = (apps.map { it.copy(label = names.label(it)) } + LauncherModuleTiles.entries(this))
+            .sortedWith { a, b -> collator.compare(a.label, b.label) }
         appsByComponent = displayed.associateBy { it.component }
+        // Both surfaces resolve the same stable keys; the installed-app catalog stays separate.
         drawerResultCache.clear()
-        drawerEntries = LauncherDrawerPolicy.index(displayed, { app -> app.label }, { app -> app.component.packageName })
+        drawerEntries = LauncherDrawerPolicy.index(displayed, { app -> app.label }, LauncherModuleTiles::searchTerms)
     }
 
     private fun showAppNamesSettings() {
@@ -2431,10 +2460,21 @@ class LauncherActivity : Activity() {
             "Não foi possível abrir a desinstalação do Android")
     }
 
+    private fun showModuleActions(entry: ModuleEntry) {
+        val ui = LauncherSettingsUi(this, design)
+        AlertDialog.Builder(ui.context).setTitle(entry.label)
+            .setMessage("Módulo do Sentinela · ${entry.group.label}\n\n${entry.description}")
+            .setPositiveButton("Abrir") { _, _ -> showDrawer(false); openCatalogEntry(entry) }
+            .setNegativeButton("Fechar", null).show().also(ui::style)
+    }
+
     private fun showAppActions(app: LauncherApp, anchor: View? = null) {
         val pinned = favorites.contains(app.component)
         val docked = app.component in dock.components()
         val actions = mutableListOf<Pair<String, () -> Unit>>()
+        app.module?.let { entry ->
+            actions.add("Abrir módulo" to { if (drawer) showDrawer(false); openCatalogEntry(entry) })
+        }
         actions.add((if (pinned) "Remover dos favoritos" else "Fixar no início") to {
             if (!favorites.toggle(app.component)) Toast.makeText(this, "Limite de 24 favoritos por página", Toast.LENGTH_SHORT).show()
         })
@@ -2453,12 +2493,17 @@ class LauncherActivity : Activity() {
         val di = dock.components().indexOf(app.component)
         if (di > 0) actions.add("Dock: mover para antes" to { dock.move(app.component, -1) })
         if (di >= 0 && di < dock.components().lastIndex) actions.add("Dock: mover para depois" to { dock.move(app.component, 1) })
-        actions.add("Renomear atalho" to { renameApp(app) })
-        actions.add("Personalizar ícone" to { customizeIcon(app) })
-        actions.add("Informações do aplicativo" to {
-            launchSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.component.packageName, null)), "Informações indisponíveis")
-        })
-        if (canRequestUninstall(app)) actions.add("Desinstalar aplicativo" to { requestUninstall(app) })
+        val module = app.module
+        if (module != null) {
+            actions.add("Informações do módulo" to { showModuleActions(module) })
+        } else {
+            actions.add("Renomear atalho" to { renameApp(app) })
+            actions.add("Personalizar ícone" to { customizeIcon(app) })
+            actions.add("Informações do aplicativo" to {
+                launchSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.component.packageName, null)), "Informações indisponíveis")
+            })
+            if (canRequestUninstall(app)) actions.add("Desinstalar aplicativo" to { requestUninstall(app) })
+        }
         val ui = LauncherSettingsUi(this, design)
         if (anchor != null && anchor.isAttachedToWindow) {
             android.widget.PopupMenu(ui.popupContext, anchor).apply {
@@ -2609,14 +2654,31 @@ class LauncherActivity : Activity() {
 
     private fun showModules() {
         val ui = LauncherSettingsUi(this, design)
-        val modules = LauncherModule.values()
-        val labels = listOf("Energia rápida (HOME)") + modules.map { it.label }
-        ui.choices("Módulos do Sentinela", labels, negative = "Fechar", symbol = { "▣" }) { index ->
-                when (index) {
-                    0 -> showEnergy()
-                    else -> modules.getOrNull(index - 1)?.let(::openModule)
-                }
+        val content = ui.column().apply { setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6)) }
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Módulos do Sentinela")
+            .setView(ScrollView(ui.context).apply { addView(content) })
+            .setNegativeButton("Fechar", null).create()
+        ModuleGroup.values().forEach { group ->
+            content.addView(ui.heading(group.label))
+            LauncherModuleCatalog.inGroup(group).forEach { entry ->
+                ui.append(content, ui.navigationRow(entry.symbol, entry.label, entry.description) {
+                    dialog.dismiss()
+                    openCatalogEntry(entry)
+                })
             }
+        }
+        dialog.show()
+        ui.style(dialog)
+    }
+
+    private fun openCatalogEntry(entry: ModuleEntry) {
+        when (entry) {
+            is ModuleEntry.Flutter -> openModule(entry.module)
+            is ModuleEntry.Native -> when (entry.module) {
+                NativeModule.ENERGY -> showEnergy()
+                NativeModule.AL_SYSTEMS -> syncCenter.show()
+            }
+        }
     }
 
     private fun openModule(module: LauncherModule) {
@@ -2631,6 +2693,7 @@ class LauncherActivity : Activity() {
     }
     private fun launchApp(app: LauncherApp) {
         AppDiagnostics.launcherStage("launchApp")
+        app.module?.let { openCatalogEntry(it); return }
         if (app.component == ComponentName(this, LauncherActivity::class.java)) showLauncherSettings()
         else if (app.component == ComponentName(this, MainActivity::class.java)) openSentinela()
         else launchExternalApp(app)
@@ -2757,13 +2820,19 @@ class LauncherActivity : Activity() {
             }
             image.visibility = View.VISIBLE
             tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-            icons.bind(tile.getChildAt(0) as ImageView, app.component)
+            val module = app.module
+            if (module != null) {
+                // Synchronous local resource: no fake activity lookup or async icon job.
+                icons.unbind(image)
+                image.setImageResource(LauncherModuleTiles.icon(module))
+            } else icons.bind(tile.getChildAt(0) as ImageView, app.component)
             (tile.getChildAt(1) as TextView).apply {
                 text = app.label
                 wallpaperLabel(this, design.text)
                 visibility = if (drawer || appearance.showLabels) View.VISIBLE else View.GONE
             }
             tile.contentDescription = app.label
+            if (module != null) tile.contentDescription = "${app.label}, módulo do Sentinela"
             return tile
         }
     }

@@ -14,7 +14,7 @@ class Launcher423(unittest.TestCase):
             self.assertIn(marker,s)
     def test_explicit_selection(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun showAddApps()')[1].split('private fun renderPages()')[0]
-        for marker in ('apps.filter { it.component !in existing }','LauncherWorkspacePolicy.remaining','LauncherAppNamesDialog.showMultiple','if (page == favorites.page() && !drawer)','LauncherWorkspacePolicy.additions','favorites.place(it, null)'):
+        for marker in ('appsByComponent.values.filter { it.component !in existing }','LauncherWorkspacePolicy.remaining','LauncherAppNamesDialog.showMultiple','if (page == favorites.page() && !drawer)','LauncherWorkspacePolicy.additions','favorites.place(it, null)'):
             self.assertIn(marker,s)
         self.assertNotIn('favorites.toggle',s)
         self.assertLess(s.index('LauncherAppNamesDialog.showMultiple'),s.index('favorites.place'))

@@ -6,7 +6,43 @@ import android.content.Intent
 import java.text.Collator
 import alsistemas.uaisentinela.MainActivity
 
-internal data class LauncherApp(val component: ComponentName, val label: String)
+internal data class LauncherApp(val component: ComponentName, val label: String, val module: ModuleEntry? = null)
+
+/** Virtual entries use stable local keys in the drawer and workspace. Never launch their synthetic components. */
+internal object LauncherModuleTiles {
+    fun entries(context: Context): List<LauncherApp> = LauncherModuleCatalog.entries.map { entry ->
+        LauncherApp(ComponentName(context.packageName, LauncherModuleCatalog.shortcutClass(context.packageName, entry)),
+            entry.label, entry)
+    }
+
+    fun resolve(packageName: String, component: ComponentName): ModuleEntry? =
+        LauncherModuleCatalog.resolveShortcut(packageName, component.packageName, component.className)
+
+    fun searchTerms(app: LauncherApp): String = app.module?.let {
+        "Sentinela ${it.id} ${it.description} ${it.group.label}"
+    } ?: app.component.packageName
+
+    fun icon(entry: ModuleEntry): Int = when (entry) {
+        is ModuleEntry.Native -> when (entry.module) {
+            NativeModule.ENERGY -> android.R.drawable.ic_lock_idle_charging
+            NativeModule.AL_SYSTEMS -> android.R.drawable.ic_menu_share
+        }
+        is ModuleEntry.Flutter -> when (entry.module) {
+            LauncherModule.MAPS -> android.R.drawable.ic_dialog_map
+            LauncherModule.TRIPS -> android.R.drawable.ic_menu_directions
+            LauncherModule.CAMERAS -> android.R.drawable.ic_menu_camera
+            LauncherModule.HISTORY -> android.R.drawable.ic_menu_recent_history
+            LauncherModule.DEVICE -> android.R.drawable.ic_menu_info_details
+            LauncherModule.SETTINGS -> android.R.drawable.ic_menu_preferences
+            LauncherModule.HEALTH -> android.R.drawable.ic_menu_myplaces
+            LauncherModule.APPEARANCE -> android.R.drawable.ic_menu_gallery
+            LauncherModule.BACKUP -> android.R.drawable.ic_menu_save
+            LauncherModule.DIAGNOSTICS -> android.R.drawable.ic_dialog_alert
+            LauncherModule.UPDATES -> android.R.drawable.ic_popup_sync
+            LauncherModule.MONITOR -> android.R.drawable.ic_menu_view
+        }
+    }
+}
 
 internal object LauncherApps {
     // Consulta apenas atividades iniciáveis do perfil atual; não usa QUERY_ALL_PACKAGES.
@@ -48,6 +84,7 @@ internal object LauncherApps {
     // Use the platform launcher service for activities in the current profile.
     // Never retry a denied/failed service launch with a different intent.
     fun start(context: Context, app: LauncherApp) {
+        require(app.module == null) { "Módulo interno não é aplicativo Android" }
         val service = context.getSystemService(android.content.pm.LauncherApps::class.java)
         if (service != null) {
             alsistemas.uaisentinela.AppDiagnostics.launcherStage("externalLaunchService")

@@ -1,15 +1,74 @@
 package alsistemas.uaisentinela.launcher
 
 /** Stable allowlisted destinations. Opening a screen never grants permissions or starts a service here. */
-internal enum class LauncherModule(val id: String, val label: String) {
-    MAPS("maps", "Mapas"), TRIPS("trips", "Planejamento de viagem"),
-    CAMERAS("cameras", "Câmeras"), HISTORY("history", "Histórico"),
-    DEVICE("device", "Meu celular"), SETTINGS("settings", "Ajustes do Sentinela"),
-    HEALTH("health", "Saúde do sistema"),
-    APPEARANCE("appearance", "Tema e cores do Sentinela"),
-    BACKUP("backup", "Armazenamento e backup geral"),
-    DIAGNOSTICS("diagnostics", "Diagnóstico geral"),
-    UPDATES("updates", "Atualizações do Sentinela")
+internal enum class LauncherModule(
+    val id: String, val label: String, val description: String,
+    val symbol: String, val group: ModuleGroup
+) {
+    MAPS("maps", "Mapas", "Mapas e navegação", "⌖", ModuleGroup.TRAVEL),
+    TRIPS("trips", "Planejamento de viagem", "Rotas, etapas e planejamento", "↗", ModuleGroup.TRAVEL),
+    CAMERAS("cameras", "Câmeras", "Cadastro e seleção de câmeras", "▣", ModuleGroup.MONITOR),
+    HISTORY("history", "Histórico", "Eventos registrados", "◷", ModuleGroup.MONITOR),
+    DEVICE("device", "Meu celular", "Bateria, recursos e informações do aparelho", "▤", ModuleGroup.DEVICE),
+    SETTINGS("settings", "Ajustes do Sentinela", "Configurações gerais do aplicativo", "⚙", ModuleGroup.SYSTEM),
+    HEALTH("health", "Saúde do sistema", "Estado dos serviços e recursos", "♥", ModuleGroup.DEVICE),
+    APPEARANCE("appearance", "Tema e cores do Sentinela", "Aparência compartilhada", "◉", ModuleGroup.SYSTEM),
+    BACKUP("backup", "Armazenamento e backup geral", "Exportar e restaurar dados", "▥", ModuleGroup.SYSTEM),
+    DIAGNOSTICS("diagnostics", "Diagnóstico geral", "Erros e relatórios", "!", ModuleGroup.SYSTEM),
+    UPDATES("updates", "Atualizações do Sentinela", "Consultar e gerenciar atualizações", "↻", ModuleGroup.SYSTEM),
+    MONITOR("monitor", "Monitoramento", "Conectar a uma câmera remota e configurar análise", "◎", ModuleGroup.MONITOR)
+}
+
+internal enum class ModuleGroup(val label: String) {
+    DEVICE("Celular e energia"), TRAVEL("Mapas e viagens"),
+    MONITOR("Câmeras e monitoramento"), SYSTEM("Sistema e integração")
+}
+
+/** Native destinations do not enter the Flutter mailbox. IDs are reserved for future shortcuts. */
+internal enum class NativeModule(val id: String, val label: String, val description: String,
+                                 val symbol: String, val group: ModuleGroup) {
+    ENERGY("energy", "Energia rápida (HOME)", "Painel nativo de bateria", "ϟ", ModuleGroup.DEVICE),
+    AL_SYSTEMS("al_systems", "AL Sistemas", "Central de sincronização existente", "⇄", ModuleGroup.SYSTEM)
+}
+
+/** Metadata and typed dispatch only; no services, permissions, polling or Android dependencies. */
+internal sealed class ModuleEntry {
+    abstract val id: String
+    abstract val label: String
+    abstract val description: String
+    abstract val symbol: String
+    abstract val group: ModuleGroup
+
+    data class Flutter(val module: LauncherModule) : ModuleEntry() {
+        override val id get() = module.id
+        override val label get() = module.label
+        override val description get() = module.description
+        override val symbol get() = module.symbol
+        override val group get() = module.group
+    }
+    data class Native(val module: NativeModule) : ModuleEntry() {
+        override val id get() = module.id
+        override val label get() = module.label
+        override val description get() = module.description
+        override val symbol get() = module.symbol
+        override val group get() = module.group
+    }
+}
+
+internal object LauncherModuleCatalog {
+    val entries: List<ModuleEntry> = NativeModule.values().map { ModuleEntry.Native(it) } +
+        LauncherModule.values().map { ModuleEntry.Flutter(it) }
+    fun find(id: String): ModuleEntry? = entries.firstOrNull { it.id == id }
+    fun inGroup(group: ModuleGroup): List<ModuleEntry> = entries.filter { it.group == group }
+
+    fun shortcutClass(packageName: String, entry: ModuleEntry): String = "$packageName.internal_module.${entry.id}"
+
+    fun resolveShortcut(packageName: String, componentPackage: String, className: String): ModuleEntry? {
+        if (componentPackage != packageName) return null
+        val prefix = "$packageName.internal_module."
+        if (!className.startsWith(prefix)) return null
+        return find(className.removePrefix(prefix))
+    }
 }
 
 /** Process-local mailbox. Only the matching receipt can remove a request.

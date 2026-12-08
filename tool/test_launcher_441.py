@@ -16,7 +16,7 @@ class Launcher441(unittest.TestCase):
         self.assertEqual(pairs, {'appearance':'AppearanceSettingsScreen','backup':'StorageBackupScreen','diagnostics':'ErrorCenterScreen','health':'SystemHealthScreen','cameras':'MultiCameraScreen','updates':'GitHubUpdatesScreen','device':'MeuCelularScreen'})
         for key in pairs:
             self.assertIn(f"'{key}' => sharedModuleScreen(SharedModule.{key})", routes)
-        self.assertEqual(len(re.findall(r"'\w+' =>", routes)), 11)
+        self.assertEqual(len(re.findall(r"'\w+' =>", routes)), 12)
         self.assertIn('_ => null', routes)
         self.assertNotIn('SettingsScreen()', factory.replace('AppearanceSettingsScreen()', ''))
 
@@ -29,10 +29,10 @@ class Launcher441(unittest.TestCase):
 
     def test_native_actions_remain_available(self):
         activity = read('tool/android/launcher_home/LauncherActivity.kt')
-        for marker in ('0 -> showEnergy()', '6 -> openModule(LauncherModule.UPDATES)', '19 -> openModule(LauncherModule.BACKUP)', '14 -> showHomeDiagnostics()', '10 -> syncCenter.show()', 'LauncherModule.values()', 'modules.getOrNull(index - 1)?.let(::openModule)'):
+        for marker in ('NativeModule.ENERGY -> showEnergy()', '6 -> openModule(LauncherModule.UPDATES)', '19 -> openModule(LauncherModule.BACKUP)', '14 -> showHomeDiagnostics()', '10 -> syncCenter.show()', 'LauncherModuleCatalog.inGroup(group)', 'openCatalogEntry(entry)'):
             self.assertIn(marker, activity)
         self.assertIn('Backup e restauração geral', activity)
-        self.assertIn('Energia rápida (HOME)', activity)
+        self.assertIn('Energia rápida (HOME)', read('tool/android/launcher_home/LauncherModuleRequest.kt'))
 
     def test_gates_unchanged(self):
         app = read('lib/app/app.dart')

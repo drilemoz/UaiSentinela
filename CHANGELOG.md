@@ -1,8 +1,32 @@
-## 1.0.502+502 — Correção da análise estática do atualizador
+## 1.0.505+505 — Correção do layout inicial da gaveta
 
-- Corrige a análise estática do atualizador, com bloco explícito na condição de início do download.
-- Mantém o download em segundo plano e as verificações de integridade e assinatura da versão anterior.
-- Sincroniza o versionamento, documentação e histórico de mudanças sem alterar as funções do launcher.
+- Corrigida a altura das células ao abrir a gaveta de aplicativos, antes de exibir a primeira página.
+- A grade normal é recalculada após o layout definitivo; a pesquisa mantém seu próprio espaçamento.
+- Preservados os módulos, atalhos, pastas, dock e as opções de aparência.
+
+[Notas](RELEASE-1.0.505.md) · [Validação](VALIDATION-1.0.505.md)
+
+## 1.0.504+504 — Módulos na tela inicial, pastas e dock
+
+- Os 14 módulos podem ser fixados na tela inicial, no dock e em pastas, sem criar novos aplicativos.
+- Arraste os módulos da gaveta ou use o menu de atalhos para adicionar, mover e remover.
+- Ícones locais em todas as superfícies e persistência compartilhada com os atalhos existentes.
+
+[Notas](RELEASE-1.0.504.md) · [Validação](VALIDATION-1.0.504.md)
+
+## 1.0.503+503 — Módulos na gaveta de aplicativos
+
+- Os 14 módulos internos do Sentinela aparecem na gaveta junto aos aplicativos, em todos os modos de exibição.
+- Pesquisa por nome, descrição e categoria; ícones nativos imediatos e navegação pelo catálogo existente.
+- Atalhos internos não são aplicativos instalados: não há desinstalação ou fixação automática na tela inicial nesta etapa.
+
+[Notas](RELEASE-1.0.503.md) · [Validação](VALIDATION-1.0.503.md)
+
+## 1.0.502+502 — Catálogo de módulos do launcher
+
+- Catálogo de 14 destinos do Sentinela organizado por categorias, com descrições e ícones no menu do launcher.
+- Atalho para conectar ao monitoramento existente, sem iniciar captura ou análise automaticamente pelo catálogo.
+- Energia rápida e AL Sistemas reutilizam as centrais nativas; os atalhos e identificadores anteriores são preservados.
 
 [Notas](RELEASE-1.0.502.md) · [Validação](VALIDATION-1.0.502.md)
 

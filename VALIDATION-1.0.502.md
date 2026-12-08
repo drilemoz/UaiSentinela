@@ -1,10 +1,10 @@
 # Validação 1.0.502+502
 
-- Base: UaiSentinela-v1.0.501-corrigido-source.zip, pubspec 1.0.501+501; ZIP local mais recente confirmado. GitHub #60 confirmou 1.0.501+501. Sem alterações remotas.
-- Log GitHub #60: única ocorrência do lint curly_braces_in_flow_control_structures na linha 377 de lib/services/github_release_update_service.dart. Bloco explícito preservado da correção local.
-- check_release_consistency, check_version_sync, check_latest_baseline e check_startup_news_420: aprovados.
-- 391 testes estáticos do launcher aprovados; teste novo buildfix aprovado; 9 testes de inicialização aprovados (4 testes da classe launcher_updates_501 também incluídos nos 391).
-- 14 testes específicos históricos do atualizador aprovados.
-- tool/verify_project.sh: limite de 18 segundos, saída 124, 8 grupos unittest aprovados até interrupção; não equivale a aprovação integral.
-- Flutter/Dart e Android SDK indisponíveis; flutter analyze/test e build APK ainda precisam ser confirmados no GitHub. Sem homologação em aparelho.
-- Nenhuma mudança funcional adicional; próxima rodada de integração dos módulos não iniciada.
+- Base local: ZIP corrigido 1.0.501. A busca na pasta Uai Sentinela do Drive principal não retornou arquivos; versão remota do GitHub não verificada.
+- Flutter e SDK Android indisponíveis; analyze, test Flutter, APK e homologação física permanecem pendentes.
+- 394 testes estáticos do launcher aprovados, incluindo três novos; nove testes estáticos de inicialização aprovados.
+- Kotlin/JVM: catálogo, compatibilidade dos IDs persistidos, 75 verificações de destinos/expiração, 36 de módulos/atalhos e 93 de confirmação aprovadas. Compilação JVM isolada, não compilação Android.
+- check_release_consistency, check_version_sync, check_startup_news_420 e check_latest_baseline aprovados. O verificador integral avançou sem falha registrada até a interrupção por limite de execução; não há aprovação integral.
+- Comparação com o ZIP 501: nenhum arquivo de origem removido. Cópias Kotlin ativas e templates sincronizados. SDK 36, workflow e identidade mantidos.
+- Pendências físicas: abrir os 14 destinos, voltar para HOME, confirmar ausência de captura automática, validar atalhos antigos, tema claro/escuro, menu em tela pequena e atualizador da 501. A gaveta ainda não contém ícones de módulos; essa é a etapa seguinte.
+- Sem upload remoto ou exclusão de versões do Drive.

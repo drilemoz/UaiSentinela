@@ -3,8 +3,8 @@ fun main() {
     var checks = 0
     fun verify(value: Boolean) { check(value); checks++ }
     val modules = LauncherModule.values()
-    verify(modules.size == 11)
-    verify(modules.map { it.id }.distinct().size == 11)
+    verify(modules.size == 12)
+    verify(modules.map { it.id }.distinct().size == 12)
     for (module in modules) {
         LauncherModuleRequest.offer(module, 100L)
         verify(LauncherModuleRequest.take(100L) == module.id)
