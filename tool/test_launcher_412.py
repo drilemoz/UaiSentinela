@@ -21,7 +21,8 @@ class Launcher412(unittest.TestCase):
         s = (N/'LauncherActivity.kt').read_text()
         self.assertIn('displayed.associateBy { it.component }', s)
         self.assertEqual(s.count('appsByComponent[key]'), 2)
-        self.assertEqual(s.count('icons.bind('), 2)
+        self.assertEqual(s.count('icons.bind('), 3)
+        self.assertIn('LauncherFolderPolicy.preview(folder.members)', s)
         self.assertNotIn('app.icon', s)
     def test_mirror(self):
         for f in N.glob('*.kt'):

@@ -8,6 +8,8 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AbsListView
+import android.widget.GridView
 import android.widget.BaseAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -32,14 +34,14 @@ internal object LauncherAppNamesDialog {
     }
 
     fun showItems(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, onSelect: (Item) -> Unit) {
-        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress, backgroundOpacity, originalIcons) { selected ->
+                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, folderGrid: Boolean = false, onSelect: (Item) -> Unit) {
+        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress, backgroundOpacity, originalIcons, folderGrid) { selected ->
             selected.firstOrNull()?.let(onSelect)
         }
     }
 
     private fun showPicker(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, onConfirm: (List<Item>) -> Unit) {
+                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, folderGrid: Boolean = false, onConfirm: (List<Item>) -> Unit) {
         val ui = LauncherSettingsUi(activity, design)
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
@@ -50,16 +52,43 @@ internal object LauncherAppNamesDialog {
         root.addView(count)
         val loader = LauncherIcons(activity, ui.dp(40).coerceIn(1, 256), LauncherAppearance.read(activity).iconPack, individual = !originalIcons)
         val collator = java.text.Collator.getInstance()
-        val sorted = rows.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        val sorted = if (folderGrid) rows else rows.sortedWith { a, b -> collator.compare(a.label, b.label) }
         val indexed = LauncherDrawerPolicy.index(sorted, { it.label }, { "" })
         var items = sorted
         val selected = linkedMapOf<String, Item>()
-        val list = ListView(ui.context).apply { divider = null }
+        val folderColumns = LauncherFolderPolicy.columns((activity.resources.configuration.screenWidthDp * 0.82f).toInt())
+        val list: AbsListView = if (folderGrid) GridView(ui.context).apply {
+            numColumns = folderColumns
+            horizontalSpacing = ui.dp(4); verticalSpacing = ui.dp(4)
+            stretchMode = GridView.STRETCH_COLUMN_WIDTH
+            gravity = Gravity.CENTER
+        } else ListView(ui.context).apply { divider = null }
         val adapter = object : BaseAdapter() {
             override fun getCount() = items.size
             override fun getItem(position: Int) = items[position]
             override fun getItemId(position: Int) = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                if (folderGrid) {
+                    val cell = convertView as? LinearLayout ?: ui.column().apply {
+                        gravity = Gravity.CENTER; minimumHeight = ui.dp(80)
+                        setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6))
+                        background = design.interactive(ui.context, design.raised, 12, false)
+                        addView(ImageView(ui.context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
+                        addView(ui.label("", 12f).apply {
+                            gravity = Gravity.CENTER; maxLines = 2; minLines = 2
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(4) })
+                    }
+                    val app = getItem(position)
+                    val image = cell.getChildAt(0) as ImageView
+                    if (app.component != null) loader.bind(image, app.component) else {
+                        image.tag = null; image.setImageResource(android.R.drawable.sym_def_app_icon)
+                    }
+                    (cell.getChildAt(1) as TextView).text = app.label
+                    cell.contentDescription = app.label
+                    return cell
+                }
                 val row = convertView as? LinearLayout ?: LinearLayout(ui.context).apply {
                     gravity = Gravity.CENTER_VERTICAL; minimumHeight = ui.dp(56)
                     setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6))
@@ -81,7 +110,11 @@ internal object LauncherAppNamesDialog {
             }
         }
         list.adapter = adapter
-        val height = (activity.resources.displayMetrics.heightPixels * 0.42f).toInt().coerceAtLeast(ui.dp(120))
+        val limit = (activity.resources.displayMetrics.heightPixels * 0.42f).toInt().coerceAtLeast(ui.dp(120))
+        val height = if (folderGrid) {
+            val columns = folderColumns
+            minOf(limit, ui.dp(((rows.size + columns - 1) / columns).coerceAtLeast(1) * 96))
+        } else limit
         root.addView(list, LinearLayout.LayoutParams(-1, height))
         fun refreshCount() {
             val found = if (items.isEmpty()) "Nenhum aplicativo encontrado" else "${items.size} aplicativos"
@@ -118,10 +151,15 @@ internal object LauncherAppNamesDialog {
             if (row.component == null) return@setOnItemLongClickListener false
             dialog.dismiss(); onLongPress(row); true
         }
-        dialog.setOnDismissListener { loader.destroy() }
+        dialog.setOnDismissListener { root.animate().cancel(); loader.destroy() }
         filter(); root.requestFocus()
         try {
             dialog.show(); ui.style(dialog, backgroundOpacity)
+            if (folderGrid && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                // Native dialog remains immediately usable; only its content is animated.
+                root.alpha = 0.8f
+                root.animate().alpha(1f).setDuration(150L).start()
+            }
             if (capacity != null) dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
         } catch (error: RuntimeException) {
             loader.destroy(); throw error

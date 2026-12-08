@@ -44,5 +44,7 @@ internal class LauncherFolders(context: Context) {
     fun add(id: String, member: ComponentName) = save(LauncherFolderPolicy.add(all(), id, member.flattenToString()))
     fun remove(id: String, member: String) = save(LauncherFolderPolicy.remove(all(), id, member))
     fun delete(id: String) = save(LauncherFolderPolicy.delete(all(), id))
+    fun reorder(id: String, expected: List<String>, member: String, position: Int) =
+        save(LauncherFolderPolicy.reorder(all(), id, expected, member, position))
     fun move(id: String, offset: Int) = save(LauncherFolderPolicy.move(all(), id, offset))
 }

@@ -2038,24 +2038,45 @@ class LauncherActivity : Activity() {
         folderStrip.visibility = if (drawer || (values.isEmpty() && !organizing)) View.GONE else View.VISIBLE
         folderRow.removeAllViews()
         values.forEach { folder ->
-            val tile = button(if (appearance.desktop) "▦\n${folder.name}" else "▦  ${folder.name} (${folder.members.size})") {
-                if (organizing) manageFolder(folder.id) else openFolder(folder.id)
-            }.apply {
-                if (appearance.desktop) {
-                    background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, outlined = false)
-                    stateListAnimator = null
-                    elevation = 0f
-                    wallpaperLabel(this, design.text)
-                    textSize = 12f
-                }
-                maxWidth = dp(if (appearance.desktop) 104 else 220)
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
+            val tile = vertical().apply {
+                gravity = Gravity.CENTER; minimumHeight = dp(64); isFocusable = true
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                background = design.interactive(this@LauncherActivity,
+                    if (appearance.desktop) Color.TRANSPARENT else design.raised, 12, false)
                 contentDescription = "Pasta ${folder.name}, ${folder.members.size} atalhos"
+                val preview = vertical().apply {
+                    gravity = Gravity.CENTER
+                    background = design.shape(this@LauncherActivity, design.raised, 12, false)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    val keys = LauncherFolderPolicy.preview(folder.members)
+                    if (keys.isEmpty()) addView(label("▦", 22f, design.muted).apply { gravity = Gravity.CENTER })
+                    else for (row in 0..1) {
+                        val line = LinearLayout(this@LauncherActivity).apply { gravity = Gravity.CENTER }
+                        for (column in 0..1) {
+                            val key = keys.getOrNull(row * 2 + column)
+                            val image = ImageView(this@LauncherActivity).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+                            val component = key?.let { ComponentName.unflattenFromString(it) }
+                            if (component != null && component in appsByComponent) icons.bind(image, component)
+                            else if (key != null) image.setImageResource(android.R.drawable.sym_def_app_icon)
+                            line.addView(image, LinearLayout.LayoutParams(dp(19), dp(19)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                        }
+                        addView(line)
+                    }
+                }
+                addView(preview, LinearLayout.LayoutParams(dp(48), dp(48)))
+                addView(label(folder.name, 12f, design.text).apply {
+                    gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                    wallpaperLabel(this, design.text); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(-1, -2))
+                addView(label("${folder.members.size} apps", 10f, design.muted).apply {
+                    gravity = Gravity.CENTER; wallpaperLabel(this, design.muted)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, LinearLayout.LayoutParams(-1, -2))
+                setOnClickListener { if (organizing) manageFolder(folder.id) else openFolder(folder.id) }
                 setOnLongClickListener { manageFolder(folder.id); true }
                 setOnDragListener { view, event -> handleFolderDrop(view, event, folder.id) }
             }
-            folderRow.addView(tile, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6); bottomMargin = dp(6) })
+            folderRow.addView(tile, LinearLayout.LayoutParams(dp(80), -2).apply { marginEnd = dp(6); bottomMargin = dp(6) })
         }
         if (!drawer && organizing && values.size < LauncherFolderPolicy.MAX_FOLDERS) {
             val create = desktopButton("+ Pasta", "Criar pasta ou soltar aplicativo para criar") { folderNameDialog() }
@@ -2151,7 +2172,7 @@ class LauncherActivity : Activity() {
         LauncherAppNamesDialog.Item(key, app?.label ?: "Aplicativo indisponível", app?.component)
     }
 
-    private fun openFolder(id: String) {
+    private fun openFolder(id: String, asGrid: Boolean = true) {
         val ui = LauncherSettingsUi(this, design)
         val folder = folders.all().firstOrNull { it.id == id } ?: return
         if (folder.members.isEmpty()) {
@@ -2161,7 +2182,7 @@ class LauncherActivity : Activity() {
             return
         }
         LauncherAppNamesDialog.showItems(this, design, folderItems(folder), folder.name, "Organizar", { manageFolder(id) },
-            onLongPress = { row -> row.component?.let { appsByComponent[it] }?.let { showAppActions(it) } }, backgroundOpacity = appearance.folderOpacity) { row ->
+            onLongPress = { row -> row.component?.let { appsByComponent[it] }?.let { showAppActions(it) } }, backgroundOpacity = appearance.folderOpacity, folderGrid = asGrid) { row ->
             val app = row.component?.let { appsByComponent[it] }
             if (app != null) launchApp(app)
             else Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
@@ -2181,12 +2202,30 @@ class LauncherActivity : Activity() {
         }
     }
 
+    private fun reorderFolder(id: String) {
+        val folder = folders.all().firstOrNull { it.id == id } ?: return
+        val rows = folderItems(folder)
+        if (rows.size < 2) return
+        val ui = LauncherSettingsUi(this, design)
+        ui.choices("Ordenar ${folder.name}", rows.mapIndexed { index, row -> "${index + 1}. ${row.label}" }, negative = "Voltar", onNegative = { manageFolder(id) }) { index ->
+            val row = rows[index]
+            val positions = rows.indices.filter { it != index }
+            ui.choices("Mover ${row.label} para", positions.map { "Posição ${it + 1}" }, negative = "Voltar", onNegative = { reorderFolder(id) }) { choice ->
+                if (folders.reorder(id, folder.members, row.key, positions[choice])) {
+                    filterApps(); reorderFolder(id)
+                } else Toast.makeText(this, "Pasta alterada. Abra novamente.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun manageFolder(id: String) {
         val ui = LauncherSettingsUi(this, design)
         val values = folders.all()
         val folder = values.firstOrNull { it.id == id } ?: return
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         actions.add("Abrir pasta" to { openFolder(id) })
+        if (folder.members.isNotEmpty()) actions.add("Abrir em lista" to { openFolder(id, asGrid = false) })
+        if (folder.members.size > 1) actions.add("Ordenar aplicativos" to { reorderFolder(id) })
         actions.add("Renomear" to { folderNameDialog(existing = folder) })
         if (folder.members.size < LauncherFolderPolicy.MAX_MEMBERS) actions.add("Adicionar aplicativo" to { chooseFolderApp(id) })
         if (folder.members.isNotEmpty()) actions.add("Remover atalho" to {

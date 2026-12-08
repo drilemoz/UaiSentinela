@@ -80,9 +80,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release497 = _ReleaseCard(
+          version: '1.0.497',
+          current: true,
+          changes: [
+            'Pastas com miniaturas de até quatro aplicativos e contador de atalhos.',
+            'Abertura em grade com busca, animação discreta e opção de lista.',
+            'Ordenação interna por posição sem alterar favoritos ou dock; SDK 36 e integração AL Sistemas mantidos.',
+          ],
+        );
+
 const _release496 = _ReleaseCard(
           version: '1.0.496',
-          current: true,
+          current: false,
           changes: [
             'Personalização individual de ícones na HOME, gaveta, dock e pastas.',
             'Permite importar imagem local, escolher ícone de aplicativo ou pacote instalado e restaurar o original.',

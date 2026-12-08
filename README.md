@@ -1,4 +1,12 @@
-**Versão atual:** `1.0.496+496`
+**Versão atual:** `1.0.497+497`
+
+## 1.0.497+497 — Pastas com miniaturas e organização interna
+
+- Pastas com miniaturas de até quatro aplicativos e contador de atalhos.
+- Abertura em grade com busca, animação discreta e opção de lista.
+- Ordenação interna por posição sem alterar favoritos ou dock; SDK 36 e integração AL Sistemas mantidos.
+
+[Notas](RELEASE-1.0.497.md) · [Validação](VALIDATION-1.0.497.md)
 
 ## 1.0.496+496 — Personalização individual dos ícones
 

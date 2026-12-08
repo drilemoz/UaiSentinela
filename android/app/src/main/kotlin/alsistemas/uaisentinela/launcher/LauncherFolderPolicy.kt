@@ -37,6 +37,20 @@ internal object LauncherFolderPolicy {
 
     fun delete(folders: List<LauncherFolder>, id: String): List<LauncherFolder> = folders.filterNot { it.id == id }
 
+    fun preview(members: List<String>): List<String> = members.take(4)
+
+    fun columns(widthDp: Int): Int = (widthDp.coerceAtLeast(0) / 88).coerceIn(2, 4)
+
+    /** Reorder only this folder, rejecting a stale dialog snapshot. */
+    fun reorder(folders: List<LauncherFolder>, id: String, expected: List<String>, member: String, position: Int): List<LauncherFolder>? {
+        val folder = folders.firstOrNull { it.id == id } ?: return null
+        if (folder.members != expected || position !in expected.indices) return null
+        val from = expected.indexOf(member)
+        if (from < 0) return null
+        val next = expected.toMutableList().apply { add(position, removeAt(from)) }
+        return folders.map { if (it.id == id) it.copy(members = next) else it }
+    }
+
     fun move(folders: List<LauncherFolder>, id: String, offset: Int): List<LauncherFolder>? {
         val index = folders.indexOfFirst { it.id == id }
         if (index < 0 || offset !in listOf(-1, 1) || index + offset !in folders.indices) return null

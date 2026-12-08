@@ -2,15 +2,15 @@
   "product": "uaisentinela",
   "name": "uaisentinela",
   "displayName": "Uai Sentinela",
-  "version": "1.0.496",
-  "build": 496,
+  "version": "1.0.497",
+  "build": 497,
   "packageFormat": 2,
   "projectType": "mobile-app",
   "framework": "flutter",
   "language": "dart",
   "android": {
     "applicationId": "alsistemas.uaisentinela",
-    "versionName": "1.0.496",
-    "versionCode": 496
+    "versionName": "1.0.497",
+    "versionCode": 497
   }
 }

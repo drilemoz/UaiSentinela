@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.496', build: 496);
+      AppBuildVersion(version: '1.0.497', build: 497);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.496', build: 496),
+      version: AppBuildVersion(version: '1.0.497', build: 497),
       changes: <String>[
-        'Personalização individual de ícones na HOME, gaveta, dock e pastas.',
-        'Permite importar imagem local, escolher ícone de aplicativo ou pacote instalado e restaurar o original.',
-        'Preserva preferências, usa cache limitado e fallback seguro; SDK 36 e integração AL Sistemas mantidos.',
+        'Pastas com miniaturas de até quatro aplicativos e contador de atalhos.',
+        'Abertura em grade com busca, animação discreta e opção de lista.',
+        'Ordenação interna por posição sem alterar favoritos ou dock; SDK 36 e integração AL Sistemas mantidos.',
       ],
     ),
   ]);
