@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 python3 tool/check_release_consistency.py
 python3 tool/check_version_sync.py
+python3 tool/check_ci_contract.py
 python3 tool/check_startup_news_420.py
 python3 -m unittest -q tool.test_startup_news_420
 # Native launcher regression contracts.
@@ -3478,7 +3479,6 @@ python3 tool/check_build195_widget_text_240.py || fail 'Assercoes de textos comp
 python3 tool/check_build196_telemetry_units_241.py || fail 'Assercoes de altitude/precisao regrediram apos Android APK #196.'
 python3 tool/test_build196_telemetry_units_241.py || fail 'Mutacoes de regressao do Android APK #196 nao foram detectadas.'
 python3 tool/check_import_targets.py || fail 'Destinos Dart locais ausentes.'
-python3 tool/check_ci_contract.py || fail 'Pipeline perdeu gate ou sequência de assinatura.'
 python3 -m unittest discover -s tool -p 'test_*.py' -v || fail 'Testes de mutação da infraestrutura falharam.'
 echo 'Verificacao preventiva concluida com sucesso.'
 

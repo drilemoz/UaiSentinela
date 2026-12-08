@@ -46,6 +46,15 @@ class CiContractTests(unittest.TestCase):
         with self.assertRaises(CiContractError):
             validate(self.workflow, self.wrapper.replace('gradle-9.1.0-', 'gradle-9.2.0-'))
 
+    def test_actual_apk_manifest_check_cannot_be_removed(self):
+        for fragment in ('aapt" dump badging', "name='alsistemas.uaisentinela'", "versionCode='${APP_VERSION##*+}'", "versionName='${APP_VERSION%+*}'"):
+            with self.subTest(fragment=fragment), self.assertRaises(CiContractError):
+                validate(self.workflow.replace(fragment, 'REMOVED'), self.wrapper)
+
+    def test_signature_stage_name_regression_72(self):
+        with self.assertRaises(CiContractError):
+            validate(self.workflow.replace('name: Verificar assinatura dos APKs', 'name: Verificar assinatura e versão real dos APKs'), self.wrapper)
+
     def test_missing_signature_verification(self):
         with self.assertRaises(CiContractError):
             validate(self.workflow.replace('apksigner" verify', 'apksigner" bad'), self.wrapper)

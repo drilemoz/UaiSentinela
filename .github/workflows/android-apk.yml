@@ -283,7 +283,7 @@ jobs:
           (cd android && gradle :app:dependencies --configuration releaseRuntimeClasspath) > "$ROOT_DIR/$RELEASE_DIR/gradle-release-dependencies.txt"
           cat "$RELEASE_DIR/apk-size-report.txt"
 
-      - name: Verificar assinatura e versão real dos APKs
+      - name: Verificar assinatura dos APKs
         shell: bash
         env:
           APP_VERSION: ${{ steps.meta.outputs.full_version }}

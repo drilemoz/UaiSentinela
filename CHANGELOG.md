@@ -1,3 +1,10 @@
+## 1.0.534+534 — Correção preventiva do Android APK #72
+
+- Correção da incompatibilidade entre o nome da etapa de assinatura e o verificador preventivo do Android APK #72.
+- Verificação antecipada do contrato de CI e testes de regressão da leitura do manifesto real dos APKs.
+
+[Notas](RELEASE-1.0.534.md) · [Validação](VALIDATION-1.0.534.md)
+
 ## 1.0.533+533 — Validação de distribuição e regressões
 
 - Validação dos quatro APKs publicados por nome, tamanho e SHA-256 antes de liberar a release.

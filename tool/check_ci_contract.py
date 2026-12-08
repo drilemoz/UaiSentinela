@@ -61,6 +61,9 @@ def validate(workflow: str, wrapper: str) -> None:
     required('Testes', 'flutter test --reporter expanded --coverage')
     required('Build APKs release em uma unica compilacao', 'gradle :app:assembleRelease')
     required('Verificar assinatura dos APKs', 'apksigner" verify')
+    required('Verificar assinatura dos APKs', 'aapt" dump badging')
+    for fragment in ("name='alsistemas.uaisentinela'", "versionCode='${APP_VERSION##*+}'", "versionName='${APP_VERSION%+*}'"):
+        required('Verificar assinatura dos APKs', fragment)
     required('Publicar APKs na Release', 'gh release')
     required('Preparar assinatura release', 'keytool -list')
     required('Preparar assinatura release', 'keytool -certreq')

@@ -78,9 +78,18 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release534 = _ReleaseCard(
+          version: '1.0.534',
+          current: true,
+          changes: [
+            'Correção da incompatibilidade entre o nome da etapa de assinatura e o verificador preventivo do Android APK #72.',
+            'Verificação antecipada do contrato de CI e testes de regressão da leitura do manifesto real dos APKs.',
+          ],
+        );
+
 const _release533 = _ReleaseCard(
           version: '1.0.533',
-          current: true,
+          current: false,
           changes: [
             'Validação dos quatro APKs publicados por nome, tamanho e SHA-256 antes de liberar a release.',
             'Proteção contra sobrescrita de releases já publicadas e revisão dos contratos de regressão.',

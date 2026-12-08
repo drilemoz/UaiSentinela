@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.533', build: 533);
+      AppBuildVersion(version: '1.0.534', build: 534);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.533', build: 533),
+      version: AppBuildVersion(version: '1.0.534', build: 534),
       changes: <String>[
-        'Validação dos quatro APKs publicados por nome, tamanho e SHA-256 antes de liberar a release.',
-        'Proteção contra sobrescrita de releases já publicadas e revisão dos contratos de regressão.',
+        'Correção da incompatibilidade entre o nome da etapa de assinatura e o verificador preventivo do Android APK #72.',
+        'Verificação antecipada do contrato de CI e testes de regressão da leitura do manifesto real dos APKs.',
       ],
     ),
   ]);
