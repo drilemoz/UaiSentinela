@@ -1,4 +1,22 @@
-# Arquitetura — Uai Sentinela 1.0.490+490
+# Arquitetura — Uai Sentinela 1.0.492+492
+
+## 1.0.492+492 — Espaçamento e distribuição da HOME
+
+- Espaçamentos horizontal e vertical da HOME independentes, incluindo zero real e modo automático.
+- Distribuição padrão, compacta ou ajustada à altura disponível, sem reduzir ícones ou fontes.
+- Migração das preferências antigas e backup dos novos ajustes, preservando os atalhos.
+- Base exclusiva 1.0.491; integração AL Sistemas, SDK 36, dependências e workflow preservados.
+
+[Notas](RELEASE-1.0.492.md) · [Validação](VALIDATION-1.0.492.md)
+
+## 1.0.491+491 — Personalização do relógio
+
+- Relógio da HOME com fontes, cores e formato de 12 ou 24 horas.
+- Segundos opcionais e data completa, abreviada, numérica ou oculta.
+- Prévia ao vivo e preferências de estilo independentes da posição e tamanho, com backup.
+- Base exclusiva 1.0.490; integração AL Sistemas, SDK 36, dependências e workflow preservados.
+
+[Notas](RELEASE-1.0.491.md) · [Validação](VALIDATION-1.0.491.md)
 
 ## 1.0.490+490 — Gaveta compacta e edição direta de widgets
 

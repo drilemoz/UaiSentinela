@@ -87,6 +87,7 @@ class LauncherActivity : Activity() {
     private var clockEditBackground: android.graphics.drawable.Drawable? = null
     private var clockEditSplitParents = emptyList<Pair<android.view.ViewGroup, Boolean>>()
     private var appliedClockSize = -1
+    private var appliedClockStyle: LauncherClockStyle? = null
     private lateinit var names: LauncherNames
     private lateinit var externalWidget: LauncherExternalWidget
     private lateinit var widgetStrip: LauncherWidgetStrip
@@ -137,9 +138,9 @@ class LauncherActivity : Activity() {
     private fun listDrawer() = drawer && appearance.drawerMode == "list"
     private fun tileIconSize() = if (drawer) appearance.drawerIconSize else appearance.iconSize
     private fun tileLabelSize() = if (drawer) appearance.drawerLabelSize else appearance.homeLabelSize
-    private fun gridGap(vertical: Boolean): Int = dp(LauncherGridPolicy.spacing(
-        if (drawer) appearance.drawerGap else appearance.homeGap,
-        if (vertical && !drawer && !compact && !appearance.desktop) 8 else 4))
+    private fun gridGap(vertical: Boolean): Int = dp(if (drawer) LauncherGridPolicy.spacing(appearance.drawerGap, 4)
+        else LauncherGridPolicy.homeSpacing(if (vertical) appearance.homeVerticalGap else appearance.homeHorizontalGap,
+            if (vertical && !compact && !appearance.desktop) 8 else 4))
 
     private fun resetDrawerFade() {
         if (::grid.isInitialized) { grid.animate().cancel(); grid.alpha = 1f }
@@ -942,7 +943,12 @@ class LauncherActivity : Activity() {
             dp(2), dp(48)) else null
         // Restore the measurement mode for HOME and list; the grid uses no font padding.
         labelMeasure.includeFontPadding = true
-        val rowHeight = plan?.height ?: if (rows > 0 && height > 0 && !listDrawer()) maxOf(minHeight, (height - gap * (rows - 1)) / rows) else minHeight
+        val rowHeight = plan?.height ?: if (!drawer && appearance.desktop) {
+            val compactMinimum = maxOf(dp(48), dp(tileIconSize()) + 2 * dp(3) +
+                if (appearance.showLabels) labelMeasure.lineHeight * 2 + dp(2) else 0)
+            LauncherGridPolicy.homeRowHeight(appearance.homeDistribution, rows, height, gap,
+                LauncherFavorites.MAX_FAVORITES, count, compactMinimum, minHeight)
+        } else if (rows > 0 && height > 0 && !listDrawer()) maxOf(minHeight, (height - gap * (rows - 1)) / rows) else minHeight
         val size = if (plan != null) count * plan.rows else LauncherGridPolicy.pageSize(count, height, rowHeight, gap)
         val columnsChanged = gridColumns != count
         val changed = columnsChanged || gridRowHeight != rowHeight || drawerPageSize != size || drawerRowLayout != plan
@@ -1059,8 +1065,26 @@ class LauncherActivity : Activity() {
 
     private fun renderDesktopClock() {
         val config = clockEdit ?: names.clockConfig()
-        clockSurface.configure(config)
-        val time = desktopClock.getChildAt(0) as TextView
+        val style = names.clockStyle()
+        clockSurface.configure(config, style.date != "hidden")
+        val time = desktopClock.getChildAt(0) as android.widget.TextClock
+        val dateView = desktopClock.getChildAt(1) as android.widget.TextClock
+        if (appliedClockStyle != style) {
+            time.typeface = clockTypeface(style.font)
+            time.format12Hour = LauncherClockStylePolicy.timePattern(style, false)
+            time.format24Hour = LauncherClockStylePolicy.timePattern(style, true)
+            val pattern = LauncherClockStylePolicy.datePattern(style)
+            dateView.format12Hour = pattern; dateView.format24Hour = pattern
+            dateView.visibility = if (style.date == "hidden") View.GONE else View.VISIBLE
+            appliedClockStyle = style
+        }
+        for (view in listOf(time, dateView)) {
+            wallpaperLabel(view, design.text)
+            if (style.color != "auto") {
+                val color = LauncherClockStylePolicy.color(style, design.text)
+                view.setTextColor(color); view.setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), LauncherClockStylePolicy.shadow(color))
+            }
+        }
         if (appliedClockSize != config.size) {
             time.setAutoSizeTextTypeUniformWithConfiguration(12, config.size, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             appliedClockSize = config.size
@@ -1173,7 +1197,7 @@ class LauncherActivity : Activity() {
         val toggle = ui.switch(content, "Mostrar relógio", visible)
         ui.append(content, ui.label("${config.size} sp · posição ${config.x / 10}% × ${config.y / 10}%", 13f, true))
         val dialog = AlertDialog.Builder(ui.context).setTitle("Relógio da área de trabalho")
-            .setView(content).setNegativeButton("Fechar", null).create()
+            .setView(android.widget.ScrollView(ui.context).apply { addView(content) }).setNegativeButton("Fechar", null).create()
         toggle.setOnCheckedChangeListener { _, checked ->
             names.setClockVisible(checked)
             if (checked && !drawer) selectPage(0)
@@ -1184,6 +1208,7 @@ class LauncherActivity : Activity() {
                 dialog.dismiss(); selectPage(0); beginClockEdit()
             })
         ui.append(content, ui.navigationRow("↔", "Posição e tamanho") { dialog.dismiss(); showClockEditor() })
+        ui.append(content, ui.navigationRow("◉", "Aparência do relógio", "Fonte, cor, horário e data") { dialog.dismiss(); showClockStyleEditor() })
         ui.append(content, ui.navigationRow("↻", "Restaurar posição e tamanho") {
             val confirm = AlertDialog.Builder(ui.context).setTitle("Restaurar relógio?")
                 .setMessage("Somente posição e tamanho serão restaurados.")
@@ -1198,13 +1223,46 @@ class LauncherActivity : Activity() {
         dialog.show(); ui.style(dialog)
     }
 
+    private fun showClockStyleEditor() {
+        val ui = LauncherSettingsUi(this, design)
+        val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val original = names.clockStyle()
+        val preview = LauncherClockPreview(ui.context, design, clockSurface.width, clockSurface.height, names.clockConfig(), original, editable = false) { }
+        content.addView(preview, LinearLayout.LayoutParams(-1, ui.dp(200)))
+        val font = ui.selector(content, "Fonte", listOf("Fina", "Normal", "Negrito", "Serifada", "Monoespaçada"), LauncherClockStylePolicy.fonts.indexOf(original.font))
+        val color = ui.selector(content, "Cor", listOf("Automática", "Branca", "Preta", "Dourada", "Ciano", "Verde"), LauncherClockStylePolicy.colors.indexOf(original.color))
+        val format = ui.selector(content, "Horário", listOf("Sistema", "24 horas", "12 horas"), LauncherClockStylePolicy.formats.indexOf(original.format))
+        val seconds = ui.switch(content, "Mostrar segundos", original.seconds)
+        val date = ui.selector(content, "Data", listOf("Completa", "Abreviada", "Numérica", "Oculta"), LauncherClockStylePolicy.dates.indexOf(original.date))
+        fun draft() = LauncherClockStyle(LauncherClockStylePolicy.fonts[font.selectedItemPosition.coerceAtLeast(0)],
+            LauncherClockStylePolicy.colors[color.selectedItemPosition.coerceAtLeast(0)],
+            LauncherClockStylePolicy.formats[format.selectedItemPosition.coerceAtLeast(0)], seconds.isChecked,
+            LauncherClockStylePolicy.dates[date.selectedItemPosition.coerceAtLeast(0)])
+        val listener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { preview.configureStyle(draft()) }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        }
+        listOf(font, color, format, date).forEach { it.onItemSelectedListener = listener }
+        seconds.setOnCheckedChangeListener { _, _ -> preview.configureStyle(draft()) }
+        ui.append(content, ui.button("Restaurar aparência") {
+            font.setSelection(0); color.setSelection(0); format.setSelection(0); seconds.isChecked = false; date.setSelection(0)
+            preview.configureStyle(LauncherClockStyle())
+        })
+        ui.append(content, ui.label("A prévia usa o fundo do tema. As cores personalizadas têm sombra de contraste. Os segundos aumentam a frequência de atualização do relógio.", 12f, true))
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Aparência do relógio")
+            .setView(android.widget.ScrollView(ui.context).apply { addView(content) })
+            .setPositiveButton("Salvar") { _, _ -> names.setClockStyle(draft()); renderDesktopClock() }
+            .setNegativeButton("Cancelar", null).create()
+        dialog.show(); ui.style(dialog)
+    }
+
     private fun showClockEditor() {
         val config = names.clockConfig()
         val ui = LauncherSettingsUi(this, design)
         val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
         var draft = config
         var onPreviewChanged: (LauncherClockConfig) -> Unit = {}
-        val preview = LauncherClockPreview(ui.context, design, clockSurface.width, clockSurface.height, config) { next ->
+        val preview = LauncherClockPreview(ui.context, design, clockSurface.width, clockSurface.height, config, names.clockStyle()) { next ->
             draft = next
             // Sliders are synced below after they have been created.
             onPreviewChanged(next)
@@ -2096,7 +2154,7 @@ class LauncherActivity : Activity() {
             val width = root.width - (bars?.left ?: 0) - (bars?.right ?: 0) -
                 2 * dp(LauncherLayoutPolicy.horizontalMargin(true, false, compact, appearance.homeHorizontalMargin)) - grid.paddingLeft - grid.paddingRight
             LauncherGridPolicy.columns(appearance.homeColumns, width, dp(maxOf(if (appearance.homeColumns == 0) 76 else 48, appearance.iconSize + 12)),
-                dp(LauncherGridPolicy.spacing(appearance.homeGap, 4)))
+                dp(LauncherGridPolicy.homeSpacing(appearance.homeHorizontalGap, 4)))
         } else gridColumns
         val targets = LauncherWorkspaceInteraction.targets(slots, app.component, columns)
         val ui = LauncherSettingsUi(this, design)

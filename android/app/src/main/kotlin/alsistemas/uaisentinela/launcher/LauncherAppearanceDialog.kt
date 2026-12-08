@@ -19,7 +19,7 @@ internal object LauncherAppearanceDialog {
             LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(ui.helpButton("Ajuda: ${scope.title}") {
             ui.help(scope.title, when (scope) {
-                Scope.HOME -> "As linhas e colunas são limites ajustados ao espaço disponível. As margens ajustam o espaço externo da área de trabalho limpa, incluindo relógio e dock, sem remover as áreas reservadas pelo Android. Automático mantém o padrão anterior. Os atalhos continuam nas posições salvas. Use Organizar área de trabalho para movê-los. O cartão de bateria aparece no painel; o papel de parede aparece na área de trabalho limpa."
+                Scope.HOME -> "As linhas e colunas são limites ajustados ao espaço disponível. As margens ajustam o espaço externo da área de trabalho limpa, incluindo relógio e dock, sem remover as áreas reservadas pelo Android. Espaçamentos independentes: Automático usa a distância do layout, 0 dp elimina o intervalo entre células. Distribuição compacta mantém ícones e nomes em altura mínima segura; Ajustar à altura distribui as linhas visíveis. Padrão conserva a geometria anterior. Os atalhos continuam nas posições salvas. Use Organizar área de trabalho para movê-los. O cartão de bateria aparece no painel; o papel de parede aparece na área de trabalho limpa."
                 Scope.DRAWER -> "Escolha como navegar pelos aplicativos. Na lista, linhas e colunas não se aplicam. Nas grades, Automático calcula as fileiras pela tela. Ao escolher um número, a gaveta tenta encaixá-lo compactando os nomes e, se necessário, os ícones, sem reduzir a fonte. O espaço físico e a acessibilidade podem limitar a quantidade. A busca local aceita nomes, nomes de pacote e termos sem acentos; o índice A–Z usa os nomes exibidos."
                 Scope.DOCK -> "Personalize apenas a barra inferior. Os atalhos são preservados ao restaurar esta seção."
                 Scope.ICONS -> "O pacote vale para todo o launcher. Aplicativos sem ícone correspondente usam o original. Tema e cores ficam nos ajustes gerais."
@@ -66,14 +66,19 @@ internal object LauncherAppearanceDialog {
         val sizes = LauncherAppearance.sizes
         val columns = LauncherAppearance.columns
         val rows = LauncherGridPolicy.rows
-        val gaps = LauncherGridPolicy.gaps
+        val gaps = LauncherGridPolicy.homeGaps
         val labelSizes = LauncherGridPolicy.labelSizes
         val styles = LauncherLayoutPolicy.styles
         val shades = LauncherWallpaperPolicy.shades
         form.addView(ui.heading("Grade e organização"))
         val home = ui.selector(form, "Colunas", limits(columns, "colunas"), columns.indexOf(current.homeColumns))
         val homeRows = ui.selector(form, "Linhas", limits(rows, "linhas"), rows.indexOf(current.homeRows))
-        val homeGap = ui.selector(form, "Espaçamento", dimensions(gaps), gaps.indexOf(current.homeGap))
+        val gapLabels = gaps.map { if (it == LauncherGridPolicy.AUTO_HOME_GAP) "Automático" else "$it dp" }
+        val horizontalGap = ui.selector(form, "Espaçamento horizontal", gapLabels, gaps.indexOf(current.homeHorizontalGap))
+        val verticalGap = ui.selector(form, "Espaçamento vertical", gapLabels, gaps.indexOf(current.homeVerticalGap))
+        val distributions = LauncherGridPolicy.homeDistributions
+        val distribution = ui.selector(form, "Distribuição das linhas", listOf("Padrão", "Compacta", "Ajustar à altura"), distributions.indexOf(current.homeDistribution))
+        ui.append(form, ui.label("Compacta aproxima as fileiras sem reduzir ícones ou fontes. Ajustar à altura distribui as células na área disponível. A grade continua rolável se não couber. As posições salvas não mudam.", 13f, true))
         form.addView(ui.heading("Margens da área de trabalho"))
         val margins = LauncherLayoutPolicy.margins
         val marginLabels = margins.map { if (it == LauncherLayoutPolicy.AUTO_MARGIN) "Automático" else "$it dp" }
@@ -130,14 +135,22 @@ internal object LauncherAppearanceDialog {
         fun refresh() {
             horizontalMargin.isEnabled = desktop.isChecked
             verticalMargin.isEnabled = desktop.isChecked
+            distribution.isEnabled = desktop.isChecked
+            homeRows.isEnabled = !desktop.isChecked || distribution.selectedItemPosition != 1
             battery.isEnabled = !desktop.isChecked
             wallpaper.isEnabled = desktop.isChecked; shade.isEnabled = desktop.isChecked && wallpaper.isChecked
+        }
+        distribution.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) { refresh() }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
         desktop.setOnCheckedChangeListener { _, _ -> refresh() }
         wallpaper.setOnCheckedChangeListener { _, _ -> refresh() }
         refresh()
         return { current.copy(iconSize = sizes[icons.selectedItemPosition], homeColumns = columns[home.selectedItemPosition],
-            homeRows = rows[homeRows.selectedItemPosition], homeGap = gaps[homeGap.selectedItemPosition],
+            homeRows = rows[homeRows.selectedItemPosition], homeGap = current.homeGap,
+            homeHorizontalGap = gaps[horizontalGap.selectedItemPosition], homeVerticalGap = gaps[verticalGap.selectedItemPosition],
+            homeDistribution = distributions[distribution.selectedItemPosition],
             homeHorizontalMargin = margins[horizontalMargin.selectedItemPosition], homeVerticalMargin = margins[verticalMargin.selectedItemPosition],
             pageIndicatorVisibility = indicator.visibility[pageVisibility.selectedItemPosition],
             pageIndicatorStyle = indicator.styles[pageStyle.selectedItemPosition], pageIndicatorSize = indicator.sizes[pageSize.selectedItemPosition],

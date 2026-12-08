@@ -41,6 +41,9 @@ internal data class LauncherAppearance(
     val dockOpacity: Int = LauncherOpacityPolicy.AUTO,
     val drawerOpacity: Int = 100,
     val folderOpacity: Int = 100,
+    val homeHorizontalGap: Int = LauncherGridPolicy.AUTO_HOME_GAP,
+    val homeVerticalGap: Int = LauncherGridPolicy.AUTO_HOME_GAP,
+    val homeDistribution: String = "legacy",
 ) {
     fun save(context: Context) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
@@ -62,7 +65,9 @@ internal data class LauncherAppearance(
             .putString("pageIndicatorPosition", pageIndicatorPosition).putString("pageIndicatorAlignment", pageIndicatorAlignment)
             .putString("pageIndicatorVisibility", pageIndicatorVisibility)
             .putInt("homeTileOpacity", homeTileOpacity).putInt("dockOpacity", dockOpacity)
-            .putInt("drawerOpacity", drawerOpacity).putInt("folderOpacity", folderOpacity).apply()
+            .putInt("drawerOpacity", drawerOpacity).putInt("folderOpacity", folderOpacity)
+            .putInt("homeHorizontalGap", homeHorizontalGap).putInt("homeVerticalGap", homeVerticalGap)
+            .putString("homeDistribution", homeDistribution).apply()
     }
 
     companion object {
@@ -83,6 +88,8 @@ internal data class LauncherAppearance(
                 LauncherGridPolicy.option(runCatching { prefs.getInt(key, fallback) }.getOrDefault(fallback), values, fallback)
             fun choice(key: String, values: List<String>, fallback: String): String =
                 runCatching { prefs.getString(key, fallback) }.getOrNull()?.takeIf { it in values } ?: fallback
+            val legacyGap = integer("homeGap", LauncherGridPolicy.gaps, 0)
+            val migratedGap = LauncherGridPolicy.migrateHomeGap(legacyGap)
             return LauncherAppearance(
                 theme = runCatching { prefs.getString("theme", "inherit") }.getOrNull()
                     ?.takeIf { it in themes } ?: "inherit",
@@ -106,7 +113,10 @@ internal data class LauncherAppearance(
                 drawerRows = runCatching { prefs.getInt("drawerRows", 0) }.getOrDefault(0).takeIf { it in LauncherGridPolicy.rows } ?: 0,
                 iconPack = runCatching { prefs.getString("iconPack", "") }.getOrNull()?.takeIf(LauncherGridPolicy::validPack).orEmpty(),
                 dockIconSize = integer("dockIconSize", LauncherGridPolicy.dockSizes, 0),
-                homeGap = integer("homeGap", LauncherGridPolicy.gaps, 0),
+                homeGap = legacyGap,
+                homeHorizontalGap = integer("homeHorizontalGap", LauncherGridPolicy.homeGaps, migratedGap),
+                homeVerticalGap = integer("homeVerticalGap", LauncherGridPolicy.homeGaps, migratedGap),
+                homeDistribution = choice("homeDistribution", LauncherGridPolicy.homeDistributions, "legacy"),
                 drawerGap = integer("drawerGap", LauncherGridPolicy.gaps, 0),
                 dockGap = integer("dockGap", LauncherGridPolicy.gaps, 0),
                 homeLabelSize = integer("homeLabelSize", LauncherGridPolicy.labelSizes, 12),

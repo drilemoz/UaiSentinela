@@ -15,7 +15,7 @@ internal object LauncherClockPolicy {
         config.copy(x = position(bounds.left + dx, width - bounds.width, config.x),
             y = position(bounds.top + dy, height - bounds.height, config.y))
     fun requestedWidthDp(config: LauncherClockConfig) = maxOf(170, config.size * 4)
-    fun requestedHeightDp(config: LauncherClockConfig) = config.size + 40
+    fun requestedHeightDp(config: LauncherClockConfig, showDate: Boolean = true) = config.size + if (showDate) 40 else 12
     data class Bounds(val left: Int, val top: Int, val width: Int, val height: Int)
     data class Layout(val clock: Bounds, val grid: Bounds)
     fun layout(width: Int, height: Int, clockWidth: Int, clockHeight: Int, config: LauncherClockConfig): Layout {
@@ -44,4 +44,42 @@ internal class LauncherClockEditGesture(private val config: LauncherClockConfig,
     }
     fun resize(span: Float) = if (startSpan > 0f && startSpan.isFinite())
         config.copy(size = LauncherClockPolicy.scaledSize(config.size, span / startSpan)) else config
+}
+
+/** Appearance is independent of position, visibility and gesture persistence. */
+internal data class LauncherClockStyle(val font: String = "light", val color: String = "auto",
+    val format: String = "system", val seconds: Boolean = false, val date: String = "long")
+internal object LauncherClockStylePolicy {
+    val fonts = listOf("light", "regular", "bold", "serif", "mono")
+    val colors = listOf("auto", "white", "black", "gold", "cyan", "green")
+    val formats = listOf("system", "24", "12")
+    val dates = listOf("long", "short", "numeric", "hidden")
+    val keys = setOf("clock_font", "clock_color", "clock_format", "clock_seconds", "clock_date")
+    fun valid(key: String, value: Any): Boolean = when(key) {
+        "clock_font" -> value in fonts
+        "clock_color" -> value in colors
+        "clock_format" -> value in formats
+        "clock_seconds" -> value is Boolean
+        "clock_date" -> value in dates
+        else -> false
+    }
+    fun normalize(s: LauncherClockStyle) = LauncherClockStyle(
+        s.font.takeIf { it in fonts } ?: "light", s.color.takeIf { it in colors } ?: "auto",
+        s.format.takeIf { it in formats } ?: "system", s.seconds,
+        s.date.takeIf { it in dates } ?: "long")
+    fun timePattern(s: LauncherClockStyle, system24: Boolean): String {
+        val use24 = s.format == "24" || (s.format != "12" && system24)
+        return (if (use24) "HH:mm" else "h:mm") + (if (s.seconds) ":ss" else "") + (if (use24) "" else " a")
+    }
+    fun datePattern(s: LauncherClockStyle): String = when(s.date) {
+        "short" -> "EEE, d MMM"; "numeric" -> "dd/MM/yyyy"; "hidden" -> ""; else -> "EEEE, d 'de' MMMM"
+    }
+    fun color(s: LauncherClockStyle, fallback: Int): Int = when(s.color) {
+        "white" -> 0xFFFFFFFF.toInt(); "black" -> 0xFF000000.toInt(); "gold" -> 0xFFFFD166.toInt()
+        "cyan" -> 0xFF80DEEA.toInt(); "green" -> 0xFF86EFAC.toInt(); else -> fallback
+    }
+    fun shadow(color: Int): Int {
+        val luminance = 299 * ((color ushr 16) and 255) + 587 * ((color ushr 8) and 255) + 114 * (color and 255)
+        return if (luminance < 128000) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+    }
 }

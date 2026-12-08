@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release492 = _ReleaseCard(
+          version: '1.0.492',
+          current: true,
+          changes: [
+            'Espaçamentos horizontal e vertical da HOME independentes, incluindo zero real e modo automático.',
+            'Distribuição padrão, compacta ou ajustada à altura disponível, sem reduzir ícones ou fontes.',
+            'Migração das preferências antigas e backup dos novos ajustes, preservando os atalhos.',
+          ],
+        );
+
+const _release491 = _ReleaseCard(
+          version: '1.0.491',
+          current: false,
+          changes: [
+            'Relógio da HOME com fontes, cores e formato de 12 ou 24 horas.',
+            'Segundos opcionais e data completa, abreviada, numérica ou oculta.',
+            'Prévia ao vivo e preferências de estilo independentes da posição e tamanho, com backup.',
+          ],
+        );
+
 const _release490 = _ReleaseCard(
           version: '1.0.490',
-          current: true,
+          current: false,
           changes: [
             'Gaveta compacta com busca expansível por ícone e paginação acima da grade.',
             'Remoção da seta inferior da gaveta, preservando a navegação e liberando espaço.',

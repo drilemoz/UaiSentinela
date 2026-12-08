@@ -6,6 +6,27 @@ internal object LauncherGridPolicy {
     val sizes = listOf(32, 36, 40, 44, 48, 52, 56, 60, 64)
     val dockSizes = listOf(0) + sizes
     val gaps = listOf(0, 2, 4, 6, 8, 12)
+    // Separate axes: -1 is automatic, unlike explicit zero. Old homeGap is migrated on read.
+    const val AUTO_HOME_GAP = -1
+    val homeGaps = listOf(AUTO_HOME_GAP) + gaps + listOf(16, 20, 24)
+    val homeDistributions = listOf("legacy", "compact", "fit")
+    fun migrateHomeGap(old: Int) = if (old in gaps && old > 0) old else AUTO_HOME_GAP
+    fun homeSpacing(requested: Int, fallback: Int): Int =
+        if (requested in homeGaps && requested >= 0) requested else fallback
+    // Only the desktop grid uses the new distribution. Keep full-size icons and two-line labels.
+    fun homeRowHeight(mode: String, requested: Int, height: Int, gap: Int, slots: Int,
+                      columns: Int, minimum: Int, legacyMinimum: Int): Int {
+        val h = height.coerceAtLeast(0)
+        val g = gap.coerceAtLeast(0)
+        val min = minimum.coerceAtLeast(1)
+        if (mode == "compact") return min
+        if (mode != "fit") return if (requested > 0 && h > 0)
+            maxOf(legacyMinimum, (h - g * (requested - 1)) / requested) else legacyMinimum
+        val totalRows = (paddedCount(slots, columns) / columns.coerceAtLeast(1)).coerceAtLeast(1)
+        val capacity = ((h + g) / (min + g)).coerceAtLeast(1)
+        val target = minOf(totalRows, capacity, if (requested > 0) requested else totalRows)
+        return maxOf(min, (h - g * (target - 1)) / target)
+    }
     val labelSizes = (10..16).toList()
     val transitions = listOf("none", "fade")
     fun option(value: Int, options: List<Int>, fallback: Int): Int =

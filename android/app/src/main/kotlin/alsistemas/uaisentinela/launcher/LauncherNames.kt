@@ -25,5 +25,15 @@ internal class LauncherNames(context: Context) {
         val c = LauncherClockPolicy.normalize(value.x, value.y, value.size)
         prefs.edit().putInt("clock_x", c.x).putInt("clock_y", c.y).putInt("clock_size", c.size).apply()
     }
+    fun clockStyle(): LauncherClockStyle {
+        fun string(key: String, fallback: String) = runCatching { prefs.getString(key, fallback) ?: fallback }.getOrDefault(fallback)
+        return LauncherClockStylePolicy.normalize(LauncherClockStyle(string("clock_font", "light"), string("clock_color", "auto"),
+            string("clock_format", "system"), runCatching { prefs.getBoolean("clock_seconds", false) }.getOrDefault(false), string("clock_date", "long")))
+    }
+    fun setClockStyle(value: LauncherClockStyle) {
+        val s = LauncherClockStylePolicy.normalize(value)
+        prefs.edit().putString("clock_font", s.font).putString("clock_color", s.color)
+            .putString("clock_format", s.format).putBoolean("clock_seconds", s.seconds).putString("clock_date", s.date).apply()
+    }
     fun setClockVisible(visible: Boolean) { prefs.edit().putBoolean("clock_visible", visible).apply() }
 }

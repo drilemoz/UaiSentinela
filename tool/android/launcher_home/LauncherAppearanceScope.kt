@@ -9,6 +9,8 @@ internal object LauncherAppearanceScope {
         return when (scope) {
         Scope.HOME -> current.copy(iconSize = defaults.iconSize, homeColumns = defaults.homeColumns,
             homeRows = defaults.homeRows, homeGap = defaults.homeGap,
+            homeHorizontalGap = defaults.homeHorizontalGap, homeVerticalGap = defaults.homeVerticalGap,
+            homeDistribution = defaults.homeDistribution,
             homeHorizontalMargin = defaults.homeHorizontalMargin, homeVerticalMargin = defaults.homeVerticalMargin, showLabels = defaults.showLabels,
             pageIndicatorStyle = defaults.pageIndicatorStyle, pageIndicatorSize = defaults.pageIndicatorSize,
             pageIndicatorPosition = defaults.pageIndicatorPosition, pageIndicatorAlignment = defaults.pageIndicatorAlignment,

@@ -7,11 +7,11 @@ internal object LauncherBackupPolicy {
     val sections = listOf("launcher_home", "launcher_names", "launcher_appearance", "launcher_widgets", "launcher_gestures")
     private val pageKey = Regex("favorites(?:_page_[1-4])?(?:_cells_v1)?")
     private val boolAppearance = setOf("showLabels", "showDock", "dockLabels", "dockBackground", "showBattery", "desktop", "systemWallpaper")
-    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows", "dockIconSize", "homeGap", "drawerGap", "dockGap", "homeLabelSize", "drawerLabelSize", "dockLabelSize", "homeHorizontalMargin", "homeVerticalMargin", "pageIndicatorSize", "homeTileOpacity", "dockOpacity", "drawerOpacity", "folderOpacity")
-    private val stringAppearance = setOf("theme", "layoutStyle", "drawerMode", "iconPack", "drawerTransition", "pageIndicatorStyle", "pageIndicatorPosition", "pageIndicatorAlignment", "pageIndicatorVisibility")
+    private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows", "dockIconSize", "homeGap", "drawerGap", "dockGap", "homeLabelSize", "drawerLabelSize", "dockLabelSize", "homeHorizontalMargin", "homeVerticalMargin", "pageIndicatorSize", "homeTileOpacity", "dockOpacity", "drawerOpacity", "folderOpacity", "homeHorizontalGap", "homeVerticalGap")
+    private val stringAppearance = setOf("theme", "layoutStyle", "drawerMode", "iconPack", "drawerTransition", "pageIndicatorStyle", "pageIndicatorPosition", "pageIndicatorAlignment", "pageIndicatorVisibility", "homeDistribution")
     fun allowed(section: String, key: String): Boolean = when(section) {
         "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders", "loop_pages") || pageKey.matches(key)
-        "launcher_names" -> key in setOf("clock_visible", "clock_x", "clock_y", "clock_size") || (key.startsWith("name:") && component(key.removePrefix("name:")))
+        "launcher_names" -> key in setOf("clock_visible", "clock_x", "clock_y", "clock_size") || key in LauncherClockStylePolicy.keys || (key.startsWith("name:") && component(key.removePrefix("name:")))
         "launcher_appearance" -> key in boolAppearance || key in intAppearance || key in stringAppearance
         "launcher_widgets" -> key in setOf("widget", "shortcuts")
         "launcher_gestures" -> HomeDirection.values().any { it.name == key }
@@ -29,6 +29,7 @@ internal object LauncherBackupPolicy {
                 else -> value is String && value.length <= MAX_BYTES
             }
             "launcher_names" -> when(key) {
+                in LauncherClockStylePolicy.keys -> LauncherClockStylePolicy.valid(key, value)
                 "clock_visible" -> value is Boolean
                 "clock_x", "clock_y" -> value is Int && value in 0..LauncherClockPolicy.MAX_POSITION
                 "clock_size" -> value is Int && value in LauncherClockPolicy.MIN_SIZE..LauncherClockPolicy.MAX_SIZE
@@ -42,6 +43,8 @@ internal object LauncherBackupPolicy {
                 "homeRows", "drawerRows" -> value in LauncherGridPolicy.rows
                 "dockIconSize" -> value in LauncherGridPolicy.dockSizes
                 "homeGap", "drawerGap", "dockGap" -> value in LauncherGridPolicy.gaps
+                "homeHorizontalGap", "homeVerticalGap" -> value in LauncherGridPolicy.homeGaps
+                "homeDistribution" -> value in LauncherGridPolicy.homeDistributions
                 "homeHorizontalMargin", "homeVerticalMargin" -> value in LauncherLayoutPolicy.margins
                 "homeLabelSize", "drawerLabelSize", "dockLabelSize" -> value in LauncherGridPolicy.labelSizes
                 "homeTileOpacity" -> value in LauncherOpacityPolicy.home

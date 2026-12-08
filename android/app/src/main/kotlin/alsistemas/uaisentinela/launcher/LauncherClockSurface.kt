@@ -13,6 +13,7 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
     lateinit var empty: View
     var widgets: View? = null
     private var config = LauncherClockConfig()
+    private var showDate = true
     private var geometry = LauncherClockPolicy.layout(0, 0, 0, 0, config)
     private var editBar: View? = null
     private var onEdit: ((LauncherClockConfig) -> Unit)? = null
@@ -33,7 +34,7 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
     }
     private fun bounds(next: LauncherClockConfig): LauncherClockPolicy.Bounds = LauncherClockPolicy.layout(width, height,
         LauncherDesign.dp(context, LauncherClockPolicy.requestedWidthDp(next)),
-        LauncherDesign.dp(context, LauncherClockPolicy.requestedHeightDp(next)), next).clock
+        LauncherDesign.dp(context, LauncherClockPolicy.requestedHeightDp(next, showDate)), next).clock
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         if (onEdit == null) return super.onInterceptTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -74,9 +75,9 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
         }
         return true
     }
-    fun configure(next: LauncherClockConfig) {
-        if (config == next) return
-        config = next
+    fun configure(next: LauncherClockConfig, dateVisible: Boolean = true) {
+        if (config == next && showDate == dateVisible) return
+        config = next; showDate = dateVisible
         requestLayout()
     }
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -88,7 +89,7 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
         val dp = { value: Int -> LauncherDesign.dp(context, value) }
         val requestedWidth = dp(LauncherClockPolicy.requestedWidthDp(config))
         val clockWidth = if (visible) minOf(w, requestedWidth) else 0
-        val clockHeight = if (visible) minOf(h / 2, dp(LauncherClockPolicy.requestedHeightDp(config))) else 0
+        val clockHeight = if (visible) minOf(h / 2, dp(LauncherClockPolicy.requestedHeightDp(config, showDate))) else 0
         geometry = if (visible) LauncherClockPolicy.layout(w, h, clockWidth, clockHeight, config)
         else LauncherClockPolicy.Layout(LauncherClockPolicy.Bounds(0, 0, 0, 0), LauncherClockPolicy.Bounds(0, 0, w, h))
         fun exact(n: Int) = View.MeasureSpec.makeMeasureSpec(n, View.MeasureSpec.EXACTLY)

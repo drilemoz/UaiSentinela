@@ -9,11 +9,19 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.hypot
 
+internal fun clockTypeface(font: String): Typeface = when(font) {
+    "regular" -> Typeface.DEFAULT
+    "bold" -> Typeface.DEFAULT_BOLD
+    "serif" -> Typeface.SERIF
+    "mono" -> Typeface.MONOSPACE
+    else -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+}
+
 /** Scaled representation of the same workspace geometry. Only emits draft settings. */
 internal class LauncherClockPreview(
     context: Context, private val design: LauncherDesign,
     private val sourceWidth: Int, private val sourceHeight: Int,
-    initial: LauncherClockConfig, private val onChange: (LauncherClockConfig) -> Unit
+    initial: LauncherClockConfig, initialStyle: LauncherClockStyle = LauncherClockStyle(), private val editable: Boolean = true, private val onChange: (LauncherClockConfig) -> Unit
 ) : View(context) {
     private var config = initial
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -29,13 +37,18 @@ internal class LauncherClockPreview(
     private val scale: Float get() = minOf(width.toFloat() / w, height.toFloat() / h).coerceAtLeast(0.001f)
     private val ox: Float get() = (width - w * scale) / 2f
     private val oy: Float get() = (height - h * scale) / 2f
-    private val time = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date())
-    private val date = java.text.SimpleDateFormat("EEEE, d 'de' MMMM", java.util.Locale("pt", "BR")).format(java.util.Date())
-    init { contentDescription = "Prévia da posição e tamanho do relógio. Use os controles abaixo como alternativa." }
+    private var style = initialStyle
+    private val tick = Runnable { if (isShown && windowVisibility == VISIBLE) invalidate() }
+    override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
+    fun configureStyle(next: LauncherClockStyle) { style = next; invalidate() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); invalidate() }
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (visibility == VISIBLE) invalidate() }
+
+    init { contentDescription = if (editable) "Prévia da posição e tamanho do relógio. Use os controles abaixo como alternativa." else "Prévia da aparência do relógio" }
     fun configure(next: LauncherClockConfig) { config = next; invalidate() }
     private fun layout() = LauncherClockPolicy.layout(w, h,
         LauncherDesign.dp(context, LauncherClockPolicy.requestedWidthDp(config)),
-        LauncherDesign.dp(context, LauncherClockPolicy.requestedHeightDp(config)), config)
+        LauncherDesign.dp(context, LauncherClockPolicy.requestedHeightDp(config, style.date != "hidden")), config)
     private fun emit(next: LauncherClockConfig) { if (next != config) { configure(next); onChange(next) } }
     private fun rect(b: LauncherClockPolicy.Bounds) = RectF(b.left.toFloat(), b.top.toFloat(), (b.left + b.width).toFloat(), (b.top + b.height).toFloat())
     override fun onDraw(canvas: Canvas) {
@@ -52,22 +65,33 @@ internal class LauncherClockPreview(
         canvas.drawRoundRect(rect(c), 8*dp, 8*dp, paint); paint.style = Paint.Style.FILL
         if (c.width > 0 && c.height > 0) {
             val clip = canvas.save(); canvas.clipRect(rect(c))
-            paint.color = design.text; paint.textAlign = Paint.Align.CENTER
-            paint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            paint.textSize = minOf(config.size * resources.displayMetrics.scaledDensity, c.height * .60f)
+            val now = java.util.Date()
+            val time = android.text.format.DateFormat.format(LauncherClockStylePolicy.timePattern(style, android.text.format.DateFormat.is24HourFormat(context)), now).toString()
+            val date = android.text.format.DateFormat.format(LauncherClockStylePolicy.datePattern(style), now).toString()
+            paint.color = LauncherClockStylePolicy.color(style, design.text); paint.textAlign = Paint.Align.CENTER
+            paint.setShadowLayer(dp, 0f, dp, LauncherClockStylePolicy.shadow(paint.color))
+            paint.typeface = clockTypeface(style.font)
+            paint.textSize = minOf(config.size * resources.displayMetrics.scaledDensity, c.height * (if (style.date == "hidden") .80f else .60f))
             if (paint.measureText(time) > c.width * .92f) paint.textSize *= c.width * .92f / paint.measureText(time)
             val cx = c.left + c.width / 2f
-            canvas.drawText(time, cx, c.top + c.height * .65f, paint)
+            canvas.drawText(time, cx, if (style.date == "hidden") c.top + (c.height - paint.ascent() - paint.descent()) / 2f else c.top + c.height * .65f, paint)
             paint.typeface = Typeface.DEFAULT; paint.textSize = minOf(16 * resources.displayMetrics.scaledDensity, c.height * .18f)
             if (paint.measureText(date) > c.width * .94f) paint.textSize *= c.width * .94f / paint.measureText(date)
-            canvas.drawText(date, cx, c.top + c.height * .88f, paint)
+            if (style.date != "hidden") canvas.drawText(date, cx, c.top + c.height * .88f, paint)
+            paint.clearShadowLayer()
             canvas.restoreToCount(clip)
         }
         canvas.restoreToCount(saved)
+        removeCallbacks(tick)
+        if (isShown && windowVisibility == VISIBLE) {
+            val interval = if (style.seconds) 1000L else 60000L
+            postDelayed(tick, interval - System.currentTimeMillis() % interval)
+        }
     }
     private fun span(event: MotionEvent): Float = if (event.pointerCount == 2)
         hypot(event.getX(1) - event.getX(0), event.getY(1) - event.getY(0)) else 0f
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!editable) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val b = layout().clock

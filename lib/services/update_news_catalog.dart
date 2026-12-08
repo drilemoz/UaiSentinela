@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.490', build: 490);
+      AppBuildVersion(version: '1.0.492', build: 492);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.490', build: 490),
+      version: AppBuildVersion(version: '1.0.492', build: 492),
       changes: <String>[
-        'Gaveta compacta com busca expansível por ícone e paginação acima da grade.',
-        'Remoção da seta inferior da gaveta, preservando a navegação e liberando espaço.',
-        'Edição direta dos widgets encaixados com contorno, arraste, redimensionamento e confirmação.',
+        'Espaçamentos horizontal e vertical da HOME independentes, incluindo zero real e modo automático.',
+        'Distribuição padrão, compacta ou ajustada à altura disponível, sem reduzir ícones ou fontes.',
+        'Migração das preferências antigas e backup dos novos ajustes, preservando os atalhos.',
       ],
     ),
   ]);
