@@ -20,7 +20,7 @@ class Cleanup450(unittest.TestCase):
         self.assertNotIn('verifyLauncher',installer)
         self.assertNotIn('launcher-update-',installer)
         self.assertIn('private fun openInstaller(',installer)
-        self.assertIn('verify(activity, expectedBuild, sha256, file(activity, record), record.getLong("size"))',installer)
+        self.assertIn('verify(activity, expectedBuild, sha256, file(activity, record), record.getLong("size"), record.getString("version"))',installer)
         self.assertIn('SharedReleaseQuery',client)
     def test_user_access_preserved(self):
         s=(N/'LauncherActivity.kt').read_text()

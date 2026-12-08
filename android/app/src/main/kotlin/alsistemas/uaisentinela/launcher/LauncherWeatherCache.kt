@@ -86,7 +86,7 @@ internal class LauncherWeatherCache(context: Context) {
             connection.connectTimeout = 5000; connection.readTimeout = 8000
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("User-Agent", "UaiSentinela/1.0.529 (weather)")
+            connection.setRequestProperty("User-Agent", "UaiSentinela/1.0.533 (weather)")
             if (connection.responseCode != 200) return
             val bytes = connection.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(8192)

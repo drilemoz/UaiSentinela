@@ -283,8 +283,10 @@ jobs:
           (cd android && gradle :app:dependencies --configuration releaseRuntimeClasspath) > "$ROOT_DIR/$RELEASE_DIR/gradle-release-dependencies.txt"
           cat "$RELEASE_DIR/apk-size-report.txt"
 
-      - name: Verificar assinatura dos APKs
+      - name: Verificar assinatura e versão real dos APKs
         shell: bash
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.full_version }}
         run: |
           set -euo pipefail
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
@@ -292,6 +294,10 @@ jobs:
           for apk in build/release/*.apk; do
             test -s "$apk" || { echo "APK release nao encontrada" >&2; exit 1; }
             "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$apk"
+            BADGING="$("$BUILD_TOOLS/aapt" dump badging "$apk")"
+            PACKAGE_LINE="$(printf '%s\n' "$BADGING" | sed -n '/^package: /{p;q;}')"
+            [[ "$PACKAGE_LINE" == *"name='alsistemas.uaisentinela'"* && "$PACKAGE_LINE" == *"versionCode='${APP_VERSION##*+}'"* && "$PACKAGE_LINE" == *"versionName='${APP_VERSION%+*}'"* ]] || { echo "::error::Manifesto do APK diverge de $APP_VERSION: $PACKAGE_LINE"; exit 1; }
+            echo "$PACKAGE_LINE"
           done
 
       - name: Publicar APKs na Release
@@ -303,17 +309,27 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v${APP_VERSION}"
+          verify_uploaded() {
+            gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"${TAG}\")" | \
+              python3 tool/check_release_assets.py "$APP_VERSION" build/release
+          }
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" build/release/*.apk --clobber
             if [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == true ]]; then
-              gh release edit "$TAG" --draft=false
+              gh release upload "$TAG" build/release/*.apk --clobber
+            else
+              # Published versions are immutable: never replace a user's download.
+              verify_uploaded
+              exit 0
             fi
           else
             gh release create "$TAG" build/release/*.apk \
               --title "Uai Sentinela v${APP_VERSION}" \
               --generate-notes --draft
-            gh release edit "$TAG" --draft=false
           fi
+          verify_uploaded
+          gh release edit "$TAG" --draft=false
+          verify_uploaded
 
       - name: Disponibilizar APK armeabi-v7a
         uses: actions/upload-artifact@v4

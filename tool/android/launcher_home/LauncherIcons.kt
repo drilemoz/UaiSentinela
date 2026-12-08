@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
 import android.widget.ImageView
+import alsistemas.uaisentinela.R
 import java.lang.ref.WeakReference
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -47,14 +48,20 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     private val cache = object : LruCache<RasterKey, Bitmap>(budget) {
         override fun sizeOf(key: RasterKey, value: Bitmap) = value.allocationByteCount
     }
-    private class Binding(val component: ComponentName, val pixels: Int, val epoch: Int) { @Volatile var cancelled = false; var ready = false }
+    private class Binding(val component: ComponentName, val pixels: Int, val epoch: Int) { @Volatile var cancelled = false; var ready = false; @Volatile var pending = false }
     private class IconTask(val target: WeakReference<ImageView>, val token: Binding, private val action: () -> Unit) : Runnable {
         // Only called on main; never inspect View properties from the worker.
         fun obsolete(): Boolean = token.cancelled || target.get()?.tag !== token
-        override fun run() { if (!token.cancelled) action() }
+        fun dropped() { token.pending = false; token.cancelled = true }
+        override fun run() { try { if (!token.cancelled) action() } finally { token.pending = false } }
     }
     private val executor = ThreadPoolExecutor(1, 1, LauncherMemoryPolicy.ICON_IDLE_SECONDS, TimeUnit.SECONDS,
-        ArrayBlockingQueue<Runnable>(LauncherMemoryPolicy.ICON_QUEUE_LIMIT), ThreadPoolExecutor.DiscardOldestPolicy()).apply {
+        ArrayBlockingQueue<Runnable>(LauncherMemoryPolicy.ICON_QUEUE_LIMIT), java.util.concurrent.RejectedExecutionHandler { task, pool ->
+            if (!pool.isShutdown) {
+                (pool.queue.poll() as? IconTask)?.dropped()
+                if (!pool.queue.offer(task)) (task as? IconTask)?.dropped()
+            } else (task as? IconTask)?.dropped()
+        }).apply {
         allowCoreThreadTimeOut(true)
     }
     private fun pruneQueue() { executor.queue.removeIf { it is IconTask && it.obsolete() } }
@@ -76,31 +83,32 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
             return
         }
         val old = view.tag as? Binding
-        if (old != null && old.component == component && old.pixels == side && old.epoch == epoch.get() && !old.cancelled && old.ready && !suspended && !destroyed) return
+        if (old != null && old.component == component && old.pixels == side && old.epoch == epoch.get() && !old.cancelled && (old.ready || old.pending) && !suspended && !destroyed) return
         unbind(view)
         val token = Binding(component, side, epoch.get())
         view.tag = token
         pruneQueue()
         if (component.className == LauncherActivity::class.java.name && (!individual || overrides.get(component) == null)) {
-            view.setImageResource(android.R.drawable.ic_menu_preferences)
+            view.setImageResource(R.drawable.ic_module_settings)
             token.ready = true
             return
         }
         if (suspended || destroyed) {
-            view.setImageResource(module?.let(LauncherModuleTiles::icon) ?: android.R.drawable.sym_def_app_icon)
+            view.setImageResource(module?.let(LauncherModuleTiles::icon) ?: R.drawable.ic_module_placeholder)
             return
         }
         val ticket = epoch.get()
         synchronized(lock) { cache.get(key) }?.let { showBitmap(view, it); token.ready = true; return }
-        if (module != null) view.setImageResource(LauncherModuleTiles.icon(module)) else view.setImageDrawable(null)
+        if (module != null) view.setImageResource(LauncherModuleTiles.icon(module)) else view.setImageResource(R.drawable.ic_module_placeholder)
         val target = WeakReference(view)
+        token.pending = true
         executor.execute(IconTask(target, token) task@{
             if (ticket != epoch.get() || suspended || destroyed || target.get() == null || token.cancelled) return@task
             val bitmap = synchronized(lock) { cache.get(key) } ?: loadBitmap(component, side)
             if (bitmap == null) {
                 main.post {
                     if (ticket == epoch.get() && !suspended && !destroyed && !token.cancelled)
-                        target.get()?.takeIf { it.tag === token }?.setImageResource(module?.let(LauncherModuleTiles::icon) ?: android.R.drawable.sym_def_app_icon)
+                        target.get()?.takeIf { it.tag === token }?.let { it.setImageResource(module?.let(LauncherModuleTiles::icon) ?: R.drawable.ic_module_placeholder); token.ready = true }
                 }
                 return@task
             }
@@ -138,7 +146,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
         fun original(target: ComponentName): android.graphics.drawable.Drawable =
             LauncherModuleTiles.resolve(appContext.packageName, target)?.let { checkNotNull(appContext.getDrawable(LauncherModuleTiles.icon(it))) } ?:
             if (target.className == LauncherActivity::class.java.name && target.packageName == appContext.packageName)
-                checkNotNull(appContext.getDrawable(android.R.drawable.ic_menu_preferences)) else runCatching { pm.getActivityIcon(target) }.getOrElse { pm.getApplicationIcon(target.packageName) }
+                checkNotNull(appContext.getDrawable(R.drawable.ic_module_settings)) else runCatching { pm.getActivityIcon(target) }.getOrElse { pm.getApplicationIcon(target.packageName) }
         val choice = if (individual) overrides.get(component) else null
         val pack = if (individual) currentPack() else null
         val parts = choice?.split(':').orEmpty()

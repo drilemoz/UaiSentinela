@@ -12,7 +12,7 @@ class Menu528(unittest.TestCase):
         for x in ('showHiddenApps()', 'putStringSet("hidden_apps"', 'setNeutralButton("Mostrar todos")', '31 -> showHiddenApps()'):
             self.assertIn(x,self.s)
     def test_new_menu_and_removal(self):
-        for x in ('android.widget.PopupWindow(panel','popup.showAsDropDown(anchor','popup.dismiss(); action(); filterApps()','favorites.remove(app.component)','favorites.page() == actionPage','Ocultar da gaveta'):
+        for x in ('android.widget.PopupWindow(this)','popup.showAsDropDown(anchor','close(); action(); filterApps()','favorites.remove(app.component)','favorites.page() == actionPage','Ocultar da gaveta'):
             self.assertIn(x,self.s)
         self.assertNotIn('android.widget.PopupMenu(ui.popupContext, anchor)',self.s)
         f=(L/'LauncherFavorites.kt').read_text().split('fun remove(component: ComponentName)')[1].split('fun toggle(')[0]

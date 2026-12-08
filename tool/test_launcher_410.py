@@ -24,7 +24,7 @@ class Launcher410(unittest.TestCase):
             self.assertIn(token,native)
     def test_native_installer_shared(self):
         s=(N.parent/'UaiSentinelaUpdateInstaller.kt').read_text()
-        for x in ('verify(activity, expectedBuild, sha256, file(activity, record), record.getLong("size"))','archiveSignatures != installedSignatures','actual != sha256','expectedBuild <= installed.longVersionCode'): self.assertIn(x,s)
+        for x in ('verify(activity, expectedBuild, sha256, file(activity, record), record.getLong("size"), record.getString("version"))','archiveSignatures != installedSignatures','actual != sha256','expectedBuild <= installed.longVersionCode'): self.assertIn(x,s)
     def test_bootstrap_mirrors(self):
         for f in N.glob('*.kt'): self.assertEqual(f.read_bytes(),(R/'tool/android/launcher_home'/f.name).read_bytes())
     def test_history(self):

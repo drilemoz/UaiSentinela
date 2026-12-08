@@ -34,6 +34,11 @@ internal object LauncherSettingsMenu {
             ui.help("Configurações do launcher", "Escolha uma categoria ou pesquise pelo nome da opção. Cada ajuste mantém sua forma de salvar. As autorizações de sincronização ficam na central AL Sistemas.")
         }, LinearLayout.LayoutParams(ui.dp(48), -2))
         root.addView(header)
+        val installedVersion = runCatching {
+            val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
+            "Versão instalada: ${info.versionName} · build ${info.longVersionCode}"
+        }.getOrDefault("Versão instalada indisponível")
+        root.addView(ui.label(installedVersion, 12f, true))
         val search = ui.searchField()
         val searchRow = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL }
         searchRow.addView(search, LinearLayout.LayoutParams(0, -2, 1f))

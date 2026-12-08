@@ -189,7 +189,7 @@ internal object UaiSentinelaUpdateInstaller {
                 try {
                     val apk = file(context, record)
                     if (verifiedId != id || !apk.isFile || apk.length() != size) {
-                        verify(context, record.getLong("build"), record.getString("sha256"), apk, size)
+                        verify(context, record.getLong("build"), record.getString("sha256"), apk, size, record.getString("version"))
                         verifiedId = id
                     }
                     response(record, "ready", size)
@@ -211,7 +211,7 @@ internal object UaiSentinelaUpdateInstaller {
                 val record = job(activity) ?: error("Nenhum download disponível")
                 require(record.getLong("build") == expectedBuild && record.getString("sha256") == sha256)
                 require(downloadStatus(activity)["state"] == "ready") { "APK ainda não está pronto" }
-                val apk = verify(activity, expectedBuild, sha256, file(activity, record), record.getLong("size"))
+                val apk = verify(activity, expectedBuild, sha256, file(activity, record), record.getLong("size"), record.getString("version"))
                 activity.runOnUiThread {
                     try {
                         check(!activity.isFinishing && !activity.isDestroyed)
@@ -223,7 +223,7 @@ internal object UaiSentinelaUpdateInstaller {
             }
         }
     }
-    private fun verify(activity: Context, expectedBuild: Long, sha256: String, apk: File, expectedSize: Long): File {
+    private fun verify(activity: Context, expectedBuild: Long, sha256: String, apk: File, expectedSize: Long, expectedVersion: String): File {
             if (!sha256.matches(Regex("[a-f0-9]{64}"))) {
                 throw IllegalArgumentException("SHA-256 inválido")
             }
@@ -250,8 +250,8 @@ internal object UaiSentinelaUpdateInstaller {
             val archive = activity.packageManager.getPackageArchiveInfo(
                 apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
                 ?: throw SecurityException("APK Android inválido")
-            if (archive.packageName != activity.packageName || archive.longVersionCode != expectedBuild) {
-                throw SecurityException("Pacote ou versão do APK não corresponde ao Uai Sentinela")
+            if (archive.packageName != activity.packageName || archive.longVersionCode != expectedBuild || archive.versionName != expectedVersion) {
+                throw SecurityException("APK divergente: esperado $expectedVersion+$expectedBuild, encontrado ${archive.versionName}+${archive.longVersionCode}")
             }
             @Suppress("DEPRECATION")
             val installed = activity.packageManager.getPackageInfo(

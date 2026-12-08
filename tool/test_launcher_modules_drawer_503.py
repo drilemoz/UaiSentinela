@@ -33,7 +33,7 @@ class ModulesDrawer503(unittest.TestCase):
         self.assertIn('LauncherModuleTiles::searchTerms', activity)
         self.assertIn('icons.bind(image, app.component, renderedIcon)', activity)
         self.assertIn('useLocalModuleIcon', (L/'LauncherIcons.kt').read_text())
-        self.assertEqual(apps.count('-> android.R.drawable.'), 17)
+        self.assertEqual(apps.count('-> R.drawable.ic_module_'), 17)
     def test_bootstrap_mirrors(self):
         for name in ('LauncherApps.kt','LauncherActivity.kt'):
             self.assertEqual((A/name).read_bytes(), (L/name).read_bytes())

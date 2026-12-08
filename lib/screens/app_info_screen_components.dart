@@ -78,9 +78,45 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release533 = _ReleaseCard(
+          version: '1.0.533',
+          current: true,
+          changes: [
+            'Validação dos quatro APKs publicados por nome, tamanho e SHA-256 antes de liberar a release.',
+            'Proteção contra sobrescrita de releases já publicadas e revisão dos contratos de regressão.',
+          ],
+        );
+
+const _release532 = _ReleaseCard(
+          version: '1.0.532',
+          current: false,
+          changes: [
+            'Ícones vetoriais próprios para os módulos internos e configurações do launcher, preservando as personalizações.',
+            'Cache de ícones com reaproveitamento de solicitações em andamento, ícone temporário neutro e pré-carregamento limitado ampliado.',
+          ],
+        );
+
+const _release531 = _ReleaseCard(
+          version: '1.0.531',
+          current: false,
+          changes: [
+            'Origem do toque preservada, cancelamento de gestos e limpeza de estados visuais reciclados.',
+            'Remoção de atalhos e dock explícita, sem religar um atalho em ações repetidas.',
+          ],
+        );
+
+const _release530 = _ReleaseCard(
+          version: '1.0.530',
+          current: false,
+          changes: [
+            'Menu contextual com ações rápidas, ícones vetoriais e layout compartilhado em todos os caminhos.',
+            'Versão instalada visível no launcher; validação do nome e código reais do APK no atualizador e no workflow.',
+          ],
+        );
+
 const _release529 = _ReleaseCard(
           version: '1.0.529',
-          current: true,
+          current: false,
           changes: [
             'Cache meteorológico consistente na HOME e na central, com descarte de previsões expiradas.',
             'Abertura suave da central nativa e limpeza do destaque residual da grade de aplicativos.',

@@ -9,7 +9,7 @@ class Drawer500(unittest.TestCase):
         self.assertIn('if (drawer) {\n            pageBar.visibility = View.GONE\n            return',a)
     def test_bounded_prewarm(self):
         s=(L/'LauncherIcons.kt').read_text()
-        for marker in ('fun prewarm(', 'warmGeneration', 'executor.queue.isNotEmpty()', 'cache.size().toLong() + bitmap.allocationByteCount <= cache.maxSize()', 'view.setImageDrawable(null)', 'old.ready', 'ticket != epoch.get()'):
+        for marker in ('fun prewarm(', 'warmGeneration', 'executor.queue.isNotEmpty()', 'cache.size().toLong() + bitmap.allocationByteCount <= cache.maxSize()', 'view.setImageResource(R.drawable.ic_module_placeholder)', 'old.ready', 'ticket != epoch.get()'):
             self.assertIn(marker,s)
         self.assertIn('icons.prewarm(apps.map { it.component })',(L/'LauncherActivity.kt').read_text())
     def test_stable_cell_geometry(self):

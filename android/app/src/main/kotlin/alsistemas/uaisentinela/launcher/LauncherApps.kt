@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import java.text.Collator
 import alsistemas.uaisentinela.MainActivity
+import alsistemas.uaisentinela.R
 
 internal data class LauncherApp(val component: ComponentName, val label: String, val module: ModuleEntry? = null, val firstInstalledAt: Long = 0L)
 
@@ -24,25 +25,25 @@ internal object LauncherModuleTiles {
 
     fun icon(entry: ModuleEntry): Int = when (entry) {
         is ModuleEntry.Native -> when (entry.module) {
-            NativeModule.ENERGY -> android.R.drawable.ic_lock_idle_charging
-            NativeModule.AL_SYSTEMS -> android.R.drawable.ic_menu_share
+            NativeModule.ENERGY -> R.drawable.ic_module_energy
+            NativeModule.AL_SYSTEMS -> R.drawable.ic_module_al_systems
         }
         is ModuleEntry.Flutter -> when (entry.module) {
-            LauncherModule.MAPS -> android.R.drawable.ic_dialog_map
-            LauncherModule.TRIPS -> android.R.drawable.ic_menu_directions
-            LauncherModule.CAMERAS -> android.R.drawable.ic_menu_camera
-            LauncherModule.HISTORY -> android.R.drawable.ic_menu_recent_history
-            LauncherModule.DEVICE -> android.R.drawable.ic_menu_info_details
-            LauncherModule.SETTINGS -> android.R.drawable.ic_menu_preferences
-            LauncherModule.HEALTH -> android.R.drawable.ic_menu_myplaces
-            LauncherModule.APPEARANCE -> android.R.drawable.ic_menu_gallery
-            LauncherModule.BACKUP -> android.R.drawable.ic_menu_save
-            LauncherModule.DIAGNOSTICS -> android.R.drawable.ic_dialog_alert
-            LauncherModule.UPDATES -> android.R.drawable.ic_popup_sync
-            LauncherModule.MONITOR -> android.R.drawable.ic_menu_view
-            LauncherModule.CLOCK -> android.R.drawable.ic_menu_recent_history
-            LauncherModule.GALLERY -> android.R.drawable.ic_menu_gallery
-            LauncherModule.STATISTICS -> android.R.drawable.ic_menu_sort_by_size
+            LauncherModule.MAPS -> R.drawable.ic_module_maps
+            LauncherModule.TRIPS -> R.drawable.ic_module_trips
+            LauncherModule.CAMERAS -> R.drawable.ic_module_cameras
+            LauncherModule.HISTORY -> R.drawable.ic_module_history
+            LauncherModule.DEVICE -> R.drawable.ic_module_device
+            LauncherModule.SETTINGS -> R.drawable.ic_module_settings
+            LauncherModule.HEALTH -> R.drawable.ic_module_health
+            LauncherModule.APPEARANCE -> R.drawable.ic_module_appearance
+            LauncherModule.BACKUP -> R.drawable.ic_module_backup
+            LauncherModule.DIAGNOSTICS -> R.drawable.ic_module_diagnostics
+            LauncherModule.UPDATES -> R.drawable.ic_module_updates
+            LauncherModule.MONITOR -> R.drawable.ic_module_monitor
+            LauncherModule.CLOCK -> R.drawable.ic_module_clock
+            LauncherModule.GALLERY -> R.drawable.ic_module_gallery
+            LauncherModule.STATISTICS -> R.drawable.ic_module_statistics
         }
     }
 }

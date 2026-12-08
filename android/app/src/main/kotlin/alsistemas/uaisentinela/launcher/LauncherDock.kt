@@ -20,6 +20,12 @@ internal class LauncherDock(context: Context) {
         prefs.edit().putString("dock", raw.toString()).apply()
     }
 
+    /** Repeated removal never pins an app again. */
+    fun remove(component: ComponentName): Boolean {
+        save(components().filterNot { it == component })
+        return component !in components()
+    }
+
     fun toggle(component: ComponentName): Boolean {
         val values = components().toMutableList()
         if (!values.remove(component)) {

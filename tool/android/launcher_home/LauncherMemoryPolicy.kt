@@ -5,7 +5,7 @@ internal object LauncherMemoryPolicy {
     const val ICON_IDLE_SECONDS = 15L
     const val ICON_QUEUE_LIMIT = 128
     const val WARM_DELAY_MS = 400L
-    const val WARM_BATCH_LIMIT = 24
+    const val WARM_BATCH_LIMIT = 48
     fun shouldPrewarm(active: Boolean, drawer: Boolean, searching: Boolean, loaded: Boolean, pressured: Boolean): Boolean =
         active && drawer && !searching && loaded && !pressured
     fun warmBatch(budget: Int, pixels: Int): Int = minOf(WARM_BATCH_LIMIT, warmCapacity(budget, pixels))

@@ -12,9 +12,9 @@ class Dialogs476(unittest.TestCase):
         self.assertFalse(any('Toast.makeText' in line and 'ui::style' in line for line in s.splitlines()))
     def test_anchored_popup(self):
         s=(L/'LauncherActivity.kt').read_text()
-        self.assertIn('android.widget.PopupWindow(panel', s)
+        self.assertIn('android.widget.PopupWindow(this)', s)
         self.assertIn('popup.showAsDropDown(anchor', s)
-        self.assertIn('popup.dismiss(); action(); filterApps()', s)
+        self.assertIn('close(); action(); filterApps()', s)
     def test_diagnostics_and_folder(self):
         s=(L/'LauncherDiagnostics.kt').read_text()
         self.assertIn('it.show(); ui.style(it)', s)
