@@ -1,4 +1,13 @@
-**Versão atual:** `1.0.510+510`
+**Versão atual:** `1.0.511+511`
+
+## 1.0.511+511 — Nitidez dos ícones do launcher
+
+- Ícones rasterizados no tamanho físico de cada superfície, com cache por componente e resolução.
+- Pacotes de ícones usam a resolução codificada de imagens PNG, WebP e JPEG sem escala de densidade prévia.
+- Imagens pessoais em PNG sem perdas, com limite de 512 pixels e preservação de proporções e transparência.
+- HOME, gaveta, dock e prévias de pastas preservam tamanhos configurados sem máscaras adicionais.
+
+[Notas](RELEASE-1.0.511.md) · [Validação](VALIDATION-1.0.511.md)
 
 ## 1.0.510+510 — Mapas e correções do build 63
 

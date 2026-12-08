@@ -78,9 +78,20 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release511 = _ReleaseCard(
+          version: '1.0.511',
+          current: true,
+          changes: [
+            'Ícones rasterizados no tamanho físico de cada superfície, com cache por componente e resolução.',
+            'Pacotes de ícones usam a resolução codificada de imagens PNG, WebP e JPEG sem escala de densidade prévia.',
+            'Imagens pessoais em PNG sem perdas, com limite de 512 pixels e preservação de proporções e transparência.',
+            'HOME, gaveta, dock e prévias de pastas preservam tamanhos configurados sem máscaras adicionais.',
+          ],
+        );
+
 const _release510 = _ReleaseCard(
           version: '1.0.510',
-          current: true,
+          current: false,
           changes: [
             'Correção do teste preventivo de navegação do build 63, preservando os dois observadores.',
             'Widget opcional Mapas e localização abre o mapa compartilhado sem iniciar GPS na HOME.',

@@ -1,0 +1,12 @@
+# Validação 1.0.511+511 — 08/12/2026
+
+- Base: ZIP local 1.0.510+510, confirmada em pubspec.yaml; GitHub main 1.0.510+510; pasta Drive consultada sem arquivos. Nenhuma alteração remota.
+- `python3 -m unittest discover -s tool -p 'test_launcher_*.py' -q`: 430 testes estáticos aprovados, incluindo cinco novos. Contratos antigos de bind e drawable atualizados para a assinatura com tamanho efetivo; continuam verificando os destinos e fallback anteriores.
+- Kotlin/JVM `LauncherIconRaster511Test`: 8.810 verificações aprovadas de geometria, proporção, limites, amostragem de fontes grandes e orçamento de cache.
+- Kotlin/JVM `LauncherIconOverride496Test`: 1.335 verificações aprovadas de dimensões de importação, descritores de personalização e compatibilidade de backup. O limite atualizado é 512 px e 1.200.000 bytes; arquivos anteriores continuam válidos. Reimportar imagens antigas se for necessário recuperar detalhes da fonte original.
+- `check_release_consistency.py`, `check_version_sync.py`, `check_latest_baseline.py`: aprovados.
+- Flutter/Android SDK ausentes: flutter analyze, flutter test, compilação APK, testes instrumentados e comparação visual real com Nova Launcher pendentes. Uai Glass não estava disponível como APK para medição de suas imagens nesta sessão; não se afirma paridade visual medida.
+- Os recursos bitmap de pacote selecionados pelo Android são lidos sem reescala de densidade; XML, adaptativos e nine-patches mantêm carregamento normal. O raster final usa tamanho efetivo em pixels, transparência e proporções, sem recorte ou máscara extra. Fontes de baixa resolução e margens internas já presentes no arquivo não podem ser recuperadas automaticamente. Cache limitado em bytes e políticas de pressão preservados; variantes por tamanho podem reduzir o número de ícones distintos em cache.
+- Teste manual no Moto G60: selecionar Uai Glass, comparar os mesmos ícones e tamanhos com Nova Launcher; testar HOME, gaveta horizontal/vertical/lista e pesquisa, dock com larguras diferentes, pastas, imagem pessoal, override por pacote, restauração, rotação, alteração de tamanhos e retorno após segundo plano. Conferir transparência, ausência de bordas novas e consumo de memória. Não é necessário reinstalar ou apagar dados do launcher.
+- Android SDK 36, package, assinatura, permissões e workflow preservados. Código ativo e espelho do bootstrap idênticos; nenhum arquivo original removido.
+- Verificador integral `tool/verify_project.sh`: interrompido após 90 s, sem falhas registradas no trecho executado. Não equivale à aprovação integral.

@@ -7,16 +7,16 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.510', build: 510);
+      AppBuildVersion(version: '1.0.511', build: 511);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.510', build: 510),
+      version: AppBuildVersion(version: '1.0.511', build: 511),
       changes: <String>[
-        'Correção do teste preventivo de navegação do build 63, preservando os dois observadores.',
-        'Widget opcional Mapas e localização abre o mapa compartilhado sem iniciar GPS na HOME.',
-        'Bússola indisponível: orientação de reserva e suspensão de novas tentativas na sessão; HTTP 503: intervalo automático de dez minutos.',
-        'Liberação do cache de pesquisa da gaveta sob pressão de memória em segundo plano.',
+        'Ícones rasterizados no tamanho físico de cada superfície, com cache por componente e resolução.',
+        'Pacotes de ícones usam a resolução codificada de imagens PNG, WebP e JPEG sem escala de densidade prévia.',
+        'Imagens pessoais em PNG sem perdas, com limite de 512 pixels e preservação de proporções e transparência.',
+        'HOME, gaveta, dock e prévias de pastas preservam tamanhos configurados sem máscaras adicionais.',
       ],
     ),
   ]);

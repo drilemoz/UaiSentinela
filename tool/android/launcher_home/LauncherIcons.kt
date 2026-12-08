@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.LruCache
@@ -42,10 +43,11 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     private val main = Handler(Looper.getMainLooper())
     private val epoch = AtomicInteger()
     private val lock = Any()
-    private val cache = object : LruCache<ComponentName, Bitmap>(budget) {
-        override fun sizeOf(key: ComponentName, value: Bitmap) = value.allocationByteCount
+    private data class RasterKey(val component: ComponentName, val pixels: Int)
+    private val cache = object : LruCache<RasterKey, Bitmap>(budget) {
+        override fun sizeOf(key: RasterKey, value: Bitmap) = value.allocationByteCount
     }
-    private class Binding(val component: ComponentName, val epoch: Int) { @Volatile var cancelled = false; var ready = false }
+    private class Binding(val component: ComponentName, val pixels: Int, val epoch: Int) { @Volatile var cancelled = false; var ready = false }
     private class IconTask(val target: WeakReference<ImageView>, val token: Binding, private val action: () -> Unit) : Runnable {
         // Only called on main; never inspect View properties from the worker.
         fun obsolete(): Boolean = token.cancelled || target.get()?.tag !== token
@@ -63,7 +65,10 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     }
 
     // Called on the main thread. The token protects recycled GridView cells.
-    fun bind(view: ImageView, component: ComponentName) {
+    fun bind(view: ImageView, component: ComponentName, requestedPixels: Int = pixels) {
+        val side = LauncherIconRasterPolicy.size(requestedPixels)
+        val key = RasterKey(component, side)
+        view.scaleType = ImageView.ScaleType.FIT_CENTER
         val module = LauncherModuleTiles.resolve(appContext.packageName, component)
         if (module != null && LauncherIconOverridePolicy.useLocalModuleIcon(individual, overrides.get(component), iconPack)) {
             unbind(view)
@@ -71,9 +76,9 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
             return
         }
         val old = view.tag as? Binding
-        if (old != null && old.component == component && old.epoch == epoch.get() && !old.cancelled && old.ready && !suspended && !destroyed) return
+        if (old != null && old.component == component && old.pixels == side && old.epoch == epoch.get() && !old.cancelled && old.ready && !suspended && !destroyed) return
         unbind(view)
-        val token = Binding(component, epoch.get())
+        val token = Binding(component, side, epoch.get())
         view.tag = token
         pruneQueue()
         if (component.className == LauncherActivity::class.java.name && (!individual || overrides.get(component) == null)) {
@@ -86,12 +91,12 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
             return
         }
         val ticket = epoch.get()
-        synchronized(lock) { cache.get(component) }?.let { view.setImageBitmap(it); token.ready = true; return }
+        synchronized(lock) { cache.get(key) }?.let { showBitmap(view, it); token.ready = true; return }
         if (module != null) view.setImageResource(LauncherModuleTiles.icon(module)) else view.setImageDrawable(null)
         val target = WeakReference(view)
         executor.execute(IconTask(target, token) task@{
             if (ticket != epoch.get() || suspended || destroyed || target.get() == null || token.cancelled) return@task
-            val bitmap = synchronized(lock) { cache.get(component) } ?: loadBitmap(component)
+            val bitmap = synchronized(lock) { cache.get(key) } ?: loadBitmap(component, side)
             if (bitmap == null) {
                 main.post {
                     if (ticket == epoch.get() && !suspended && !destroyed && !token.cancelled)
@@ -101,27 +106,34 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
             }
             synchronized(lock) {
                 if (ticket != epoch.get() || suspended || destroyed) return@task
-                cache.put(component, bitmap)
+                cache.put(key, bitmap)
                 // Serialize posting with invalidation, so stop cannot leave a late callback queued.
                 main.post {
                     if (ticket == epoch.get() && !suspended && !destroyed && !token.cancelled)
-                        target.get()?.takeIf { it.tag === token }?.let { it.setImageBitmap(bitmap); token.ready = true }
+                        target.get()?.takeIf { it.tag === token }?.let { showBitmap(it, bitmap); token.ready = true }
                 }
             }
         })
     }
 
-    private fun loadBitmap(component: ComponentName): Bitmap? = runCatching {
-        fun raster(drawable: android.graphics.drawable.Drawable, fit: Boolean = false): Bitmap =
-            Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888).also {
-                val w = if (fit) drawable.intrinsicWidth.coerceAtLeast(1) else 1
-                val h = if (fit) drawable.intrinsicHeight.coerceAtLeast(1) else 1
-                val scale = pixels.toFloat() / maxOf(w,h)
-                val dw = (w*scale).toInt().coerceIn(1,pixels)
-                val dh = (h*scale).toInt().coerceIn(1,pixels)
-                val left = (pixels-dw)/2; val top = (pixels-dh)/2
-                drawable.setBounds(left, top, left+dw, top+dh)
-                drawable.draw(Canvas(it))
+    private fun showBitmap(view: ImageView, bitmap: Bitmap) {
+        view.setImageBitmap(bitmap)
+        view.drawable?.setFilterBitmap(true)
+    }
+
+    private fun loadBitmap(component: ComponentName, side: Int): Bitmap? = runCatching {
+        fun raster(source: android.graphics.drawable.Drawable): Bitmap =
+            Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).also { result ->
+                // Prevent BitmapDrawable/ImageView from applying an implicit density scale.
+                result.density = Bitmap.DENSITY_NONE
+                val drawable = source.mutate()
+                val bitmap = (drawable as? BitmapDrawable)?.bitmap
+                val bounds = LauncherIconRasterPolicy.fit(
+                    bitmap?.width ?: drawable.intrinsicWidth,
+                    bitmap?.height ?: drawable.intrinsicHeight, side)
+                drawable.setFilterBitmap(true)
+                drawable.setBounds(bounds.left, bounds.top, bounds.left + bounds.width, bounds.top + bounds.height)
+                drawable.draw(Canvas(result))
             }
         fun original(target: ComponentName): android.graphics.drawable.Drawable =
             LauncherModuleTiles.resolve(appContext.packageName, target)?.let { checkNotNull(appContext.getDrawable(LauncherModuleTiles.icon(it))) } ?:
@@ -136,14 +148,14 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
                 "app" -> ComponentName.unflattenFromString(parts[1])?.let(::original)
                 "pack" -> {
                     val selected = individualPacks.get(parts[1]) ?: LauncherIconPack(appContext, parts[1]).also { individualPacks.put(parts[1], it) }
-                    ComponentName.unflattenFromString(parts[2])?.let(selected::drawable)
+                    ComponentName.unflattenFromString(parts[2])?.let { selected.drawable(it, side) }
                 }
                 "image" -> overrides.image(component, checkNotNull(choice))
                 else -> null
             }
         }.getOrNull()
-        val drawable = custom ?: if (individual && component.className != LauncherActivity::class.java.name) pack?.drawable(component) ?: original(component) else original(component)
-        runCatching { raster(drawable, custom != null && parts.firstOrNull() == "image") }.getOrElse { raster(original(component)) }
+        val drawable = custom ?: if (individual && component.className != LauncherActivity::class.java.name) pack?.drawable(component, side) ?: original(component) else original(component)
+        runCatching { raster(drawable) }.getOrElse { raster(original(component)) }
     }.getOrNull()
 
     // Warm only spare cache capacity. One queued item at a time, so visible binds retain priority.
@@ -151,7 +163,8 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     fun prewarm(components: List<ComponentName>) {
         val run = ++warmGeneration
         val ticket = epoch.get()
-        val candidates = components.distinct().take(LauncherMemoryPolicy.warmCapacity(budget, pixels))
+        val side = LauncherIconRasterPolicy.size(pixels)
+        val candidates = components.distinct().take(LauncherMemoryPolicy.warmCapacity(budget, side))
         fun next(index: Int) {
             if (run != warmGeneration || ticket != epoch.get() || suspended || destroyed || index >= candidates.size) return
             if (executor.queue.isNotEmpty()) {
@@ -159,18 +172,19 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
                 return
             }
             val component = candidates[index]
-            if (synchronized(lock) { cache.get(component) != null }) {
+            val key = RasterKey(component, side)
+            if (synchronized(lock) { cache.get(key) != null }) {
                 main.post { next(index + 1) }
                 return
             }
-            if (synchronized(lock) { cache.size().toLong() + pixels.toLong() * pixels * 4L > cache.maxSize() }) return
+            if (synchronized(lock) { cache.size().toLong() + side.toLong() * side * 4L > cache.maxSize() }) return
             executor.execute {
                 if (ticket == epoch.get() && !suspended && !destroyed) {
-                    val bitmap = loadBitmap(component)
+                    val bitmap = loadBitmap(component, side)
                     synchronized(lock) {
                         if (ticket == epoch.get() && !suspended && !destroyed) {
-                            if (bitmap != null && cache.get(component) == null &&
-                                cache.size().toLong() + bitmap.allocationByteCount <= cache.maxSize()) cache.put(component, bitmap)
+                            if (bitmap != null && cache.get(key) == null &&
+                                cache.size().toLong() + bitmap.allocationByteCount <= cache.maxSize()) cache.put(key, bitmap)
                             main.post { next(index + 1) }
                         }
                     }

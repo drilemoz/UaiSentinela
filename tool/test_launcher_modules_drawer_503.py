@@ -31,7 +31,7 @@ class ModulesDrawer503(unittest.TestCase):
         activity = (L/'LauncherActivity.kt').read_text()
         self.assertIn('Sentinela ${it.id} ${it.label} ${it.description} ${it.group.label}', apps)
         self.assertIn('LauncherModuleTiles::searchTerms', activity)
-        self.assertIn('icons.bind(image, app.component)', activity)
+        self.assertIn('icons.bind(image, app.component, renderedIcon)', activity)
         self.assertIn('useLocalModuleIcon', (L/'LauncherIcons.kt').read_text())
         self.assertEqual(apps.count('-> android.R.drawable.'), 14)
     def test_bootstrap_mirrors(self):

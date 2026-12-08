@@ -2,8 +2,8 @@ package alsistemas.uaisentinela.launcher
 
 /** Validated, portable descriptors. Image bytes are private local files, never embedded in JSON backups. */
 internal object LauncherIconOverridePolicy {
-    const val IMAGE_SIZE = 192
-    const val MAX_IMAGE_BYTES = 180_000
+    const val IMAGE_SIZE = 512
+    const val MAX_IMAGE_BYTES = 1_200_000
     const val MAX_SOURCE_DIMENSION = 16384
     const val MAX_SOURCE_PIXELS = 64_000_000L
     const val REQUEST_IMAGE = 7462

@@ -4,7 +4,7 @@ L=Path(__file__).resolve().parent/'android/launcher_home'
 class Folders497(unittest.TestCase):
     def test_preview_uses_shared_loader_and_bounded_keys(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun renderFolders()')[1].split('private fun handleFolderDrop')[0]
-        for token in ('LauncherFolderPolicy.preview(folder.members)', 'icons.bind(image, component)', 'row * 2 + column', 'setOnDragListener', 'setOnLongClickListener', 'folder.members.size'):
+        for token in ('LauncherFolderPolicy.preview(folder.members)', 'icons.bind(image, component, dp(19))', 'row * 2 + column', 'setOnDragListener', 'setOnLongClickListener', 'folder.members.size'):
             self.assertIn(token,s)
         self.assertNotIn('LauncherIcons(',s)
     def test_shared_picker_grid_preserves_search_and_list(self):

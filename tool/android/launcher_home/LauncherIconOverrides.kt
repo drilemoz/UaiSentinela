@@ -39,7 +39,7 @@ internal class LauncherIconOverrides(context: Context) {
     fun decode(uri: Uri): ByteArray = ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.contentResolver, uri)) { decoder, info, _ ->
         val size = LauncherIconOverridePolicy.sourceSize(info.size.width, info.size.height) ?: error("Dimensões de imagem não suportadas")
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        decoder.setTargetSize(size.first, size.second)
+        if (size.first != info.size.width || size.second != info.size.height) decoder.setTargetSize(size.first, size.second)
     }.let { bitmap ->
         try {
             ByteArrayOutputStream().use { output ->
@@ -65,7 +65,8 @@ internal class LauncherIconOverrides(context: Context) {
         if (path.length() !in 1L..LauncherIconOverridePolicy.MAX_IMAGE_BYTES.toLong()) return null
         val bytes = AtomicFile(path).readFully()
         if (bytes.size > LauncherIconOverridePolicy.MAX_IMAGE_BYTES || hash(bytes) != value.removePrefix("image:")) return null
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-        BitmapDrawable(app.resources, bitmap)
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inScaled = false }) ?: return null
+        bitmap.density = Bitmap.DENSITY_NONE
+        BitmapDrawable(app.resources, bitmap).apply { setFilterBitmap(true) }
     }.getOrNull()
 }

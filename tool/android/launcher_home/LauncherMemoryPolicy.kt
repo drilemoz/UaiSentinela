@@ -15,7 +15,7 @@ internal object LauncherMemoryPolicy {
         memoryClass > 256 -> 12 * MIB
         else -> 4 * MIB
     }
-    fun warmCapacity(budget: Int, pixels: Int): Int = (budget.coerceAtLeast(0).toLong() / (pixels.coerceIn(1, 256).toLong() * pixels.coerceIn(1, 256) * 4L)).coerceAtMost(128L).toInt()
+    fun warmCapacity(budget: Int, pixels: Int): Int = (budget.coerceAtLeast(0).toLong() / (pixels.coerceIn(1, 512).toLong() * pixels.coerceIn(1, 512) * 4L)).coerceAtMost(128L).toInt()
     fun stoppedBudget(base: Int): Int = minOf(base, maxOf(1, base * 3 / 4))
     fun evictOnPressure(level: Int): Boolean = level in RUNNING_CRITICAL until UI_HIDDEN || level >= BACKGROUND
     fun pressureBudget(base: Int, level: Int): Int? = when {

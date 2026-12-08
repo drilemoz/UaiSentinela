@@ -277,7 +277,7 @@ class LauncherActivity : Activity() {
         syncCenter = LauncherSyncCenter(this)
         iconOverrides = LauncherIconOverrides(this)
         pendingIconImage = savedInstanceState?.getString("pendingIconImage")?.takeIf(LauncherBackupPolicy::component)?.let(ComponentName::unflattenFromString)
-        icons = LauncherIcons(this, dp(maxOf(appearance.iconSize, appearance.drawerIconSize, LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize))).coerceIn(1, 256), appearance.iconPack)
+        icons = LauncherIcons(this, LauncherIconRasterPolicy.size(dp(appearance.drawerIconSize)), appearance.iconPack)
         val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -1887,7 +1887,12 @@ class LauncherActivity : Activity() {
                     contentDescription = app.label
                     addView(ImageView(this@LauncherActivity).apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER
-                        icons.bind(this, app.component)
+                        // Width is determined by the weighted dock slot. Rasterize only after layout.
+                        addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+                            val side = minOf(view.width - view.paddingLeft - view.paddingRight,
+                                view.height - view.paddingTop - view.paddingBottom)
+                            if (side > 0) icons.bind(view as ImageView, app.component, side)
+                        }
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }, LinearLayout.LayoutParams(-1, iconHeight))
                     if (appearance.dockLabels) addView(dockCaption(app.label), LinearLayout.LayoutParams(-1, -2))
@@ -2109,7 +2114,7 @@ class LauncherActivity : Activity() {
                             val key = keys.getOrNull(row * 2 + column)
                             val image = ImageView(this@LauncherActivity).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
                             val component = key?.let { ComponentName.unflattenFromString(it) }
-                            if (component != null && component in appsByComponent) icons.bind(image, component)
+                            if (component != null && component in appsByComponent) icons.bind(image, component, dp(19))
                             else if (key != null) image.setImageResource(android.R.drawable.sym_def_app_icon)
                             line.addView(image, LinearLayout.LayoutParams(dp(19), dp(19)).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
                         }
@@ -2366,8 +2371,9 @@ class LauncherActivity : Activity() {
             ui.choices("Ícone do pacote", listOf("Ícone correspondente a este atalho", "Ícone de outro aplicativo")) { option ->
                 fun select(source: ComponentName) {
                     val ticket = ++iconEditGeneration
+                    val previewPixels = dp(appearance.drawerIconSize)
                     worker.execute {
-                        val exists = runCatching { LauncherIconPack(applicationContext, pack).drawable(source) != null }.getOrDefault(false)
+                        val exists = runCatching { LauncherIconPack(applicationContext, pack).drawable(source, previewPixels) != null }.getOrDefault(false)
                         handler.post {
                             if (!isDestroyed && !isFinishing && ticket == iconEditGeneration && backupRevision == LauncherBackupStore.revision) {
                                 if (exists) saveIconChoice(target, "pack:$pack:${source.flattenToString()}")
@@ -2828,7 +2834,7 @@ class LauncherActivity : Activity() {
             image.visibility = View.VISIBLE
             tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             val module = app.module
-            icons.bind(image, app.component)
+            icons.bind(image, app.component, renderedIcon)
             (tile.getChildAt(1) as TextView).apply {
                 text = app.label
                 wallpaperLabel(this, design.text)

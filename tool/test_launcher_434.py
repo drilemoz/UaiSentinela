@@ -27,7 +27,7 @@ class Launcher434(unittest.TestCase):
         self.assertIn('if (slot?.tag == DOCK_DRAWER_TAG) return false',self.s)
         self.assertIn('key == null && canAdd && !addShown',self.d)
         self.assertIn('dock.place(drag.component, anchor)',self.s)
-        self.assertIn('icons.bind(this, app.component)',self.d)
+        self.assertIn('icons.bind(view as ImageView, app.component, side)',self.d)
         self.assertIn('ImageView.ScaleType.FIT_CENTER',self.d)
     def test_mirror_and_history(self):
         for p in L.glob('*.kt'):

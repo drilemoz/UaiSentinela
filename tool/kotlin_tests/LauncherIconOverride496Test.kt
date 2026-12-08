@@ -14,17 +14,17 @@ fun main() {
     }
     verify(!LauncherBackupPolicy.validScalar("launcher_names",key,42))
     verify(LauncherBackupPolicy.validScalar("launcher_names","name:com.a/A","Nome"))
-    for (w in listOf(-1,0,1,2,10,191,192,193,320,1024,4096,8000,16384,16385,Int.MAX_VALUE))
-        for (h in listOf(-1,0,1,2,10,191,192,193,320,1024,4096,8000,16384,16385,Int.MAX_VALUE)) {
+    for (w in listOf(-1,0,1,2,10,191,192,193,320,511,512,513,1024,4096,8000,16384,16385,Int.MAX_VALUE))
+        for (h in listOf(-1,0,1,2,10,191,192,193,320,511,512,513,1024,4096,8000,16384,16385,Int.MAX_VALUE)) {
             val size = p.sourceSize(w,h)
             val allowed = w in 1..16384 && h in 1..16384 && w.toLong()*h <= 64_000_000L
             verify((size != null) == allowed)
             if (size != null) {
-                verify(size.first in 1..192 && size.second in 1..192)
+                verify(size.first in 1..512 && size.second in 1..512)
                 verify(size.first <= w && size.second <= h)
-                verify(maxOf(size.first,size.second) == minOf(192,maxOf(w,h)))
-                verify(kotlin.math.abs(size.first - w.toDouble()*minOf(1.0,192.0/maxOf(w,h))) <= 1.0)
-                verify(kotlin.math.abs(size.second - h.toDouble()*minOf(1.0,192.0/maxOf(w,h))) <= 1.0)
+                verify(maxOf(size.first,size.second) == minOf(512,maxOf(w,h)))
+                verify(kotlin.math.abs(size.first - w.toDouble()*minOf(1.0,512.0/maxOf(w,h))) <= 1.0)
+                verify(kotlin.math.abs(size.second - h.toDouble()*minOf(1.0,512.0/maxOf(w,h))) <= 1.0)
             }
         }
     println("$checks verificações Kotlin/JVM aprovadas")

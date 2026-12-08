@@ -4,7 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.util.TypedValue
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
@@ -43,13 +47,32 @@ internal class LauncherIconPack(context: Context, private val packageName: Strin
             }
         }
     }
-    fun drawable(component: ComponentName): Drawable? = runCatching {
+    fun drawable(component: ComponentName, pixels: Int): Drawable? = runCatching {
         if (!loaded) load()
         val res = resources ?: return null
         val name = mapping[component.flattenToString()] ?: return null
         val id = res.getIdentifier(name, "drawable", packageName).takeIf { it != 0 }
             ?: res.getIdentifier(name, "mipmap", packageName)
-        if (id == 0) null else res.getDrawable(id, null)
+        if (id == 0) null else rawBitmap(res, id, pixels) ?: res.getDrawable(id, null)
+    }.getOrNull()
+    /** Read the selected PNG/WebP/JPEG resource at its encoded resolution. XML,
+     * adaptive and nine-patch resources retain Android's normal drawable semantics. */
+    private fun rawBitmap(res: Resources, id: Int, pixels: Int): Drawable? = runCatching {
+        val value = TypedValue()
+        res.getValue(id, value, true)
+        val path = value.string?.toString()?.lowercase(java.util.Locale.ROOT).orEmpty()
+        if (path.endsWith(".9.png") || !(path.endsWith(".png") || path.endsWith(".webp") || path.endsWith(".jpg") || path.endsWith(".jpeg"))) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
+        res.openRawResource(id).use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inScaled = false
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inSampleSize = LauncherIconRasterPolicy.sampleSize(bounds.outWidth, bounds.outHeight, pixels)
+        }
+        val bitmap = res.openRawResource(id).use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+        bitmap.density = Bitmap.DENSITY_NONE
+        BitmapDrawable(res, bitmap).apply { setFilterBitmap(true) }
     }.getOrNull()
     companion object {
         private val actions = listOf("org.adw.launcher.THEMES", "com.novalauncher.THEME", "com.teslacoilsw.launcher.THEME", "com.anddoes.launcher.THEME")

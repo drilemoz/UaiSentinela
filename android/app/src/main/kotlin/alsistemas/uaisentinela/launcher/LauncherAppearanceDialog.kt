@@ -274,7 +274,7 @@ internal object LauncherAppearanceDialog {
             val selected = selectedPack()
             if (samples.isEmpty() || lastPack == selected) return
             lastPack = selected
-            val loader = LauncherIcons(activity, ui.dp(48).coerceIn(1, 256), selected)
+            val loader = LauncherIcons(activity, ui.dp(48).coerceIn(1, LauncherIconRasterPolicy.MAX_PIXELS), selected)
             onPreview(loader)
             samples.zip(images).forEach { (app, image) -> loader.bind(image, app.component) }
         }
