@@ -63,6 +63,55 @@ class LauncherActivity : Activity() {
     private lateinit var sectionRow: LinearLayout
     private lateinit var clock: TextView
     private lateinit var date: TextView
+    private lateinit var homeWeather: TextView
+    private lateinit var desktopWeather: TextView
+    private lateinit var homeSearchBar: LinearLayout
+    private val homeExtras by lazy { getSharedPreferences("launcher_home_extras", Context.MODE_PRIVATE) }
+    private var homeRecentSearch = false
+    private val weatherCache by lazy { LauncherWeatherCache(applicationContext) }
+    private val weatherWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var weatherTask: Future<*>? = null
+    private var weatherGeneration = 0
+    private val weatherTick = Runnable { refreshHomeWeather() }
+    private fun weatherVisible() = !drawer && homeExtras.getBoolean("weather", true) &&
+        (!appearance.desktop || (favorites.page() == 0 && names.clockVisible()))
+    private fun stopHomeWeather() {
+        weatherGeneration++
+        handler.removeCallbacks(weatherTick)
+        weatherTask?.cancel(true); weatherTask = null
+    }
+    private fun scheduleHomeWeather() {
+        handler.removeCallbacks(weatherTick)
+        if (!active || !weatherVisible()) { stopHomeWeather(); return }
+        if (weatherTask == null) handler.post(weatherTick)
+    }
+    private fun refreshHomeWeather() {
+        if (!active || !weatherVisible() || weatherTask != null || weatherWorker.isShutdown) return
+        val ticket = ++weatherGeneration
+        fun publish(value: String) {
+            handler.post {
+                if (active && !isDestroyed && ticket == weatherGeneration && weatherVisible()) {
+                    homeWeather.text = value; desktopWeather.text = value
+                    homeWeather.contentDescription = "Última localização consultada: $value; abrir central do relógio"
+                }
+            }
+        }
+        weatherTask = weatherWorker.submit {
+            try {
+                publish(weatherCache.readLabel())
+                runCatching { weatherCache.refreshIfDue() }
+                publish(weatherCache.readLabel())
+            } finally {
+                handler.post {
+                    if (ticket == weatherGeneration && !isDestroyed) {
+                        weatherTask = null
+                        if (active && weatherVisible()) handler.postDelayed(weatherTick, 60_000L)
+                    }
+                }
+            }
+        }
+    }
+
     private lateinit var battery: TextView
     private lateinit var role: Button
     private lateinit var search: EditText
@@ -75,6 +124,20 @@ class LauncherActivity : Activity() {
     private lateinit var drawerIndex: Button
     private var drawerEntries = emptyList<LauncherDrawerPolicy.Entry<LauncherApp>>()
     private val drawerResultCache = LauncherDrawerPolicy.ResultCache<LauncherApp>()
+    private var recentInstalled = emptyList<LauncherApp>()
+    private var warmPressured = false
+    private val drawerWarm = Runnable {
+        if (LauncherMemoryPolicy.shouldPrewarm(active, drawer, searchExpanded, loaded, warmPressured)) {
+            icons.prewarm(apps.map { it.component })
+        }
+    }
+    private fun scheduleDrawerWarm() {
+        handler.removeCallbacks(drawerWarm)
+        icons.stopPrewarm()
+        if (LauncherMemoryPolicy.shouldPrewarm(active, drawer, searchExpanded, loaded, warmPressured)) {
+            handler.postDelayed(drawerWarm, LauncherMemoryPolicy.WARM_DELAY_MS)
+        }
+    }
     private lateinit var adapter: AppsAdapter
     private lateinit var empty: TextView
     private lateinit var desktopEmpty: LinearLayout
@@ -145,6 +208,29 @@ class LauncherActivity : Activity() {
     private var gestureStartedAt = 0L
     private var drawer = false
     private var drawerPage = 0
+    private val drawerPosition by lazy { getSharedPreferences("launcher_drawer_position", Context.MODE_PRIVATE) }
+    private var drawerRestorePending = false
+    private fun rememberDrawer() = drawerPosition.getBoolean("remember", true)
+
+    private fun saveDrawerPosition() {
+        if (!drawer || searchExpanded || drawerRestorePending || !loaded || !rememberDrawer()) return
+        val index = if (horizontalDrawer()) drawerPage * drawerPageSize else grid.firstVisiblePosition
+        val anchor = adapter.drawerResults.getOrNull(index)?.component?.flattenToString() ?: return
+        drawerPosition.edit().putString("anchor", anchor).putInt("index", index).apply()
+    }
+
+    private fun restoreDrawerPosition() {
+        if (!drawerRestorePending || !drawer || searchExpanded || !loaded) return
+        val index = if (rememberDrawer()) LauncherCatalogRestorePolicy.index(
+            adapter.drawerResults.map { it.component.flattenToString() },
+            drawerPosition.getString("anchor", null), drawerPosition.getInt("index", 0)) else 0
+        drawerRestorePending = false
+        if (horizontalDrawer()) {
+            drawerPage = index / drawerPageSize.coerceAtLeast(1)
+            filterDrawer(); renderPages(); grid.setSelection(0)
+        } else grid.setSelection(index)
+    }
+
     private var gridColumns = 1
     private var gridRowHeight = 0
     private var drawerRowLayout: LauncherGridPolicy.DrawerRows? = null
@@ -164,6 +250,7 @@ class LauncherActivity : Activity() {
             if (horizontalDrawer()) grid.setSelection(0)
             // Force recycled cells to use the final plan, outside GridView.onLayout.
             grid.invalidateViews()
+            restoreDrawerPosition()
             grid.requestLayout()
             false // Do not display a frame with the previous surface's row geometry.
         }
@@ -227,7 +314,6 @@ class LauncherActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             AppDiagnostics.launcherStage("packageChanged")
             icons.invalidatePack()
-            icons.clear()
             val draggingFromDrawer = localDrag?.area == Area.DRAWER
             finishClockEdit(false)
             cancelClockDrag()
@@ -311,6 +397,7 @@ class LauncherActivity : Activity() {
         dock = LauncherDock(this)
         names = LauncherNames(this)
         drawer = savedInstanceState?.getBoolean("drawer") ?: false
+        drawerRestorePending = drawer
         AppDiagnostics.launcherStage("buildContent")
         searchExpanded = drawer && (savedInstanceState?.getBoolean("searchExpanded") == true || !savedInstanceState?.getString("search").isNullOrEmpty())
         buildContent(savedInstanceState?.getString("search").orEmpty())
@@ -368,6 +455,7 @@ class LauncherActivity : Activity() {
     override fun onResume() {
         super.onResume()
         active = true
+        warmPressured = false
         lastBatteryRefresh = null
         lastExternalLaunchAt = null
         lastExternalLaunchComponent = null
@@ -394,7 +482,7 @@ class LauncherActivity : Activity() {
             renderDock()
             renderFolders()
         }
-        if (loaded) icons.prewarm(apps.map { it.component })
+        scheduleDrawerWarm()
         externalWidget.render()
         externalWidget.setDrawer(drawer)
         val nextWidgets = LauncherWidgetSettings.read(this)
@@ -405,6 +493,7 @@ class LauncherActivity : Activity() {
         lastBatteryRefresh = null
         widgetStrip.invalidateReading()
         restartTelemetry()
+        scheduleHomeWeather()
         loadApps()
         updates.onResume()
         syncCenter.resume()
@@ -418,9 +507,12 @@ class LauncherActivity : Activity() {
 
     override fun onPause() {
         resetDrawerMotion()
+        saveDrawerPosition()
+        stopHomeWeather()
         clearAppPress()
         AppDiagnostics.launcherStage("pause")
         active = false
+        scheduleDrawerWarm()
         widgetStrip.invalidateReading()
         catalogAfterPopup = null
         appActionsPopup?.dismiss()
@@ -470,11 +562,14 @@ class LauncherActivity : Activity() {
         appLoad?.cancel(true)
         icons.destroy()
         drawerResultCache.clear()
+        stopHomeWeather()
+        weatherWorker.shutdownNow()
         worker.shutdownNow()
         super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        saveDrawerPosition()
         outState.putBoolean("homeIntentSeen", homeIntentSeen)
         outState.putBoolean("drawer", drawer)
         outState.putString("search", search.text.toString())
@@ -675,8 +770,18 @@ class LauncherActivity : Activity() {
             contentDescription = "Relógio; abrir central de horário, clima e bateria"
         }
         date = label("", 13f, design.muted)
-        hero.addView(clock)
-        hero.addView(date)
+        val timeColumn = vertical().apply { addView(clock); addView(date) }
+        homeWeather = label("Clima · abrir para atualizar", 13f, design.muted).apply {
+            gravity = Gravity.CENTER; minHeight = dp(48); maxLines = 3
+            contentDescription = "Previsão da última localização consultada; abrir central do relógio"
+            setOnClickListener { openModule(LauncherModule.CLOCK) }
+            visibility = if (homeExtras.getBoolean("weather", true)) View.VISIBLE else View.GONE
+        }
+        hero.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(timeColumn, LinearLayout.LayoutParams(0, -2, 1.2f))
+            addView(homeWeather, LinearLayout.LayoutParams(0, -2, 1f))
+        })
         hero.visibility = if (appearance.desktop) View.GONE else View.VISIBLE
         homePanel.addView(hero)
         battery = label("Lendo bateria…", 15f, bold = true).apply {
@@ -694,6 +799,17 @@ class LauncherActivity : Activity() {
         actions.addView(role, LinearLayout.LayoutParams(0, -2, 1f))
         actions.visibility = if (appearance.desktop) View.GONE else View.VISIBLE
         homePanel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
+        homeSearchBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(button("⌕  Pesquisar aplicativos") {
+                homeRecentSearch = true
+                showDrawer(true); setDrawerSearch(true)
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            addView(button("Play Store") { openPlayStore() }.apply { contentDescription = "Abrir Google Play Store" },
+                LinearLayout.LayoutParams(-2, dp(48)).apply { marginStart = dp(4) })
+            visibility = if (homeExtras.getBoolean("search", true)) View.VISIBLE else View.GONE
+        }
+        homePanel.addView(homeSearchBar, LinearLayout.LayoutParams(-1, -2))
         homePanel.addView(externalWidget.view, LinearLayout.LayoutParams(-1, -2))
         search = LauncherSettingsUi(this, design).searchField("Buscar aplicativos").apply {
             // The drawer retains its existing surface and search IME behavior.
@@ -808,6 +924,12 @@ class LauncherActivity : Activity() {
                 gravity = Gravity.CENTER; maxLines = 1
                 setAutoSizeTextTypeUniformWithConfiguration(8, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             }, LinearLayout.LayoutParams(-1, 0, 1f))
+            desktopWeather = label("Clima · abrir para atualizar", 12f, design.muted).apply {
+                gravity = Gravity.CENTER; maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                visibility = if (homeExtras.getBoolean("weather", true)) View.VISIBLE else View.GONE
+            }
+            addView(desktopWeather, LinearLayout.LayoutParams(-1, 0, 1f))
             contentDescription = "Relógio; toque para abrir central, mantenha pressionado para mover"
             isFocusable = true
             setOnClickListener { openModule(LauncherModule.CLOCK) }
@@ -900,7 +1022,7 @@ class LauncherActivity : Activity() {
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                if (drawer) { drawerPage = 0; filterDrawer(); renderPages(); grid.setSelection(0) }
+                if (drawer && searchExpanded) { drawerPage = 0; filterDrawer(); renderPages(); grid.setSelection(0) }
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
@@ -937,6 +1059,7 @@ class LauncherActivity : Activity() {
                     if (changed) refreshAppNames()
                     dock.seedIfUnconfigured(defaults)
                     loaded = true
+                    if (drawerRestorePending && drawer && !searchExpanded) drawerGeometryDirty = true
                     appsDirty = false
                     lastAppsLoad = SystemClock.elapsedRealtime()
                     if (changed) {
@@ -944,7 +1067,7 @@ class LauncherActivity : Activity() {
                         cancelOrganizationDrag(); icons.clear()
                         if (draggingFromDrawer) setOrganizing(false) else filterApps()
                     }
-                    icons.prewarm(apps.map { it.component })
+                    scheduleDrawerWarm()
                 }.onFailure {
                     AppDiagnostics.launcherFailure("loadApps", it)
                     appsDirty = true
@@ -964,7 +1087,11 @@ class LauncherActivity : Activity() {
         super.onTrimMemory(level)
         if (level >= LauncherMemoryPolicy.RUNNING_LOW) {
             AppDiagnostics.launcherStage("trimMemory:$level")
-            if (::icons.isInitialized) icons.trim(level)
+            warmPressured = true
+            if (::icons.isInitialized) {
+                scheduleDrawerWarm()
+                icons.trim(level)
+            }
             if (::externalWidget.isInitialized) externalWidget.trimPreviews(level)
             if (!active && level >= LauncherMemoryPolicy.BACKGROUND) drawerResultCache.clear()
             // Displayed bitmaps stay valid; in-flight loads respect the reduced budget.
@@ -974,7 +1101,11 @@ class LauncherActivity : Activity() {
     override fun onLowMemory() {
         super.onLowMemory()
         AppDiagnostics.launcherStage("launcherLowMemory")
-        if (::icons.isInitialized) icons.trim(LauncherMemoryPolicy.RUNNING_CRITICAL)
+        warmPressured = true
+        if (::icons.isInitialized) {
+            scheduleDrawerWarm()
+            icons.trim(LauncherMemoryPolicy.RUNNING_CRITICAL)
+        }
         if (::externalWidget.isInitialized) externalWidget.trimPreviews(LauncherMemoryPolicy.RUNNING_CRITICAL)
     }
 
@@ -985,17 +1116,28 @@ class LauncherActivity : Activity() {
         if (open && localDrag?.directPage != null) cancelOrganizationDrag()
         if (open && organizing) setOrganizing(false)
         val changed = drawer != open
-        if (changed) drawerPage = 0
+        if (changed) {
+            if (!open) saveDrawerPosition()
+            drawerPage = 0
+            drawerRestorePending = open
+        }
         drawer = open
         if (!open) setDrawerSearch(false)
         renderMode()
         if (changed) animateDrawerContent()
+        if (changed) scheduleDrawerWarm()
     }
 
     /** Search stays collapsed until explicitly opened; closing it restores the complete catalog. */
     private fun setDrawerSearch(open: Boolean) {
+        if (open && drawer && !searchExpanded) saveDrawerPosition()
         searchExpanded = open && drawer
-        if (drawer) drawerGeometryDirty = true
+        if (!searchExpanded) homeRecentSearch = false
+        scheduleDrawerWarm()
+        if (drawer) {
+            drawerGeometryDirty = true
+            drawerRestorePending = !searchExpanded
+        }
         searchRow.visibility = if (searchExpanded) View.VISIBLE else View.GONE
         drawerSearchButton.contentDescription = if (searchExpanded) "Fechar pesquisa" else "Buscar aplicativos"
         drawerSearchButton.isSelected = searchExpanded
@@ -1159,14 +1301,17 @@ class LauncherActivity : Activity() {
     private fun filterDrawer() {
         clearAppPress()
         val query = if (searchExpanded) search.text.toString().trim() else ""
-        val filtered = drawerResultCache.get(drawerEntries, query) { LauncherDrawerPolicy.filter(drawerEntries, query) }
+        val complete = drawerResultCache.get(drawerEntries, query) { LauncherDrawerPolicy.filter(drawerEntries, query) }
+        val recent = homeRecentSearch && searchExpanded && query.isBlank()
+        val recentApps = if (recent) recentInstalled else emptyList()
+        val filtered = if (recent && recentApps.isNotEmpty()) recentApps else complete
         adapter.drawerResults = filtered
         drawerPage = drawerPage.coerceIn(0, LauncherGridPolicy.pageCount(filtered.size, drawerPageSize) - 1)
         adapter.items = if (horizontalDrawer()) LauncherDrawerPolicy.page(filtered, drawerPage, drawerPageSize) else filtered
         adapter.notifyDataSetChanged()
         clearSearch.isEnabled = true // Closing an empty search must also be possible.
         drawerIndex.isEnabled = adapter.items.isNotEmpty()
-        sectionTitle.text = if (!loaded) "Aplicativos" else "${filtered.size} ${if (filtered.size == 1) "item" else "itens"}"
+        sectionTitle.text = if (!loaded) "Aplicativos" else if (recent && recentApps.isNotEmpty()) "Últimos instalados" else "${filtered.size} ${if (filtered.size == 1) "item" else "itens"}"
         empty.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
         empty.text = when {
             !loaded -> "Carregando aplicativos…"
@@ -1251,6 +1396,8 @@ class LauncherActivity : Activity() {
         }
         desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
         if (desktopClock.visibility != View.VISIBLE) { finishClockEdit(false); cancelClockDrag() }
+        wallpaperLabel(desktopWeather, design.text)
+        scheduleHomeWeather()
     }
 
     private fun beginClockEdit() {
@@ -2376,6 +2523,8 @@ class LauncherActivity : Activity() {
         val displayed = (apps + LauncherModuleTiles.entries(this)).map { it.copy(label = names.label(it)) }
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
         appsByComponent = displayed.associateBy { it.component }
+        recentInstalled = displayed.filter { it.firstInstalledAt > 0L }
+            .sortedByDescending { it.firstInstalledAt }.distinctBy { it.component.packageName }.take(8)
         // Both surfaces resolve the same stable keys; the installed-app catalog stays separate.
         drawerResultCache.clear()
         drawerEntries = LauncherDrawerPolicy.index(displayed, { app -> app.label }, LauncherModuleTiles::searchTerms)
@@ -2639,13 +2788,66 @@ class LauncherActivity : Activity() {
         }
     }
 
+    private fun openPlayStore() {
+        val play = apps.firstOrNull { it.component.packageName == "com.android.vending" }
+        if (play != null) launchApp(play)
+        else launchSafely(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=apps")).setPackage("com.android.vending"), "Google Play Store indisponível")
+    }
+
+    private fun showHomeExtras() {
+        val selected = booleanArrayOf(homeExtras.getBoolean("weather", true), homeExtras.getBoolean("search", true))
+        val ui = LauncherSettingsUi(this, design)
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Informações e pesquisa na HOME")
+            .setMultiChoiceItems(arrayOf("Previsão do tempo (última localização consultada)", "Pesquisa e Play Store"), selected) { _, index, checked -> selected[index] = checked }
+            .setPositiveButton("Salvar") { _, _ ->
+                homeExtras.edit().putBoolean("weather", selected[0]).putBoolean("search", selected[1]).apply()
+                recreate()
+            }.setNegativeButton("Cancelar", null).create()
+        dialog.show(); ui.style(dialog)
+    }
+
+    private fun showDrawerMemory() {
+        val ui = LauncherSettingsUi(this, design)
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Lembrar última posição da gaveta")
+            .setSingleChoiceItems(arrayOf("Lembrar posição", "Sempre abrir no início"), if (rememberDrawer()) 0 else 1) { d, which ->
+                if ((which == 0) != rememberDrawer()) {
+                    drawerPosition.edit().putBoolean("remember", which == 0).remove("anchor").remove("index").apply()
+                    if (drawer && !searchExpanded) { drawerRestorePending = true; drawerGeometryDirty = true; grid.requestLayout() }
+                }
+                d.dismiss()
+            }.setNegativeButton("Cancelar", null).create()
+        dialog.show(); ui.style(dialog)
+    }
+
+    private fun restoreLauncherDefaults() {
+        val ui = LauncherSettingsUi(this, design)
+        val dialog = AlertDialog.Builder(ui.context).setTitle("Restaurar configurações do launcher?")
+            .setMessage("Remove a organização das páginas, pastas, dock, widgets, gestos, nomes e ícones personalizados do launcher. Não altera aplicativos instalados, papel de parede do Android, viagens, câmeras, APIs, tema geral ou vínculo AL Sistemas. Faça um backup antes se quiser recuperar a organização.")
+            .setPositiveButton("Restaurar") { _, _ ->
+                iconEditGeneration++
+                pendingIconImage = null
+                finishClockEdit(false); cancelClockDrag(); cancelOrganizationDrag()
+                if (organizing) setOrganizing(false)
+                if (!externalWidget.restoreDefaults()) {
+                    Toast.makeText(this, "Não foi possível restaurar widgets; demais ajustes preservados", Toast.LENGTH_LONG).show()
+                } else {
+                    drawer = false; searchExpanded = false; drawerRestorePending = false
+                    val sections = LauncherBackupPolicy.sections + setOf("launcher_drawer_position", "launcher_home_extras")
+                    val ok = sections.map { getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }.all { it }
+                    Toast.makeText(this, if (ok) "Configurações do launcher restauradas" else "Restauração parcial; confira os ajustes", Toast.LENGTH_LONG).show()
+                    recreate()
+                }
+            }.setNegativeButton("Cancelar", null).create()
+        dialog.show(); ui.style(dialog)
+    }
+
     private fun showLauncherSettings() {
         AppDiagnostics.launcherStage("settings")
         val actions = arrayOf("Grade, margens, espaçamento e visual da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Escolher imagem de papel de parede")
         val groups = listOf(
-            "Ícones e aparência" to listOf(24, 25, 20), "Tela inicial" to listOf(0, 12, 13, 7, 15),
-            "Gaveta de aplicativos" to listOf(23), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
-            "Sistema e diagnóstico" to listOf(1, 2, 14, 21), "Sentinela e integrações" to listOf(26, 3, 9, 5, 10), "Atualizações e backup" to listOf(6, 19))
+            "Ícones e aparência" to listOf(24, 27, 25, 20), "Tela inicial" to listOf(0, 30, 12, 13, 7, 15),
+            "Gaveta de aplicativos" to listOf(23, 28), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
+            "Sistema e diagnóstico" to listOf(1, 2, 14, 21), "Sentinela e integrações" to listOf(26, 3, 9, 5, 10), "Atualizações e backup" to listOf(6, 19, 29))
         fun dispatch(which: Int) {
             when (which) {
                 0 -> LauncherAppearanceDialog.show(this, appearance, LauncherAppearanceScope.Scope.HOME) { next ->
@@ -2686,6 +2888,10 @@ class LauncherActivity : Activity() {
                 }
                 25 -> showAppNamesSettings()
                 26 -> openModule(LauncherModule.SETTINGS)
+                27 -> { icons.invalidatePack(); filterApps(); Toast.makeText(this, "Pacote de ícones reaplicado", Toast.LENGTH_SHORT).show() }
+                28 -> showDrawerMemory()
+                29 -> restoreLauncherDefaults()
+                30 -> showHomeExtras()
                 4 -> {
                     val ui = LauncherSettingsUi(this, design)
                     val dialog = AlertDialog.Builder(ui.context).setTitle("Limpar dock?")
@@ -2696,7 +2902,7 @@ class LauncherActivity : Activity() {
                 }
             }
         }
-        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos", "Configurações gerais do Sentinela")
+        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos", "Configurações gerais do Sentinela", "Reaplicar pacote de ícones", "Lembrar última posição da gaveta", "Restaurar configurações do launcher", "Pesquisa, Play Store e previsão na HOME")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 
@@ -2821,7 +3027,7 @@ class LauncherActivity : Activity() {
             val timeText = android.text.format.DateFormat.getTimeFormat(this).format(now)
             if (clock.text.toString() != timeText) {
                 clock.text = timeText
-                clock.contentDescription = "$timeText; abrir aplicativos"
+                clock.contentDescription = "$timeText; abrir central de horário, clima e bateria"
             }
             val dateText = DateFormat.getDateInstance(DateFormat.FULL, Locale("pt", "BR")).format(now)
             if (date.text.toString() != dateText) date.text = dateText

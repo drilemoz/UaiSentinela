@@ -12,7 +12,8 @@ class Performance480(unittest.TestCase):
         self.assertIn('clear(retain = true)',s)
         self.assertIn('cache.resize(minOf(cache.maxSize(), LauncherMemoryPolicy.stoppedBudget(budget)))',s)
         self.assertIn('LauncherMemoryPolicy.evictOnPressure(level)',s)
-        self.assertIn('icons.invalidatePack()\n            icons.clear()',a)
+        self.assertIn('icons.invalidatePack()',a)
+        self.assertIn('fun invalidatePack() { packRevision.incrementAndGet(); clear() }',s)
         self.assertIn('destroyed = true\n        clear()',s)
     def test_no_duplicate_mode_refresh(self):
         s=(L/'LauncherActivity.kt').read_text()

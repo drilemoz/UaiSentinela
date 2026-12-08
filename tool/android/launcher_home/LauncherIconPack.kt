@@ -14,11 +14,13 @@ import org.xmlpull.v1.XmlPullParserFactory
 
 /** Read static resources only; never instantiate another application's code. */
 internal class LauncherIconPack(context: Context, private val packageName: String) {
+    private val ownPackage = context.packageName
     private val resources: Resources? = if (packageName.isEmpty()) null else runCatching {
         context.packageManager.getResourcesForApplication(packageName)
     }.getOrNull()
     private val mapping = HashMap<String, String>()
     private var loaded = false
+    private var packageMapping = emptyMap<String, String>()
     private fun load() {
         loaded = true
         val res = resources ?: return
@@ -39,20 +41,46 @@ internal class LauncherIconPack(context: Context, private val packageName: Strin
         runCatching {
             val id = res.getIdentifier("appfilter", "xml", packageName)
             if (id != 0) res.getXml(id).use { parse(it) }
-            else res.assets.open("appfilter.xml").use { input ->
+        }
+        if (mapping.isEmpty()) runCatching {
+            res.assets.open("appfilter.xml").use { input ->
                 val parser = XmlPullParserFactory.newInstance().newPullParser()
                 parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
                 parser.setInput(input, "UTF-8")
                 parse(parser)
             }
         }
+        packageMapping = LauncherCatalogRestorePolicy.packageFallback(mapping)
+    }
+    private fun resourceId(name: String): Int {
+        val res = resources ?: return 0
+        return res.getIdentifier(name, "drawable", packageName).takeIf { it != 0 }
+            ?: res.getIdentifier(name, "mipmap", packageName)
+    }
+    /** Exact mapping wins; no ambiguous per-package substitution. */
+    private fun match(component: ComponentName): String? {
+        if (!loaded) load()
+        mapping[component.flattenToString()]?.let { return it }
+        // Synthetic module tiles must never inherit the main app's icon by package.
+        if (LauncherModuleTiles.resolve(ownPackage, component) != null) return null
+        return packageMapping[component.packageName]
+    }
+    fun counts(components: List<ComponentName>): Triple<Int, Int, Int> {
+        if (!loaded) load()
+        var exact = 0; var fallback = 0
+        components.forEach { component ->
+            val name = match(component)
+            if (name != null && resourceId(name) != 0) {
+                if (mapping.containsKey(component.flattenToString())) exact++ else fallback++
+            }
+        }
+        return Triple(exact, fallback, components.size - exact - fallback)
     }
     fun drawable(component: ComponentName, pixels: Int): Drawable? = runCatching {
         if (!loaded) load()
         val res = resources ?: return null
-        val name = mapping[component.flattenToString()] ?: return null
-        val id = res.getIdentifier(name, "drawable", packageName).takeIf { it != 0 }
-            ?: res.getIdentifier(name, "mipmap", packageName)
+        val name = match(component) ?: return null
+        val id = resourceId(name)
         if (id == 0) null else rawBitmap(res, id, pixels) ?: res.getDrawable(id, null)
     }.getOrNull()
     /** Read the selected PNG/WebP/JPEG resource at its encoded resolution. XML,

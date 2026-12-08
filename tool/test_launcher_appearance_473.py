@@ -5,7 +5,7 @@ L=Path(__file__).resolve().parent/'android/launcher_home'
 class Appearance473(unittest.TestCase):
     def test_routes(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('"Ícones e aparência" to listOf(24, 25, 20)', '"Widgets" to listOf(8, 11, 16)', 'Scope.ICONS, apps', '25 -> showAppNamesSettings()', 'Scope.DOCK'):
+        for marker in ('"Ícones e aparência" to listOf(24, 27, 25, 20)', '"Widgets" to listOf(8, 11, 16)', 'Scope.ICONS, apps', '25 -> showAppNamesSettings()', 'Scope.DOCK'):
             self.assertIn(marker,s)
         self.assertNotIn('Aparência da tela inicial',s)
     def test_pack_preview(self):

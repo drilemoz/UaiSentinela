@@ -1,3 +1,39 @@
+## 1.0.523+523 — Desempenho e memória do launcher
+
+- Pré-carregamento especulativo de ícones limitado à gaveta aberta e sem pesquisa, com início adiado e lote reduzido.
+- Cancelamento do pré-carregamento ao sair da gaveta, pausar ou receber alerta de memória; resultados especulativos obsoletos não entram no cache.
+- Últimos instalados ordenados apenas na atualização do catálogo, mantendo a pesquisa e a posição da gaveta.
+- Preservação da resolução configurada, dos pacotes de ícones, do relógio e da previsão do tempo.
+
+[Notas](RELEASE-1.0.523.md) · [Validação](VALIDATION-1.0.523.md)
+
+## 1.0.522+522 — Previsão e pesquisa na HOME
+
+- Previsão na HOME a partir do cache meteorológico existente, com renovação em primeiro plano pela última localização consultada.
+- Pesquisa na HOME com últimos aplicativos instalados e acesso à Play Store.
+- Opções para ocultar previsão e pesquisa; preservação da posição da gaveta e dos ícones personalizados.
+- Cache atualizado sem novo GPS ou serviço em segundo plano; acesso à central do relógio mantido.
+
+[Notas](RELEASE-1.0.522.md) · [Validação](VALIDATION-1.0.522.md)
+
+## 1.0.521+521 — Pacotes, posição da gaveta e restauração
+
+- Pacotes de ícones: associação exata prioritária e alternativa inequívoca por pacote, com diagnóstico e reaplicação.
+- Memória da posição da gaveta por aplicativo de referência, preservada durante pesquisas temporárias.
+- Restauração confirmada das configurações e widgets exclusivos do launcher.
+- Preservação de viagens, câmeras, APIs, vínculo AL Sistemas e preferências gerais.
+
+[Notas](RELEASE-1.0.521.md) · [Validação](VALIDATION-1.0.521.md)
+
+## 1.0.520+520 — Consolidação de lógica compartilhada
+
+- Leitura de bateria compartilhada entre relógio e Meu celular, sem novo temporizador.
+- Regra única de estado do vínculo AL Sistemas para central, relógio e widget.
+- Formatação brasileira dos comprovantes confirmados no launcher.
+- Preservação das permissões, consentimentos, configurações e recursos existentes.
+
+[Notas](RELEASE-1.0.520.md) · [Validação](VALIDATION-1.0.520.md)
+
 ## 1.0.519+519 — Configurações integradas e interface compacta
 
 - Acesso direto entre os ajustes nativos do launcher e as configurações gerais do Sentinela.

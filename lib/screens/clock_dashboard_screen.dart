@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../models/map_weather.dart';
 import '../widgets/compact_action_style.dart';
 import '../modules/meu_celular/battery_snapshot.dart';
+import '../modules/meu_celular/battery_snapshot_reader.dart';
 import '../services/location_tracking_service.dart';
 import '../services/map_weather_policy.dart';
 import '../services/map_weather_service.dart';
@@ -20,7 +21,7 @@ class ClockDashboardScreen extends StatefulWidget {
 
 class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     with WidgetsBindingObserver {
-  static const _native = MethodChannel('uaisentinela/native');
+  static const _reader = BatterySnapshotReader();
   static const _launcher = MethodChannel('uaisentinela/launcher');
   final _weather = MapWeatherService.instance;
   final _location = LocationTrackingService.instance;
@@ -85,8 +86,7 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     BatterySnapshot? battery;
     Map<String, Object?>? sync;
     try {
-      final raw = await _native.invokeMapMethod<Object?, Object?>('myPhoneBattery');
-      if (raw != null) battery = BatterySnapshot.fromMap(raw);
+      battery = await _reader.read();
     } catch (_) {
       // Missing readings stay unavailable, not zero.
     }
@@ -104,7 +104,8 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     if (!_visible || _weatherBusy) return;
     setState(() { _weatherBusy = true; _weatherNotice = null; });
     try {
-      await _weather.initialize();
+      await _weather.reloadLocalCache();
+      if (mounted) setState(() => _weatherNotice = null);
       if (!_visible) return;
       final availability = await _location.ensureAvailable(requestPermission: requestPermission);
       if (!mounted) return;
@@ -174,6 +175,8 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
       MapWeatherPolicy.currentValue(snapshot, snapshot.weatherCode, now: _now)?.value);
     final current = [if (temp != null) '${temp.value.toStringAsFixed(1)} °C (${temp.source.label})',
       ?condition].join(' · ');
+    final cached = _weather.cachedOnline;
+    final cachedTemperature = cached?.temperatureC;
     final hours = snapshot.hourlyForecast.where((hour) => hour.time.isAfter(_now)).take(6);
     return _section('Previsão do tempo', [
       if (_weatherBusy) const LinearProgressIndicator(),
@@ -199,6 +202,8 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
           ]);
         }),
       ] else if (!_weatherBusy) const Text('Previsão local ainda indisponível.'),
+      if (cached != null && cachedTemperature != null && (!_weatherReady || temp == null))
+        Text('Última localização consultada: ${cachedTemperature.toStringAsFixed(1)} °C · cache de ${_dateTime(cached.updatedAt)}'),
       if (_weatherNotice != null) Text(_weatherNotice!),
       TextButton.icon(style: compactActionStyle, onPressed: _weatherBusy ? null : () => _refreshWeather(requestPermission: true),
         icon: const Icon(Icons.refresh), label: const Text('Atualizar previsão')),

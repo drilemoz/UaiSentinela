@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'battery_snapshot.dart';
+import 'battery_snapshot_reader.dart';
 import 'background_energy_screen.dart';
 import 'battery_watch_tile.dart';
 import 'energy_history.dart';
@@ -20,7 +20,7 @@ class MeuCelularScreen extends StatefulWidget {
 
 class _MeuCelularScreenState extends State<MeuCelularScreen>
     with WidgetsBindingObserver {
-  static const _channel = MethodChannel('uaisentinela/native');
+  static const _reader = BatterySnapshotReader();
   BatterySnapshot? _sample;
   Timer? _timer;
   bool _busy = false;
@@ -155,13 +155,13 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
     }
     _busy = true;
     try {
-      final raw = await _channel.invokeMapMethod<Object?, Object?>('myPhoneBattery');
+      final sample = await _reader.read();
       if (!mounted) return;
-      if (raw == null) {
+      if (sample == null) {
         setState(() => _failed = true);
       } else {
         setState(() {
-          _sample = BatterySnapshot.fromMap(raw);
+          _sample = sample;
           _failed = false;
           if (_foreground && ModalRoute.of(context)?.isCurrent == true) _record(_sample!);
         });

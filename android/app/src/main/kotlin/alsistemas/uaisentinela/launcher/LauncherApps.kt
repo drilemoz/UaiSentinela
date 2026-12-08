@@ -6,7 +6,7 @@ import android.content.Intent
 import java.text.Collator
 import alsistemas.uaisentinela.MainActivity
 
-internal data class LauncherApp(val component: ComponentName, val label: String, val module: ModuleEntry? = null)
+internal data class LauncherApp(val component: ComponentName, val label: String, val module: ModuleEntry? = null, val firstInstalledAt: Long = 0L)
 
 /** Virtual entries use stable local keys in the drawer and workspace. Never launch their synthetic components. */
 internal object LauncherModuleTiles {
@@ -53,12 +53,15 @@ internal object LauncherApps {
         val pm = context.packageManager
         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val collator = Collator.getInstance()
+        val installed = mutableMapOf<String, Long>()
         return pm.queryIntentActivities(query, 0).mapNotNull { resolved ->
             val info = resolved.activityInfo ?: return@mapNotNull null
             if (info.packageName == context.packageName) return@mapNotNull null
             runCatching {
                 LauncherApp(ComponentName(info.packageName, info.name),
-                    resolved.loadLabel(pm).toString())
+                    resolved.loadLabel(pm).toString(), firstInstalledAt = installed.getOrPut(info.packageName) {
+                        runCatching { pm.getPackageInfo(info.packageName, 0).firstInstallTime }.getOrDefault(0L)
+                    })
             }.getOrNull()
         }.plus(LauncherApp(ComponentName(context, MainActivity::class.java), "Sentinela"))
             .plus(LauncherApp(ComponentName(context, LauncherActivity::class.java), "Configurações do launcher"))

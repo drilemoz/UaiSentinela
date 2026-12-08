@@ -104,12 +104,7 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
         val origin = serverOrigin()
         val link = LauncherSyncClient.read(activity.applicationContext)
         val linked = link != null && link.origin == origin
-        val status = when {
-            link == null -> "Não vinculado"
-            !linked -> "Endereço divergente"
-            !LauncherSyncPolicy.credentialCurrent(link.expiresAt) -> "Vínculo vencido"
-            else -> "Vínculo local salvo"
-        }
+        val status = LauncherSyncPolicy.linkState(true, origin, link?.origin, link?.expiresAt).label
         val receipt = if (linked && origin != null) LauncherSyncClient.deliveryStatus(activity.applicationContext, origin) else null
         mapOf("status" to status, "network" to network().label,
             "confirmedAt" to receipt?.confirmedAt, "pending" to (receipt?.pendingSequence != null))
@@ -118,10 +113,7 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
     /** Read-only summary for the HOME widget. Call off the main thread. */
     fun widgetSummary(): String {
         val local = localStatus()
-        val confirmed = (local["confirmedAt"] as? String)?.let { raw -> runCatching {
-            java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
-                .format(java.util.Date.from(java.time.Instant.parse(raw)))
-        }.getOrNull() }
+        val confirmed = LauncherSyncPolicy.confirmedLabel(local["confirmedAt"] as? String)
         return LauncherSyncWidgetText.summary(local["status"] as? String, confirmed, local["pending"] == true)
     }
 
@@ -270,15 +262,12 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
             val link = runCatching { LauncherSyncClient.read(activity) }
             val linked = link.getOrNull()
             val connected = linked != null && linked.origin == origin
-            val expired = linked != null && !LauncherSyncPolicy.credentialCurrent(linked.expiresAt)
+            val linkState = LauncherSyncPolicy.linkState(link.isSuccess && saved.isSuccess, origin, linked?.origin, linked?.expiresAt)
+            val expired = linkState != LauncherSyncPolicy.LinkState.SAVED
             connection.text = when {
                 running -> "Conectando…"
-                link.isFailure || saved.isFailure -> "Configuração indisponível"
-                connected && expired -> "Vínculo vencido"
-                connected && authenticated -> "Conectado"
-                connected -> "Vínculo local salvo"
-                linked != null -> "Endereço divergente"
-                else -> "Não vinculado"
+                linkState == LauncherSyncPolicy.LinkState.SAVED && authenticated -> "Conectado"
+                else -> linkState.label
             }
             connection.setTextColor(if (connection.text == "Conectado") design.green else design.text)
             content.text = "Servidor: ${origin ?: LauncherSyncPolicy.DEFAULT_ORIGIN}\n${if (authenticated && status.startsWith("Conexão autenticada confirmada")) "Conexão autenticada" else status}\n${network().label}"
@@ -306,9 +295,7 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
             val config = periodic.options()
             periodicSummary.text = if (config == null) "Desativada" else "A cada ${config.minutes} min · launcher visível\nHistórico: ${if (config.history) "autorizado" else "desativado"}\n${periodic.status}"
             val receipt = if (!running && connected && origin != null) runCatching { LauncherSyncClient.deliveryStatus(activity, origin) }.getOrNull() else null
-            val confirmed = receipt?.confirmedAt?.let { raw -> runCatching {
-                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date.from(java.time.Instant.parse(raw)))
-            }.getOrNull() }
+            val confirmed = LauncherSyncPolicy.confirmedLabel(receipt?.confirmedAt)
             lastSync.text = "Último envio confirmado: ${confirmed ?: "ainda não registrado"}" + if (receipt?.pendingSequence != null) " · pendente" else ""
             periodic.nextEstimatedAt()?.let { time ->
                 lastSync.append("\nPróxima tentativa prevista: " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(time)))

@@ -51,6 +51,13 @@ class MapWeatherService extends ChangeNotifier {
   String? get lastError => _lastError;
   MapWeatherSnapshot get snapshot => _snapshot;
   DateTime? get lastOnlineUpdate => _onlineCache?.updatedAt;
+  MapWeatherOnlineData? get cachedOnline => _onlineCache;
+
+  Future<void> reloadLocalCache() async {
+    await initialize();
+    await _loadCache();
+    _recomputeSnapshot();
+  }
 
   Future<void> initialize() {
     if (_initialized) return Future<void>.value();
@@ -71,6 +78,18 @@ class MapWeatherService extends ChangeNotifier {
       '${root.path}${Platform.pathSeparator}map_weather_cache.json',
     );
     await _loadCache();
+    if (Platform.isAndroid) {
+      final marker = File('${root.path}${Platform.pathSeparator}launcher_weather_public.enabled');
+      try {
+        if (_providerHost == 'api.open-meteo.com' && _providerApiKey.isEmpty) {
+          await marker.writeAsString('public', flush: true);
+        } else if (await marker.exists()) {
+          await marker.delete();
+        }
+      } catch (_) {
+        // The native HOME continues to read the cache if the marker is unavailable.
+      }
+    }
     _esp32.addListener(_onEsp32Changed);
     _modules.addListener(_onEsp32Changed);
     _initialized = true;
@@ -92,6 +111,8 @@ class MapWeatherService extends ChangeNotifier {
       return;
     }
 
+    // Adopt a newer HOME cache before evaluating the existing service policy.
+    await _loadCache();
     _activeLatitude = latitude;
     _activeLongitude = longitude;
 
@@ -248,7 +269,7 @@ class MapWeatherService extends ChangeNotifier {
       ..connectionTimeout = const Duration(seconds: 5);
     final request = await client.getUrl(uri);
     request.headers.set('accept', 'application/json');
-    request.headers.set('user-agent', 'UaiSentinela/1.0.519 (weather)');
+    request.headers.set('user-agent', 'UaiSentinela/1.0.523 (weather)');
     final response = await request.close().timeout(const Duration(seconds: 8));
     final body = await utf8.decoder
         .bind(response)
@@ -445,9 +466,12 @@ class MapWeatherService extends ChangeNotifier {
     try {
       final decoded = jsonDecode(await file.readAsString());
       if (decoded is Map) {
-        _onlineCache = MapWeatherOnlineData.fromJson(
+        final loaded = MapWeatherOnlineData.fromJson(
           decoded.cast<String, dynamic>(),
         );
+        if (_onlineCache == null || loaded.updatedAt.isAfter(_onlineCache!.updatedAt)) {
+          _onlineCache = loaded;
+        }
       }
     } catch (error, stackTrace) {
       unawaited(
@@ -467,7 +491,7 @@ class MapWeatherService extends ChangeNotifier {
     if (file == null) return;
     final temp = File('${file.path}.tmp');
     await temp.writeAsString(jsonEncode(cache.toJson()), flush: true);
-    if (await file.exists()) await file.delete();
+    // Android/Linux rename replaces the old cache atomically; readers never see a partial file.
     await temp.rename(file.path);
   }
 

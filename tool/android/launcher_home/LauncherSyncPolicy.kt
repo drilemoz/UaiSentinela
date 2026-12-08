@@ -41,6 +41,30 @@ internal object LauncherSyncPolicy {
     fun credentialCurrent(expiresAt: String, now: java.time.Instant = java.time.Instant.now()): Boolean =
         runCatching { java.time.Instant.parse(expiresAt).isAfter(now) }.getOrDefault(false)
 
+    enum class LinkState(val label: String) {
+        UNAVAILABLE("Configuração indisponível"), UNLINKED("Não vinculado"),
+        DIFFERENT_ORIGIN("Endereço divergente"), EXPIRED("Vínculo vencido"),
+        SAVED("Vínculo local salvo")
+    }
+
+    /** Shared by the local summary and interactive panel; does not authenticate. */
+    fun linkState(readable: Boolean, origin: String?, linkOrigin: String?, expiresAt: String?,
+                  now: java.time.Instant = java.time.Instant.now()): LinkState = when {
+        !readable -> LinkState.UNAVAILABLE
+        linkOrigin == null -> LinkState.UNLINKED
+        linkOrigin != origin -> LinkState.DIFFERENT_ORIGIN
+        expiresAt == null || !credentialCurrent(expiresAt, now) -> LinkState.EXPIRED
+        else -> LinkState.SAVED
+    }
+
+    /** Only a confirmed receipt is formatted, never an attempted delivery. */
+    fun confirmedLabel(raw: String?): String? = raw?.let {
+        runCatching {
+            java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm", Locale.forLanguageTag("pt-BR"))
+                .format(java.util.Date.from(java.time.Instant.parse(it)))
+        }.getOrNull()
+    }
+
     /** Errors requiring intervention must not trigger repeated periodic transmissions. */
     fun requiresReview(status: Int): Boolean = status in setOf(400, 401, 403, 404, 405, 409, 413, 415, 422) || status in 300..399
 

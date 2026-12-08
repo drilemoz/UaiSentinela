@@ -10,7 +10,9 @@ class Sync467(unittest.TestCase):
             b=s.split('fun '+name+'(',1)[1]
             self.assertLess(b.index('requireCurrent(link)'),b.index('post(origin, "'+route+'"'))
         c=(T/'LauncherSyncCenter.kt').read_text()
-        self.assertIn('connected && expired -> "Vínculo vencido"',c)
+        self.assertIn('LauncherSyncPolicy.linkState(',c)
+        self.assertIn('val expired = linkState != LauncherSyncPolicy.LinkState.SAVED',c)
+        self.assertIn('EXPIRED("Vínculo vencido")',(T/'LauncherSyncPolicy.kt').read_text())
         self.assertIn('!running && connected && !expired',c)
     def test_ack_strict(self):
         s=(T/'LauncherSyncClient.kt').read_text()

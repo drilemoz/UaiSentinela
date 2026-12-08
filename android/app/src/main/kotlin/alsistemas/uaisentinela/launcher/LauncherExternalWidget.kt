@@ -665,6 +665,14 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         if (!save(state.remove(id))) { message("Não foi possível salvar a remoção"); return }
         delete(id); stopIfEmpty(); render(force = true)
     }
+    /** Clear only the launcher-owned widget journal, then release its own IDs. */
+    fun restoreDefaults(): Boolean {
+        val ids = state.widgets.map { it.active } + state.transaction.pending
+        if (!save(Policy.Collection())) return false
+        ids.filter { it > 0 }.distinct().forEach(::delete)
+        stopIfEmpty(); render(force = true)
+        return true
+    }
     private fun stopIfEmpty() {
         if (state.widgets.isEmpty() && state.transaction.pending <= 0) {
             if (listening) runCatching { host.stopListening() }

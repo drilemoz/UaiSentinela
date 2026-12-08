@@ -6,7 +6,7 @@ L=R/'tool/android/launcher_home'
 class Clock514(unittest.TestCase):
     def test_both_clocks_open_same_route(self):
         a=(L/'LauncherActivity.kt').read_text()
-        self.assertEqual(a.count('setOnClickListener { openModule(LauncherModule.CLOCK) }'),2)
+        self.assertEqual(a.count('setOnClickListener { openModule(LauncherModule.CLOCK) }'),3)
         self.assertIn('setOnLongClickListener { beginClockDrag(); true }',a)
         self.assertIn('16 -> { showDrawer(false); showClockActions() }',a)
         routes=(R/'lib/app/launcher_module_routes.dart').read_text()
@@ -14,7 +14,7 @@ class Clock514(unittest.TestCase):
         self.assertIn("ClockDashboardScreen() => 'clock'",routes)
     def test_existing_services_and_no_send(self):
         s=(R/'lib/screens/clock_dashboard_screen.dart').read_text()
-        for marker in ('MapWeatherService.instance','LocationTrackingService.instance','_weather.refreshForLocation','BatterySnapshot.fromMap','myPhoneBattery','alSystemsLocalStatus','openAlSystems','MapWeatherPolicy.onlineOutdated','_timer?.cancel()','ModalRoute.of(context)?.isCurrent','requestPermission: false'):
+        for marker in ('MapWeatherService.instance','LocationTrackingService.instance','_weather.refreshForLocation','BatterySnapshotReader','_reader.read()','alSystemsLocalStatus','openAlSystems','MapWeatherPolicy.onlineOutdated','_timer?.cancel()','ModalRoute.of(context)?.isCurrent','requestPermission: false'):
             self.assertIn(marker,s)
         for marker in ('HttpClient(', 'positionStream(', 'BatteryWatchService', 'sendReport', 'force: true'):
             self.assertNotIn(marker,s)

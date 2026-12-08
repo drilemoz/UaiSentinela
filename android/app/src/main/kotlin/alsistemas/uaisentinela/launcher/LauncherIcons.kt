@@ -25,7 +25,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     // Worker-confined; do not parse the package again on every normal resume.
     private var loadedPackRevision = -1
     private var pack: LauncherIconPack? = null
-    fun invalidatePack() { packRevision.incrementAndGet() }
+    fun invalidatePack() { packRevision.incrementAndGet(); clear() }
     private fun currentPack(): LauncherIconPack {
         val revision = packRevision.get()
         if (loadedPackRevision != revision || pack == null) {
@@ -159,12 +159,13 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     }.getOrNull()
 
     // Warm only spare cache capacity. One queued item at a time, so visible binds retain priority.
-    private var warmGeneration = 0
+    @Volatile private var warmGeneration = 0
+    fun stopPrewarm() = synchronized(lock) { ++warmGeneration; Unit }
     fun prewarm(components: List<ComponentName>) {
         val run = ++warmGeneration
         val ticket = epoch.get()
         val side = LauncherIconRasterPolicy.size(pixels)
-        val candidates = components.distinct().take(LauncherMemoryPolicy.warmCapacity(budget, side))
+        val candidates = components.distinct().take(LauncherMemoryPolicy.warmBatch(budget, side))
         fun next(index: Int) {
             if (run != warmGeneration || ticket != epoch.get() || suspended || destroyed || index >= candidates.size) return
             if (executor.queue.isNotEmpty()) {
@@ -179,10 +180,10 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
             }
             if (synchronized(lock) { cache.size().toLong() + side.toLong() * side * 4L > cache.maxSize() }) return
             executor.execute {
-                if (ticket == epoch.get() && !suspended && !destroyed) {
+                if (run == warmGeneration && ticket == epoch.get() && !suspended && !destroyed) {
                     val bitmap = loadBitmap(component, side)
                     synchronized(lock) {
-                        if (ticket == epoch.get() && !suspended && !destroyed) {
+                        if (run == warmGeneration && ticket == epoch.get() && !suspended && !destroyed) {
                             if (bitmap != null && cache.get(key) == null &&
                                 cache.size().toLong() + bitmap.allocationByteCount <= cache.maxSize()) cache.put(key, bitmap)
                             main.post { next(index + 1) }
@@ -196,6 +197,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
 
     // All lifecycle methods are called on main. Visible bitmaps are never recycled here.
     fun trim(level: Int) = synchronized(lock) {
+        ++warmGeneration
         LauncherMemoryPolicy.pressureBudget(budget, level)?.let { limit ->
             cache.resize(minOf(cache.maxSize(), limit))
             if (LauncherMemoryPolicy.evictOnPressure(level)) cache.evictAll()

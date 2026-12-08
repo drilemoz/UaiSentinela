@@ -7,16 +7,16 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.519', build: 519);
+      AppBuildVersion(version: '1.0.523', build: 523);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.519', build: 519),
+      version: AppBuildVersion(version: '1.0.523', build: 523),
       changes: <String>[
-        'Acesso direto entre os ajustes nativos do launcher e as configurações gerais do Sentinela.',
-        'Ações de APIs e ajuda compactas, com quebra responsiva e áreas de toque de 48 dp.',
-        'Relógio com datas em português do Brasil e previsão horária sem corte lateral.',
-        'Preferências e serviços existentes preservados; nenhuma nova permissão.',
+        'Pré-carregamento especulativo de ícones limitado à gaveta aberta e sem pesquisa, com início adiado e lote reduzido.',
+        'Cancelamento do pré-carregamento ao sair da gaveta, pausar ou receber alerta de memória; resultados especulativos obsoletos não entram no cache.',
+        'Últimos instalados ordenados apenas na atualização do catálogo, mantendo a pesquisa e a posição da gaveta.',
+        'Preservação da resolução configurada, dos pacotes de ícones, do relógio e da previsão do tempo.',
       ],
     ),
   ]);

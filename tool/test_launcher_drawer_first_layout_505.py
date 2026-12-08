@@ -18,7 +18,7 @@ class DrawerFirstLayout505(unittest.TestCase):
 
     def test_resize_and_mode_changes(self):
         self.assertIn('resetDrawerMotion()\n        if (drawer) drawerGeometryDirty = true', self.source)
-        self.assertIn('if (drawer) drawerGeometryDirty = true\n        searchRow.visibility', self.source)
+        self.assertIn('if (drawer) {\n            drawerGeometryDirty = true\n            drawerRestorePending = !searchExpanded', self.source)
         self.assertIn('bottom - top != oldBottom - oldTop', self.source)
         self.assertIn('grid.viewTreeObserver.addOnPreDrawListener(drawerGeometryPreDraw)', self.source)
         self.assertIn('grid.viewTreeObserver.removeOnPreDrawListener(drawerGeometryPreDraw)', self.source)

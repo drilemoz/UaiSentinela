@@ -26,7 +26,7 @@ class SharedAppearance443(unittest.TestCase):
         activity=(NATIVE/'LauncherActivity.kt').read_text()
         dialog=(NATIVE/'LauncherAppearanceDialog.kt').read_text()
         self.assertIn('20 -> openModule(LauncherModule.APPEARANCE)',activity)
-        self.assertIn('"Ícones e aparência" to listOf(24, 25, 20)',activity)
+        self.assertIn('"Ícones e aparência" to listOf(24, 27, 25, 20)',activity)
         self.assertNotIn('Tema do launcher',dialog)
         self.assertIn('current.copy(',dialog)
         self.assertIn('next != design || nextAppearance != appearance',activity)

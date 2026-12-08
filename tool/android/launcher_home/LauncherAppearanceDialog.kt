@@ -269,11 +269,33 @@ internal object LauncherAppearanceDialog {
         ui.append(form, strip)
         if (samples.isEmpty()) ui.append(form, ui.label("Nenhum aplicativo disponível para prévia.", 13f, true))
         fun selectedPack() = packs.getOrNull(pack.selectedItemPosition - 1)?.first.orEmpty()
+        val summary = ui.label("", 13f, true)
+        ui.append(form, summary)
         var lastPack: String? = null
+        val reportWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        var report: java.util.concurrent.Future<*>? = null
+        form.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) { report?.cancel(true); reportWorker.shutdownNow() }
+        })
         fun renderPreview() {
             val selected = selectedPack()
-            if (samples.isEmpty() || lastPack == selected) return
+            if (lastPack == selected) return
             lastPack = selected
+            report?.cancel(true)
+            summary.text = if (selected.isEmpty()) "Ícones originais do Android" else "Verificando associações…"
+            if (selected.isNotEmpty() && !reportWorker.isShutdown) {
+                val targets = previewApps.filter { it.module == null }.map { it.component }.distinct()
+                report = reportWorker.submit {
+                    val result = runCatching { LauncherIconPack(activity.applicationContext, selected).counts(targets) }.getOrNull()
+                    activity.runOnUiThread {
+                        if (!activity.isDestroyed && lastPack == selected && !reportWorker.isShutdown) {
+                            summary.text = result?.let { "Correspondências exatas: ${it.first} · Por pacote: ${it.second} · Sem associação: ${it.third}. Personalizações individuais têm prioridade." } ?: "Não foi possível conferir o pacote."
+                        }
+                    }
+                }
+            }
+            if (samples.isEmpty()) return
             val loader = LauncherIcons(activity, ui.dp(48).coerceIn(1, LauncherIconRasterPolicy.MAX_PIXELS), selected)
             onPreview(loader)
             samples.zip(images).forEach { (app, image) -> loader.bind(image, app.component) }
