@@ -11,6 +11,7 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
     lateinit var apps: View
     lateinit var clock: View
     lateinit var empty: View
+    var widgets: View? = null
     private var config = LauncherClockConfig()
     private var geometry = LauncherClockPolicy.layout(0, 0, 0, 0, config)
     private var editBar: View? = null
@@ -20,12 +21,12 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
     private var oldAccessibility = emptyList<Int>()
     fun setEditor(bar: View?, change: ((LauncherClockConfig) -> Unit)?) {
         editBar?.let { removeView(it) }
-        if (onEdit != null) listOf(apps, clock, empty).forEachIndexed { i, v -> v.importantForAccessibility = oldAccessibility[i] }
+        if (onEdit != null) (listOf(apps, clock, empty) + listOfNotNull(widgets)).forEachIndexed { i, v -> v.importantForAccessibility = oldAccessibility[i] }
         editBar = bar; onEdit = change; tracking = false; gesture = null
         parent?.requestDisallowInterceptTouchEvent(false)
         if (bar != null && change != null) {
-            oldAccessibility = listOf(apps, clock, empty).map { it.importantForAccessibility }
-            listOf(apps, clock, empty).forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+            oldAccessibility = (listOf(apps, clock, empty) + listOfNotNull(widgets)).map { it.importantForAccessibility }
+            (listOf(apps, clock, empty) + listOfNotNull(widgets)).forEach { it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
             addView(bar, LayoutParams(-1, -2))
         }
         requestLayout(); invalidate()
@@ -93,6 +94,7 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
         fun exact(n: Int) = View.MeasureSpec.makeMeasureSpec(n, View.MeasureSpec.EXACTLY)
         val g = geometry.grid; val c = geometry.clock
         apps.measure(exact(g.width), exact(g.height))
+        widgets?.measure(exact(g.width), exact(g.height))
         if (visible) clock.measure(exact(c.width), exact(c.height))
         if (empty.visibility != View.GONE) empty.measure(exact(g.width), View.MeasureSpec.makeMeasureSpec(g.height, View.MeasureSpec.AT_MOST))
         editBar?.measure(exact(w), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST))
@@ -101,6 +103,7 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
         if (!::apps.isInitialized || !::clock.isInitialized || !::empty.isInitialized) return
         val g = geometry.grid; val c = geometry.clock
         apps.layout(g.left, g.top, g.left + g.width, g.top + g.height)
+        widgets?.layout(g.left, g.top, g.left + g.width, g.top + g.height)
         if (clock.visibility != View.GONE) clock.layout(c.left, c.top, c.left + c.width, c.top + c.height)
         editBar?.let { bar ->
             // Overlay does not change the measured workspace or the saved clock geometry.

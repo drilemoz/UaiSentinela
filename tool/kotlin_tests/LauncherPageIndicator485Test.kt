@@ -20,7 +20,7 @@ fun main() {
             verify(p.visible("hidden",desktop,count,organizing) == organizing)
         }
     }
-    for (position in p.positions + "invalid") for (drawer in listOf(false,true)) verify(p.aboveGrid(position,drawer) == (!drawer && position=="top"))
+    for (position in p.positions + "invalid") for (drawer in listOf(false,true)) verify(p.aboveGrid(position,drawer) == (drawer || position=="top"))
     val keys = mapOf("pageIndicatorStyle" to p.styles,"pageIndicatorSize" to p.sizes,"pageIndicatorPosition" to p.positions,"pageIndicatorAlignment" to p.alignments,"pageIndicatorVisibility" to p.visibility)
     for ((key,values) in keys) {
         for (v in values) verify(LauncherBackupPolicy.validScalar("launcher_appearance",key,v))

@@ -28,5 +28,5 @@ internal object LauncherPageIndicatorPolicy {
         }
     }
 
-    fun aboveGrid(position: String, drawer: Boolean) = !drawer && position == "top"
+    fun aboveGrid(position: String, drawer: Boolean) = drawer || position == "top"
 }

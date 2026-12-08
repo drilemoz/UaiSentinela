@@ -6,7 +6,7 @@ L = R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Drawer425(unittest.TestCase):
     def test_single_search_header(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for marker in ('heading.visibility = if (appearance.desktop || drawer) View.GONE', 'searchRow.visibility = if (drawer) View.VISIBLE else View.GONE', 'Voltar à tela inicial', 'Limpar pesquisa', 'IME_ACTION_SEARCH', 'clearSearch.isEnabled = query.isNotEmpty()'):
+        for marker in ('heading.visibility = if (appearance.desktop || drawer) View.GONE', 'searchRow.visibility = if (drawer && searchExpanded) View.VISIBLE else View.GONE', 'Voltar à tela inicial', 'Fechar pesquisa e limpar filtro', 'IME_ACTION_SEARCH', 'clearSearch.isEnabled = true'):
             self.assertIn(marker,s)
     def test_cached_local_search(self):
         s=(L/'LauncherActivity.kt').read_text()

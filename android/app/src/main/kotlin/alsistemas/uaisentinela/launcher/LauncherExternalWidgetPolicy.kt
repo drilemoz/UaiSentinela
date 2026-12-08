@@ -11,8 +11,8 @@ internal object LauncherExternalWidgetPolicy {
     enum class Stage { NONE, BIND, CONFIG }
     data class State(val active: Int = NONE, val pending: Int = NONE,
         val stage: Stage = Stage.NONE, val provider: String = "", val height: Int = 180,
-        val page: Int = ALL_PAGES, val widthPercent: Int = 100, val alignment: String = "center") {
-        fun valid(): Boolean = height in MIN_HEIGHT..MAX_HEIGHT &&
+        val page: Int = ALL_PAGES, val widthPercent: Int = 100, val alignment: String = "center", val cell: LauncherWidgetGridPolicy.Cell? = null) {
+        fun valid(): Boolean = (cell == null || (active > 0 && page != ALL_PAGES && cell.valid())) && height in MIN_HEIGHT..MAX_HEIGHT &&
             page in ALL_PAGES until LauncherPagePolicy.MAX_PAGES && widthPercent in 25..100 && alignment in ALIGNMENTS &&
             (active == NONE || active > 0) && (pending == NONE || pending > 0) &&
             !(active > 0 && pending > 0) &&
@@ -71,7 +71,10 @@ internal object LauncherExternalWidgetPolicy {
         fun resize(id: Int, height: Int) = copy(widgets = widgets.map { if (it.active == id) it.copy(height = LauncherExternalWidgetPolicy.height(height)) else it })
         fun place(id: Int, page: Int, widthPercent: Int, alignment: String): Collection = copy(widgets = widgets.map {
             if (it.active == id) it.copy(page = page.coerceIn(ALL_PAGES, LauncherPagePolicy.MAX_PAGES - 1),
-                widthPercent = widthPercent.coerceIn(25, 100), alignment = alignment.takeIf { value -> value in ALIGNMENTS } ?: "center") else it
+                widthPercent = widthPercent.coerceIn(25, 100), alignment = alignment.takeIf { value -> value in ALIGNMENTS } ?: "center", cell = null) else it
+        })
+        fun placeCell(id: Int, page: Int, cell: LauncherWidgetGridPolicy.Cell?): Collection = copy(widgets = widgets.map {
+            if (it.active == id) it.copy(page = if (cell == null) it.page else page, cell = cell) else it
         })
         fun move(id: Int, delta: Int): Collection {
             val from = widgets.indexOfFirst { it.active == id }

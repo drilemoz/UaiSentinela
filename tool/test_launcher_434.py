@@ -17,7 +17,7 @@ class Launcher434(unittest.TestCase):
     def test_drawer_access(self):
         self.assertIn('setOnClickListener { showDrawer(true) }',self.d)
         self.assertIn('installDrawerGesture(this)',self.d)
-        self.assertIn('gestureHandle.visibility = if (drawer || !appearance.showDock) View.VISIBLE else View.GONE',self.s)
+        self.assertIn('gestureHandle.visibility = if (!drawer && !appearance.showDock) View.VISIBLE else View.GONE',self.s)
     def test_transparency_migration(self):
         a=(L/'LauncherAppearance.kt').read_text()
         for marker in ['val dockBackground: Boolean = false','!prefs.contains("dock_transparency_v434")','putBoolean("dockBackground", false)','putBoolean("dock_transparency_v434", true)','putBoolean("dockBackground", dockBackground)']:

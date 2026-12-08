@@ -80,9 +80,29 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release490 = _ReleaseCard(
+          version: '1.0.490',
+          current: true,
+          changes: [
+            'Gaveta compacta com busca expansível por ícone e paginação acima da grade.',
+            'Remoção da seta inferior da gaveta, preservando a navegação e liberando espaço.',
+            'Edição direta dos widgets encaixados com contorno, arraste, redimensionamento e confirmação.',
+          ],
+        );
+
+const _release489 = _ReleaseCard(
+          version: '1.0.489',
+          current: false,
+          changes: [
+            'Posicionamento de widgets externos em retângulos de células livres da HOME.',
+            'Ocupação conjunta com atalhos: conflitos e incompatibilidades preservam o widget na área anterior.',
+            'Seleção de tamanho e posição por página; migração do registro local sem perder vínculos.',
+          ],
+        );
+
 const _release488 = _ReleaseCard(
           version: '1.0.488',
-          current: true,
+          current: false,
           changes: [
             'Widgets externos por página ou compartilhados entre todas as páginas da HOME.',
             'Largura horizontal de 25% a 100% e alinhamento individual, respeitando os limites do provedor.',

@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.os.Build
 import android.util.AtomicFile
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.SeekBar
@@ -41,6 +43,17 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
     private var renderedProviders: Map<Int, AppWidgetProviderInfo?> = emptyMap()
     private val shown = mutableMapOf<Int, AppWidgetHostView>()
     private var rendered: List<Policy.State>? = null
+    private var grid: GridView? = null
+    private var gridLayer: FrameLayout? = null
+    private var gridColumns: () -> Int = { 0 }
+    private var occupiedSlots: () -> Set<Int> = { emptySet() }
+    private var desktopMode: () -> Boolean = { false }
+    private var refreshEmpty: () -> Unit = {}
+    private val gridRejected = mutableSetOf<Int>()
+    private var gridPosted = false
+    private var gridStamp: List<Int>? = null
+    private var gridEditor: LauncherWidgetGridEditor? = null
+    private val gridUpdate = Runnable { gridPosted = false; updateGridPositions() }
     private var pickerDialog: AlertDialog? = null
     private var pickerAdapter: LauncherWidgetPickerAdapter? = null
     val view = LinearLayout(activity).apply {
@@ -52,14 +65,18 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
 
     private fun decode(json: JSONObject) = Policy.State(json.getInt("active"), json.getInt("pending"),
         Policy.Stage.valueOf(json.getString("stage")), json.getString("provider"), json.getInt("height"),
-        json.optInt("page", Policy.ALL_PAGES), json.optInt("widthPercent", 100), json.optString("alignment", "center"))
+        json.optInt("page", Policy.ALL_PAGES), json.optInt("widthPercent", 100), json.optString("alignment", "center"), json.optJSONObject("cell")?.let {
+            LauncherWidgetGridPolicy.Cell(it.getInt("slot"), it.getInt("columns"), it.getInt("wide"), it.getInt("tall"))
+        })
     private fun encode(record: Policy.State) = JSONObject().put("active", record.active).put("pending", record.pending)
         .put("stage", record.stage.name).put("provider", record.provider).put("height", record.height)
-        .put("page", record.page).put("widthPercent", record.widthPercent).put("alignment", record.alignment)
+        .put("page", record.page).put("widthPercent", record.widthPercent).put("alignment", record.alignment).apply {
+            record.cell?.let { put("cell", JSONObject().put("slot", it.slot).put("columns", it.columns).put("wide", it.wide).put("tall", it.tall)) }
+        }
     private fun read(): Policy.Collection = try {
         val json = JSONObject(String(journal.readFully(), Charsets.UTF_8))
         val result = if (json.has("widgets")) {
-            require(json.getInt("schema") in 2..3)
+            require(json.getInt("schema") in 2..4)
             val array = json.getJSONArray("widgets")
             require(array.length() <= Policy.MAX_WIDGETS)
             Policy.Collection(List(array.length()) { decode(array.getJSONObject(it)) }, decode(json.getJSONObject("transaction")))
@@ -78,7 +95,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
     private fun save(next: Policy.Collection): Boolean = runCatching {
         require(journalReadable && next.valid())
         val entries = JSONArray().apply { next.widgets.forEach { put(encode(it)) } }
-        val bytes = JSONObject().put("schema", 3).put("widgets", entries)
+        val bytes = JSONObject().put("schema", 4).put("widgets", entries)
             .put("transaction", encode(next.transaction)).toString().toByteArray(Charsets.UTF_8)
         val stream = journal.startWrite()
         try { stream.write(bytes); journal.finishWrite(stream) }
@@ -107,14 +124,17 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         }
     }
     fun onStop() {
+        cancelGridEdit()
         pickerDialog?.dismiss()
         started = false
+        grid?.removeCallbacks(gridUpdate); gridPosted = false; gridStamp = null
         if (listening) runCatching { host.stopListening() }
         listening = false
     }
     fun trimPreviews(level: Int) { pickerAdapter?.trim(level) }
-    fun destroy() { onStop(); view.removeAllViews(); shown.clear(); wrappers.clear(); renderedProviders = emptyMap(); rendered = null }
+    fun destroy() { onStop(); grid?.removeCallbacks(gridUpdate); gridPosted = false; gridLayer?.removeAllViews(); grid = null; gridLayer = null; view.removeAllViews(); shown.clear(); wrappers.clear(); renderedProviders = emptyMap(); rendered = null }
     fun setDrawer(drawer: Boolean) {
+        if (drawer) cancelGridEdit()
         this.drawer = drawer
         applyPageVisibility()
     }
@@ -122,18 +142,142 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         val nextCount = LauncherPagePolicy.count(count)
         val nextPage = LauncherPagePolicy.selected(index, nextCount)
         if (page == nextPage && pageCount == nextCount) return
+        cancelGridEdit()
         page = nextPage; pageCount = nextCount
+        gridRejected.clear()
         applyPageVisibility()
     }
+    /** Overlay shares the measured grid rectangle, not the clock or dock. */
+    fun attachGrid(grid: GridView, layer: FrameLayout, columns: () -> Int, occupied: () -> Set<Int>,
+                   desktop: () -> Boolean, emptyChanged: () -> Unit) {
+        this.grid = grid; gridLayer = layer; gridColumns = columns; occupiedSlots = occupied
+        desktopMode = desktop; refreshEmpty = emptyChanged
+        grid.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> scheduleGrid() }
+        grid.setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
+            override fun onScrollStateChanged(view: android.widget.AbsListView?, scrollState: Int) = Unit
+            override fun onScroll(view: android.widget.AbsListView?, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) {
+                // Before a new frame, prevent a stale overlay from covering another cell.
+                scheduleGrid()
+            }
+        })
+    }
+    fun hasVisibleWidgets() = !drawer && state.widgets.any { Policy.visible(it, page, pageCount) }
+    fun refreshGrid() { cancelGridEdit(); gridRejected.clear(); applyPageVisibility() }
+    fun cancelGridEdit(): Boolean {
+        val editor = gridEditor ?: return false
+        gridEditor = null
+        (editor.parent as? FrameLayout)?.removeView(editor)
+        return true
+    }
+    private fun gridRequests(): Map<Int, Set<Int>> {
+        if (drawer || !desktopMode()) return emptyMap()
+        val requests = state.widgets.mapNotNull { record ->
+            val cell = record.cell ?: return@mapNotNull null
+            if (record.active in gridRejected || !Policy.visible(record, page, pageCount) ||
+                !gridResizable(renderedProviders[record.active])) null else record.active to cell
+        }
+        return if (requests.isEmpty()) emptyMap() else LauncherWidgetGridPolicy.resolve(occupiedSlots(), gridColumns(), requests)
+    }
+    private fun gridResizable(provider: AppWidgetProviderInfo?) = provider != null && horizontal(provider) &&
+        provider.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
+    private fun scheduleGrid(force: Boolean = false) {
+        val target = grid ?: return
+        val layer = gridLayer ?: return
+        if (!started) return
+        if (layer.childCount == 0) { gridStamp = null; return }
+        val stamp = listOf(page, gridColumns(), target.width, target.height, target.firstVisiblePosition,
+            target.paddingLeft, target.paddingTop, target.paddingRight, target.paddingBottom) +
+            (0 until target.childCount).flatMap { i -> target.getChildAt(i).let { listOf(it.left, it.top, it.right, it.bottom) } }
+        if (!force && stamp == gridStamp) return
+        cancelGridEdit()
+        gridStamp = stamp
+        for (i in 0 until layer.childCount) layer.getChildAt(i).visibility = View.INVISIBLE
+        if (!gridPosted) { gridPosted = true; target.post(gridUpdate) }
+    }
     private fun applyPageVisibility() {
+        val requests = gridRequests()
         var any = false
         state.widgets.forEach { record ->
             val visible = !drawer && Policy.visible(record, page, pageCount)
-            wrappers[record.active]?.visibility = if (visible) View.VISIBLE else View.GONE
-            any = any || visible
+            val wrapper = wrappers[record.active] ?: return@forEach
+            val inGrid = visible && record.active in requests && gridLayer != null
+            val target = if (inGrid) gridLayer!! else view
+            if (wrapper.parent !== target) {
+                (wrapper.parent as? android.view.ViewGroup)?.removeView(wrapper)
+                if (inGrid) target.addView(wrapper, FrameLayout.LayoutParams(1, 1))
+                else target.addView(wrapper, LinearLayout.LayoutParams(-1, -2))
+            }
+            wrapper.getChildAt(0).visibility = if (inGrid) View.GONE else View.VISIBLE
+            val widget = shown[record.active]
+            if (widget != null) {
+                val params = widget.layoutParams as LinearLayout.LayoutParams
+                val height = if (inGrid) -1 else LauncherDesign.dp(activity, renderedProviders[record.active]?.let { bounds(it).clamp(record.height) } ?: record.height)
+                if (params.height != height || (inGrid && params.width != -1)) {
+                    params.height = height
+                    if (inGrid) params.width = -1
+                    widget.layoutParams = params
+                }
+            }
+            wrappers[record.active]?.visibility = if (inGrid) View.INVISIBLE else if (visible) View.VISIBLE else View.GONE
+            any = any || (visible && !inGrid)
         }
+        // Only reorder the strip if the actual order changed, avoiding repeated layout passes.
+        val ordered = state.widgets.mapNotNull { wrappers[it.active]?.takeIf { wrapper -> wrapper.parent === view } }
+        if (ordered.indices.any { view.getChildAt(it) !== ordered[it] }) ordered.forEach { view.bringChildToFront(it) }
         view.visibility = if (any) View.VISIBLE else View.GONE
         if (any) updateWidths()
+        scheduleGrid(force = true); refreshEmpty()
+    }
+    private fun updateGridPositions() {
+        val target = grid ?: return
+        val layer = gridLayer ?: return
+        if (drawer || !desktopMode() || !started) return
+        // Do not position against recycled children while a new adapter layout is pending.
+        if (target.isLayoutRequested) { gridStamp = null; return }
+        val columns = gridColumns()
+        val requests = gridRequests()
+        if (target.width <= 0 || target.height <= 0) {
+            if (requests.isNotEmpty()) { gridRejected.addAll(requests.keys); applyPageVisibility() }
+            return
+        }
+        val viewport = LauncherWidgetGridPolicy.Rect(target.paddingLeft, target.paddingTop, target.width - target.paddingRight, target.height - target.paddingBottom)
+        val visible = (0 until target.childCount).mapNotNull { i ->
+            val child = target.getChildAt(i)
+            val logical = LauncherGridPolicy.logical(target.firstVisiblePosition + i, LauncherWidgetGridPolicy.SLOTS, columns)
+            if (logical < 0) null else logical to LauncherWidgetGridPolicy.Rect(child.left, child.top, child.right, child.bottom)
+        }.toMap()
+        val sample = visible.values.firstOrNull { it.width > 0 && it.height > 0 } ?: run {
+            if (requests.isNotEmpty()) { gridRejected.addAll(requests.keys); applyPageVisibility() }; return
+        }
+        var fallback = false
+        requests.forEach { (id, cells) ->
+            val wrapper = wrappers[id]?.takeIf { it.parent === layer } ?: return@forEach
+            val cell = state.record(id)?.cell ?: return@forEach
+            val provider = renderedProviders[id] ?: return@forEach
+            val wantedWidth = sample.width * cell.wide + target.horizontalSpacing * (cell.wide - 1)
+            val wantedHeight = sample.height * cell.tall + target.verticalSpacing * (cell.tall - 1)
+            fun fits(w: Int, h: Int) = LauncherWidgetGridPolicy.fits(w, h,
+                if (provider.minResizeWidth > 0) provider.minResizeWidth else provider.minWidth,
+                if (provider.minResizeHeight > 0) provider.minResizeHeight else provider.minHeight,
+                if (Build.VERSION.SDK_INT >= 31) provider.maxResizeWidth else 0,
+                if (Build.VERSION.SDK_INT >= 31) provider.maxResizeHeight else 0)
+            if (wantedWidth > viewport.width || wantedHeight > viewport.height || !fits(wantedWidth, wantedHeight)) {
+                gridRejected.add(id); fallback = true; return@forEach
+            }
+            val rect = LauncherWidgetGridPolicy.rectangle(cells, visible, viewport) ?: return@forEach
+            if (!fits(rect.width, rect.height)) { gridRejected.add(id); fallback = true; return@forEach }
+            val params = wrapper.layoutParams as FrameLayout.LayoutParams
+            if (params.width != rect.width || params.height != rect.height || params.leftMargin != rect.left || params.topMargin != rect.top || wrapper.left != rect.left || wrapper.top != rect.top || wrapper.width != rect.width || wrapper.height != rect.height) {
+                params.width = rect.width; params.height = rect.height; params.gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
+                params.leftMargin = rect.left; params.topMargin = rect.top; wrapper.layoutParams = params
+                // Apply the same bounds immediately; a visible child must never use its old rectangle.
+                wrapper.measure(View.MeasureSpec.makeMeasureSpec(rect.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(rect.height, View.MeasureSpec.EXACTLY))
+                wrapper.layout(rect.left, rect.top, rect.right, rect.bottom)
+            }
+            wrapper.visibility = View.VISIBLE
+        }
+        if (fallback) applyPageVisibility()
     }
     private fun pageLabel(record: Policy.State) = if (record.page == Policy.ALL_PAGES) "Todas as páginas"
         else "Página ${Policy.effectivePage(record.page, pageCount) + 1}"
@@ -143,6 +287,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         val available = floor((view.width - view.paddingLeft - view.paddingRight) / density).toInt()
         if (available <= 0) return
         state.widgets.forEach { record ->
+            if (wrappers[record.active]?.parent !== view) return@forEach
             val widget = shown[record.active] ?: return@forEach
             val provider = renderedProviders[record.active] ?: return@forEach
             val minimum = ceil((if (provider.minResizeWidth > 0) provider.minResizeWidth else provider.minWidth) / density).toInt()
@@ -171,7 +316,8 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             .setView(android.widget.ScrollView(ui.context).apply { addView(content) })
             .setNegativeButton("Fechar", null).create()
         state.widgets.forEachIndexed { index, record ->
-            ui.append(content, ui.navigationRow("▣", "${index + 1}. ${label(record.active)} · ${record.height} dp · ${pageLabel(record)}") {
+            val size = record.cell?.let { "${it.wide} × ${it.tall} células" } ?: "${record.height} dp"
+            ui.append(content, ui.navigationRow("▣", "${index + 1}. ${label(record.active)} · $size · ${pageLabel(record)}") {
                 dialog.dismiss(); manageActive(record.active)
             })
         }
@@ -196,17 +342,37 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         val range = info(id)?.let(::bounds)
         val adjustable = range?.adjustable == true
         val title = if (range == null) "Widget indisponível" else
-            "${label(id)} · ${range.clamp(record.height)} dp"
+            "${label(id)} · ${record.cell?.let { "${it.wide} × ${it.tall} células" } ?: "${range.clamp(record.height)} dp"}"
         val ui = LauncherSettingsUi(activity, design)
         val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
         val dialog = AlertDialog.Builder(ui.context).setTitle(title).setView(content)
             .setNegativeButton("Fechar", null).create()
-        if (adjustable && range != null) ui.append(content, ui.navigationRow("↕", "Redimensionar altura") {
+        if (record.cell != null) {
+            val status = when {
+                !Policy.visible(record, page, pageCount) -> "Posição guardada em ${pageLabel(record)}."
+                wrappers[id]?.parent === gridLayer -> "Encaixe na grade; aparece quando todas as células estão visíveis."
+                else -> "Na área de widgets: a posição guardada não cabe ou está ocupada."
+            }
+            ui.append(content, ui.label(status, 13f, true))
+        }
+        if (adjustable && range != null) ui.append(content, ui.navigationRow("↕", if (record.cell == null) "Redimensionar altura" else "Altura na área de widgets") {
             dialog.dismiss(); resizeDialog(id, range)
         })
         else ui.append(content, ui.label("Altura fixa ou widget indisponível.", 13f, true))
         ui.append(content, ui.navigationRow("▦", "Página, largura e alinhamento", pageLabel(record)) {
             dialog.dismiss(); placementDialog(id)
+        })
+        if (desktopMode() && !drawer && gridResizable(info(id))) ui.append(content, ui.navigationRow("▦", "Posicionar nas células da HOME", record.cell?.let { "${it.wide} × ${it.tall} células" } ?: "Página atual") {
+            dialog.dismiss(); chooseGridSize(id)
+        })
+        if (record.cell != null && wrappers[id]?.parent === gridLayer && wrappers[id]?.visibility == View.VISIBLE && !drawer) {
+            ui.append(content, ui.navigationRow("↔", "Editar diretamente na HOME", "Mover e redimensionar pela borda") {
+                dialog.dismiss(); beginGridEdit(id)
+            })
+        }
+        if (record.cell != null) ui.append(content, ui.navigationRow("↩", "Voltar à área de widgets") {
+            if (save(state.placeCell(id, page, null))) { render(force = true); dialog.dismiss(); manage() }
+            else message("Não foi possível salvar a posição")
         })
         val index = state.widgets.indexOf(record)
         if (index > 0) ui.append(content, ui.navigationRow("↑", "Mover para cima") {
@@ -225,6 +391,73 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             confirm.show(); ui.style(confirm)
         })
         dialog.show(); ui.style(dialog)
+    }
+    private fun availableCells(id: Int, wide: Int, tall: Int): List<LauncherWidgetGridPolicy.Cell> {
+        val used = occupiedSlots() + state.widgets.filter { it.active != id && Policy.visible(it, page, pageCount) }
+            .flatMap { record -> record.cell?.let { LauncherWidgetGridPolicy.slots(it, gridColumns()) }.orEmpty() }
+        return LauncherWidgetGridPolicy.choices(used, gridColumns(), wide, tall)
+    }
+    private fun beginGridEdit(id: Int) {
+        cancelGridEdit()
+        val target = grid ?: return
+        val layer = gridLayer ?: return
+        val initial = state.record(id)?.cell ?: return
+        val provider = info(id) ?: return
+        if (drawer || !desktopMode() || !started || target.isLayoutRequested || !gridResizable(provider)) return
+        val sourcePage = page; val columns = gridColumns()
+        val viewport = LauncherWidgetGridPolicy.Rect(target.paddingLeft, target.paddingTop, target.width-target.paddingRight, target.height-target.paddingBottom)
+        val visible = (0 until target.childCount).mapNotNull { i ->
+            val slot = LauncherGridPolicy.logical(target.firstVisiblePosition+i, LauncherWidgetGridPolicy.SLOTS, columns)
+            val child = target.getChildAt(i)
+            if (slot < 0) null else slot to LauncherWidgetGridPolicy.Rect(child.left,child.top,child.right,child.bottom)
+        }.toMap()
+        val candidates = linkedMapOf<LauncherWidgetGridPolicy.Cell, LauncherWidgetGridPolicy.Rect>()
+        for (wide in 1..LauncherWidgetGridPolicy.MAX_SPAN) for (tall in 1..LauncherWidgetGridPolicy.MAX_SPAN) {
+            for (cell in availableCells(id,wide,tall)) {
+                val slots = LauncherWidgetGridPolicy.slots(cell,columns) ?: continue
+                val rect = LauncherWidgetGridPolicy.rectangle(slots,visible,viewport) ?: continue
+                if (LauncherWidgetGridPolicy.fits(rect.width,rect.height,
+                        if (provider.minResizeWidth > 0) provider.minResizeWidth else provider.minWidth,
+                        if (provider.minResizeHeight > 0) provider.minResizeHeight else provider.minHeight,
+                        if (Build.VERSION.SDK_INT >= 31) provider.maxResizeWidth else 0,
+                        if (Build.VERSION.SDK_INT >= 31) provider.maxResizeHeight else 0)) candidates[cell] = rect
+            }
+        }
+        if (initial !in candidates) { message("O widget precisa estar totalmente visível para editar."); return }
+        val editor = LauncherWidgetGridEditor(activity, design, initial, candidates, { cancelGridEdit() }) { cell ->
+            cancelGridEdit()
+            if (drawer || !desktopMode() || page != sourcePage || columns != gridColumns() ||
+                state.record(id)?.cell != initial || cell !in availableCells(id,cell.wide,cell.tall) || !gridResizable(info(id))) {
+                message("A grade mudou. Tente novamente.")
+            } else if (save(state.placeCell(id,sourcePage,cell))) { render(force = true) }
+            else message("Não foi possível salvar a posição")
+        }
+        gridEditor = editor
+        layer.addView(editor, FrameLayout.LayoutParams(-1,-1))
+    }
+    private fun chooseGridSize(id: Int) {
+        if (drawer || !desktopMode() || !gridResizable(info(id))) return
+        val sourcePage = page; val columns = gridColumns()
+        val sizes = (1..LauncherWidgetGridPolicy.MAX_SPAN).flatMap { h ->
+            (1..LauncherWidgetGridPolicy.MAX_SPAN).map { w -> w to h }
+        }.filter { (w,h) -> availableCells(id,w,h).isNotEmpty() }
+        val ui = LauncherSettingsUi(activity, design)
+        if (sizes.isEmpty()) { ui.help("Posicionar widget", "Não há células livres nesta página."); return }
+        ui.choices("Tamanho na grade (largura × altura)", sizes.map { "${it.first} × ${it.second} células" }) { index ->
+            if (page != sourcePage || gridColumns() != columns || drawer || !desktopMode()) return@choices
+            val (w,h) = sizes[index]
+            val positions = availableCells(id,w,h)
+            if (positions.isEmpty()) { message("As células não estão mais disponíveis"); return@choices }
+            ui.choices("Página ${sourcePage + 1} · posição", positions.map { "Linha ${it.slot / columns + 1} de baixo, coluna ${it.slot % columns + 1}" }) { selected ->
+                val cell = positions[selected]
+                if (page != sourcePage || gridColumns() != columns || drawer || !desktopMode() ||
+                    !gridResizable(info(id)) || cell !in availableCells(id,w,h)) message("A grade mudou. Tente novamente.")
+                else if (save(state.placeCell(id, sourcePage, cell))) {
+                    render(force = true)
+                    message("Posição salva. Se não couber, o widget permanece na área de widgets.")
+                } else message("Não foi possível salvar a posição")
+            }
+        }
     }
     private fun placementDialog(id: Int) {
         val record = state.record(id) ?: return
@@ -257,7 +490,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             contentDescription = "Alinhamento do widget"
         }
         content.addView(ui.label("Alinhamento", 15f)); content.addView(alignSelector)
-        content.addView(ui.label("A posição é pelo número da página, na área de widgets acima da grade. Se a página deixar de existir, o widget aparece na última página disponível.", 13f, true))
+        content.addView(ui.label("Ao salvar aqui, o widget volta à área acima da grade. Se a página deixar de existir, aparece na última página disponível.", 13f, true))
         val dialog = AlertDialog.Builder(ui.context).setTitle("Posição do widget")
             .setView(android.widget.ScrollView(ui.context).apply { addView(content) })
             .setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null).create()
@@ -433,7 +666,8 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         renderedProviders = providers
         if (!force && rendered == state.widgets && state.widgets.all {
                 providers[it.active] != null && shown.containsKey(it.active) }) { setDrawer(drawer); return }
-        view.removeAllViews(); shown.clear(); wrappers.clear(); rendered = state.widgets.toList()
+        cancelGridEdit()
+        gridRejected.clear(); gridLayer?.removeAllViews(); view.removeAllViews(); shown.clear(); wrappers.clear(); rendered = state.widgets.toList()
         val dp = { n: Int -> LauncherDesign.dp(activity, n) }
         state.widgets.forEach { record ->
             val id = record.active
