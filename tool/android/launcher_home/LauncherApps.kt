@@ -7,7 +7,7 @@ import java.text.Collator
 import alsistemas.uaisentinela.MainActivity
 import alsistemas.uaisentinela.R
 
-internal data class LauncherApp(val component: ComponentName, val label: String, val module: ModuleEntry? = null, val firstInstalledAt: Long = 0L)
+internal data class LauncherApp(val component: ComponentName, val label: String, val module: ModuleEntry? = null, val firstInstalledAt: Long = 0L, val folder: LauncherFolder? = null)
 
 /** Virtual entries use stable local keys in the drawer and workspace. Never launch their synthetic components. */
 internal object LauncherModuleTiles {

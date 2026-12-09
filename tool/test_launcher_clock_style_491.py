@@ -9,8 +9,8 @@ class ClockStyle491(unittest.TestCase):
         self.assertNotIn('clock_x',n.split('fun setClockStyle')[1].split('fun setClockVisible')[0])
         self.assertIn('LauncherClockStylePolicy.valid(key, value)',(L/'LauncherBackupPolicy.kt').read_text())
     def test_editor_staged_and_native_clock(self):
-        a=(L/'LauncherActivity.kt').read_text()
-        e=a.split('private fun showClockStyleEditor()')[1].split('private fun showClockEditor()')[0]
+        a=(L/'LauncherClockEditors.kt').read_text()
+        e=a.split('fun showClockStyleEditor()')[1].split('fun showClockEditor()')[0]
         self.assertEqual(e.count('names.setClockStyle'),1)
         self.assertIn('setPositiveButton("Salvar") { _, _ -> names.setClockStyle(draft())',e)
         self.assertIn('setNegativeButton("Cancelar", null)',e)

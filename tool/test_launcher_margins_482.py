@@ -12,8 +12,9 @@ class Margins482(unittest.TestCase):
             self.assertIn(f'"{key}"',(L/'LauncherBackupPolicy.kt').read_text())
     def test_insets_and_scope(self):
         a=(L/'LauncherActivity.kt').read_text()
-        self.assertIn('horizontalMargin(appearance.desktop, drawer, compact, appearance.homeHorizontalMargin)',a)
-        self.assertIn('verticalMargin(appearance.desktop, drawer, compact, appearance.homeVerticalMargin)',a)
+        a += (L/'LauncherWindowLayout.kt').read_text()
+        self.assertIn('horizontalMargin(appearance().desktop, drawer(), compact(), appearance().homeHorizontalMargin)',a)
+        self.assertIn('verticalMargin(appearance().desktop, drawer(), compact(), appearance().homeVerticalMargin)',a)
         self.assertIn('view.setPadding(horizontal + bars.left, vertical + bars.top, horizontal + bars.right, vertical + maxOf(bars.bottom, keyboard.bottom))',a)
     def test_staged_edit(self):
         s=(L/'LauncherAppearanceDialog.kt').read_text()

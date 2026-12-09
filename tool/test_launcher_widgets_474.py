@@ -9,7 +9,7 @@ class Widgets474(unittest.TestCase):
             self.assertIn(token,s)
         self.assertEqual(s.count('onSave(LauncherWidgetConfig'),1)
     def test_clock_actions(self):
-        s=(L/'LauncherActivity.kt').read_text().split('private fun showClockActions()')[1].split('private fun renderDesktopEmpty()')[0]
+        s=(L/'LauncherActivity.kt').read_text().split('private fun showClockActions()')[1].split('private fun renderDesktopEmpty()')[0] + (L/'LauncherClockEditors.kt').read_text()
         for token in ('ui.switch(content, "Mostrar relógio"','names.setClockVisible(checked)','setTitle("Restaurar relógio?")','names.setClockConfig(LauncherClockConfig())','ui.style(dialog)','LauncherClockPolicy.normalize'):
             self.assertIn(token,s)
     def test_dock_picker(self):

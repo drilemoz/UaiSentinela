@@ -10,7 +10,7 @@ class WidgetClock499(unittest.TestCase):
         self.assertIn('"clock_model" -> value in models',p)
         self.assertIn('LauncherClockStylePolicy.valid(key, value)',(L/'LauncherBackupPolicy.kt').read_text())
     def test_clock_frame_preview_and_home(self):
-        a=(L/'LauncherActivity.kt').read_text(); p=(L/'LauncherClockPreview.kt').read_text()
+        a=(L/'LauncherClockEditors.kt').read_text(); p=(L/'LauncherClockPreview.kt').read_text()
         self.assertIn('LauncherClockStylePolicy.frame(style.model, time.currentTextColor)',(L/'LauncherClockRenderer.kt').read_text())
         self.assertIn('!editing && appliedClockFrame != frame',(L/'LauncherClockRenderer.kt').read_text())
         self.assertIn('LauncherClockStylePolicy.frame(style.model,',p)

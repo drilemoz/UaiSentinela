@@ -47,7 +47,7 @@ class Launcher405(unittest.TestCase):
         self.assertIn('handler.removeCallbacks(tick)', activity)
         self.assertIn('worker.shutdownNow()', activity)
         self.assertIn('ticket != generation', activity)
-        self.assertIn('WindowInsetsCompat.Type.ime()', activity)
+        self.assertIn('WindowInsetsCompat.Type.ime()', (NATIVE/'launcher/LauncherWindowLayout.kt').read_text())
 
     def test_preview_bridge(self):
         for path in [NATIVE/'MainActivity.kt', ROOT/'lib/screens/settings_screen.dart']:

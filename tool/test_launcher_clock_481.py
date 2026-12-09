@@ -6,11 +6,12 @@ class Clock481(unittest.TestCase):
     def test_margins_home_only(self):
         self.assertIn('if (desktop && !drawer) 4 else if (compact) 12 else 16', (L/'LauncherLayoutPolicy.kt').read_text())
         a=(L/'LauncherActivity.kt').read_text()
+        a += (L/'LauncherWindowLayout.kt').read_text()
         self.assertIn('horizontal + bars.left',a)
         self.assertIn('horizontal + bars.right',a)
         self.assertIn('private fun renderMode() {\n        renderWallpaper()\n        ViewCompat.requestApplyInsets(root)',a)
     def test_draft_and_save(self):
-        a=(L/'LauncherActivity.kt').read_text().split('private fun showClockEditor()')[1].split('private fun renderDesktopEmpty()')[0]
+        a=(L/'LauncherClockEditors.kt').read_text().split('fun showClockEditor()')[1]
         self.assertEqual(a.count('saveClockPlacement('),1)
         self.assertIn('saveClockPlacement(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))',a)
         self.assertIn('preview.configure(draft)',a)

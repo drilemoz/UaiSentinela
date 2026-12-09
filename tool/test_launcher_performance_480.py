@@ -23,6 +23,6 @@ class Performance480(unittest.TestCase):
     def test_dock_seed_only_if_needed(self):
         s=(L/'LauncherActivity.kt').read_text(); d=(L/'LauncherDock.kt').read_text()
         self.assertIn('val seedDock = dock.needsSeed()',s)
-        self.assertIn('if (seedDock) LauncherApps.defaultDock',s)
+        self.assertIn('if (seedDock) LauncherApps.defaultDock',(L/'LauncherAppCatalogLoader.kt').read_text())
         self.assertIn('fun needsSeed(): Boolean = !prefs.contains("dock")',d)
         self.assertIn('if (prefs.contains("dock")) return',d)

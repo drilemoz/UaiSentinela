@@ -31,16 +31,18 @@ class Launcher422(unittest.TestCase):
         self.assertNotIn('else super.onBackPressed()',s)
     def test_clean_default_and_legacy_option(self):
         s=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherDockRenderer.kt').read_text(); a=(L/'LauncherAppearance.kt').read_text(); d=(L/'LauncherAppearanceDialog.kt').read_text()
+        s += (L/'LauncherWindowLayout.kt').read_text()
         for marker in ('val desktop: Boolean = true','getBoolean("desktop", true)','putBoolean("desktop", desktop)'):self.assertIn(marker,a)
         self.assertIn('desktop.isChecked',d)
-        for marker in ('hero.visibility = if (appearance.desktop) View.GONE','appearance.showBattery && !appearance.desktop','actions.visibility = if (appearance.desktop) View.GONE','heading.visibility = if (appearance.desktop || drawer) View.GONE','sectionRow.visibility = if (appearance.desktop && !drawer && !organizing) View.GONE','(!appearance.desktop || organizing) && stored.size','13 -> { showDrawer(false); setOrganizing(true) }','!appearance.desktop && resources.configuration.orientation','homePanel.addView(externalWidget.view','LauncherSettingsMenu.show(this, design'):
+        for marker in ('hero.visibility = if (appearance.desktop) View.GONE','appearance.showBattery && !appearance.desktop','actions.visibility = if (appearance.desktop) View.GONE','heading.visibility = if (appearance.desktop || drawer) View.GONE','sectionRow.visibility = if (appearance.desktop && !drawer && !organizing) View.GONE','(!appearance.desktop || organizing) && stored.size','13 -> { showDrawer(false); setOrganizing(true) }','!appearance().desktop && activity.resources.configuration.orientation','homePanel.addView(externalWidget.view','LauncherSettingsMenu.show(this, design'):
             self.assertIn(marker,s)
     def test_monitor_icon_routes_explicitly(self):
         a=(L/'LauncherApps.kt').read_text();s=(L/'LauncherActivity.kt').read_text()
         self.assertIn('LauncherApp(ComponentName(context, MainActivity::class.java), "Sentinela")',a)
         self.assertIn('if (info.packageName == context.packageName) return@mapNotNull null',a)
         self.assertIn('if (app.component == ComponentName(this, MainActivity::class.java)) openSentinela()',s)
-        self.assertEqual(s.count('launchApp(app)'),2)
+        self.assertEqual(s.count('launchApp(app)'),3)
+        self.assertIn('if (app.folder != null) return',s)
         self.assertIn('if (app != null) onLaunch(app)', (L/'LauncherFolderDialogs.kt').read_text())
         self.assertIn('LauncherModuleRequest.clear()',s)
     def test_history_mirrors(self):

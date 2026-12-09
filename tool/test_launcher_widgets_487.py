@@ -5,6 +5,7 @@ L=Path(__file__).resolve().parent/'android/launcher_home'
 class Widgets487(unittest.TestCase):
     def setUp(self): self.s=(L/'LauncherExternalWidget.kt').read_text()
     def test_migration_and_journal(self):
+        self.s += (L/'LauncherExternalWidgetJournal.kt').read_text()
         for x in ('Policy.migrate(decode(json))','json.getJSONArray("widgets")','put("schema", 4)','require(json.getInt("schema") in 2..4)','require(journalReadable && next.valid())','if (journalReadable) owned()?.let','journalReadable = false'):
             self.assertIn(x,self.s)
     def test_independent_mutations(self):

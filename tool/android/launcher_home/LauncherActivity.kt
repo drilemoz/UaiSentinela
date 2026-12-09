@@ -23,7 +23,6 @@ import androidx.core.content.ContextCompat
 import java.util.concurrent.Future
 import android.graphics.Typeface
 import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
@@ -180,7 +179,7 @@ class LauncherActivity : Activity() {
     private lateinit var folders: LauncherFolders
     private val folderDialogs by lazy {
         LauncherFolderDialogs(this, folders, { design }, { appsByComponent }, { appearance.folderOpacity },
-            { !drawer && localDrag == null && loaded }, { names.label(it) }, { filterApps() },
+            { localDrag == null && loaded }, { names.label(it) }, { filterApps() },
             { launchApp(it) }, { app, id -> showAppActions(app, folderId = id) })
     }
     private lateinit var folderStrip: android.widget.HorizontalScrollView
@@ -741,53 +740,10 @@ class LauncherActivity : Activity() {
     }
 
     private fun buildContent(query: String) {
-        // Transparent surface, not a copied wallpaper bitmap. Opaque root in the drawer/panel.
-        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        window.setFormat(PixelFormat.TRANSLUCENT)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !design.dark
-            isAppearanceLightNavigationBars = !design.dark
-        }
-        root = vertical().apply {
-            background = design.backdrop()
-            isFocusableInTouchMode = true
-            setOnDragListener { _, event -> handleDirectDrop(event) }
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val horizontal = dp(LauncherLayoutPolicy.horizontalMargin(appearance.desktop, drawer, compact, appearance.homeHorizontalMargin))
-            val vertical = dp(LauncherLayoutPolicy.verticalMargin(appearance.desktop, drawer, compact, appearance.homeVerticalMargin))
-            view.setPadding(horizontal + bars.left, vertical + bars.top, horizontal + bars.right, vertical + maxOf(bars.bottom, keyboard.bottom))
-            insets
-        }
-        setContentView(root)
-        ViewCompat.requestApplyInsets(root)
-        root.requestFocus()
-        controls = vertical()
-        val landscape = !appearance.desktop && resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        if (landscape) {
-            root.orientation = LinearLayout.HORIZONTAL
-            val scroll = android.widget.ScrollView(this).apply { addView(controls) }
-            root.addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(16) })
-        } else {
-            // Measure against actual available height, including IME and multi-window insets.
-            val scroll = object : android.widget.ScrollView(this) {
-                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                    val mode = View.MeasureSpec.getMode(heightMeasureSpec)
-                    val size = View.MeasureSpec.getSize(heightMeasureSpec)
-                    val bounded = if (mode == View.MeasureSpec.UNSPECIFIED || size <= 0) heightMeasureSpec
-                        else View.MeasureSpec.makeMeasureSpec(LauncherLayoutPolicy.controlLimit(size, compact), View.MeasureSpec.AT_MOST)
-                    super.onMeasure(widthMeasureSpec, bounded)
-                }
-            }.apply {
-                isFillViewport = false
-                isVerticalScrollBarEnabled = true
-                addView(controls)
-            }
-            root.addView(scroll, LinearLayout.LayoutParams(-1, -2))
-        }
+        val shell = LauncherWindowLayout.build(this, { design }, { appearance }, { drawer }, { compact }, ::handleDirectDrop)
+        root = shell.root
+        controls = shell.controls
+        val landscape = shell.landscape
         heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         modeButton = button("Aplicativos") { showDrawer(!drawer) }
         heading.addView(modeButton, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
@@ -838,44 +794,11 @@ class LauncherActivity : Activity() {
         actions.addView(role, LinearLayout.LayoutParams(0, -2, 1f))
         actions.visibility = if (appearance.desktop) View.GONE else View.VISIBLE
         homePanel.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(gap()) })
-        homeSearchBar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            val surfaceColor = if (wallpaperVisible) (design.surface and 0x00FFFFFF) or 0xD9000000.toInt() else design.raised
-            background = design.shape(this@LauncherActivity, surfaceColor, radius = 26, outlined = false)
-            val searchControl = button("Pesquisar aplicativos") {
+        homeSearchBar = LauncherHomeSearchBar.build(this, design, wallpaperVisible,
+            homeExtras.getBoolean("search", true), ::button, {
                 homeRecentSearch = true
                 showDrawer(true); setDrawerSearch(true)
-            }.apply {
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                setTextColor(design.muted)
-                textSize = 14f
-                setSingleLine(true)
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 26, outlined = false)
-                stateListAnimator = null
-                elevation = 0f
-                setPaddingRelative(dp(16), 0, dp(6), 0)
-                val magnifier = HomeSearchGlyph(false, design.muted).apply { setBounds(0, 0, dp(22), dp(22)) }
-                setCompoundDrawablesRelative(magnifier, null, null, null)
-                compoundDrawablePadding = dp(10)
-                contentDescription = "Pesquisar aplicativos"
-            }
-            addView(searchControl, LinearLayout.LayoutParams(0, dp(48), 1f))
-            addView(View(this@LauncherActivity).apply { setBackgroundColor(design.border) }, LinearLayout.LayoutParams(dp(1), dp(24)))
-            addView(android.widget.ImageButton(this@LauncherActivity).apply {
-                background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 24, outlined = false)
-                stateListAnimator = null
-                elevation = 0f
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                setImageDrawable(runCatching { packageManager.getApplicationIcon("com.android.vending") }.getOrNull()
-                    ?: HomeSearchGlyph(true, design.primary))
-                contentDescription = "Abrir Google Play Store"
-                tooltipText = "Google Play Store"
-                setOnClickListener { openPlayStore() }
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
-            visibility = if (homeExtras.getBoolean("search", true)) View.VISIBLE else View.GONE
-        }
+            }, ::openPlayStore)
         homePanel.addView(homeSearchBar, LinearLayout.LayoutParams(-1, -2))
         homePanel.addView(externalWidget.view, LinearLayout.LayoutParams(-1, -2))
         search = LauncherSettingsUi(this, design).searchField("Buscar aplicativos").apply {
@@ -943,7 +866,8 @@ class LauncherActivity : Activity() {
             setOnItemClickListener { _, tile, position, _ ->
                 val folder = this@LauncherActivity.adapter.boundFolder(grid, tile, position)
                 if (folder != null && !iconGesture.ownsStream) {
-                    if (organizing) manageFolder(folder.id) else openFolder(folder.id)
+                    if (drawer) openDrawerFolder(folder.id)
+                    else if (organizing) manageFolder(folder.id) else openFolder(folder.id)
                     return@setOnItemClickListener
                 }
                 val app = LauncherGridHit.boundApp(grid, tile, this@LauncherActivity.adapter::getItem)
@@ -957,7 +881,9 @@ class LauncherActivity : Activity() {
                 if (iconGesture.ownsStream) return@setOnItemLongClickListener true
                 trace(TraceEvent.GRID_LONG_CLICK, gridTraceSurface())
                 this@LauncherActivity.adapter.boundFolder(grid, tile, position)?.let {
-                    manageFolder(it.id)
+                    if (drawer) {
+                        if (it.id == LauncherDrawerFolderPolicy.SENTINELA_ID) openDrawerFolder(it.id) else manageFolder(it.id)
+                    } else manageFolder(it.id)
                     return@setOnItemLongClickListener true
                 }
                 LauncherGridHit.boundApp(grid, tile, this@LauncherActivity.adapter::getItem)?.let {
@@ -1114,10 +1040,7 @@ class LauncherActivity : Activity() {
         AppDiagnostics.launcherStage("loadApps")
         val seedDock = dock.needsSeed()
         appLoad = worker.submit {
-            val result = runCatching {
-                val catalog = LauncherApps.load(applicationContext)
-                catalog to if (seedDock) LauncherApps.defaultDock(applicationContext, catalog) else emptyList()
-            }
+            val result = LauncherAppCatalogLoader.query(applicationContext, seedDock)
             fun publish() {
                 if (!active || ticket != generation || isDestroyed) return
                 // Keep the anchor attached while the edit menu is visible.
@@ -1376,7 +1299,9 @@ class LauncherActivity : Activity() {
         clearAppPress()
         val query = if (searchExpanded) search.text.toString().trim() else ""
         val results = drawerController.results(query, hiddenApps(), homeRecentSearch && searchExpanded && query.isBlank(),
-            horizontalDrawer(), drawerPage, drawerPageSize)
+            horizontalDrawer(), drawerPage, drawerPageSize) { visible ->
+            LauncherDrawerFolders.project(visible, packageName, folders.all())
+        }
         drawerPage = results.pageIndex
         val filtered = results.filtered
         adapter.submitDrawer(filtered, results.page)
@@ -1389,6 +1314,17 @@ class LauncherActivity : Activity() {
             query.isBlank() -> "Nenhum aplicativo disponível"
             else -> "Nenhum resultado"
         }
+    }
+
+    private fun openDrawerFolder(id: String) {
+        val hidden = hiddenApps()
+        val visible = appsByComponent.values.filterNot { it.component.flattenToString() in hidden }
+        val folder = LauncherDrawerFolders.project(visible, packageName, folders.all())
+            .firstOrNull { it.folder?.id == id }?.folder ?: return
+        LauncherDrawerFolders.open(this, design, folder, appsByComponent, appearance.folderOpacity,
+            if (id == LauncherDrawerFolderPolicy.SENTINELA_ID) null else ({ manageFolder(id) }),
+            { app -> if (drawer) showDrawer(false); launchApp(app) },
+            { app -> showAppActions(app, folderId = id.takeUnless { it == LauncherDrawerFolderPolicy.SENTINELA_ID }) })
     }
 
     private fun showDrawerIndex() {
@@ -1599,90 +1535,14 @@ class LauncherActivity : Activity() {
         dialog.show(); ui.style(dialog)
     }
 
-    private fun showClockStyleEditor() {
-        val ui = LauncherSettingsUi(this, design)
-        val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
-        val original = names.clockStyle()
-        val preview = LauncherClockPreview(ui.context, design, clockSurface.width, clockSurface.height, names.clockConfig(), original, editable = false) { }
-        content.addView(preview, LinearLayout.LayoutParams(-1, ui.dp(200)))
-        val model = ui.selector(content, "Modelo", LauncherClockStylePolicy.modelLabels, LauncherClockStylePolicy.models.indexOf(original.model))
-        val font = ui.selector(content, "Fonte", listOf("Fina", "Normal", "Negrito", "Serifada", "Monoespaçada", "Condensada", "Média", "Casual"), LauncherClockStylePolicy.fonts.indexOf(original.font))
-        val color = ui.selector(content, "Cor", listOf("Automática", "Branca", "Preta", "Dourada", "Ciano", "Verde"), LauncherClockStylePolicy.colors.indexOf(original.color))
-        val format = ui.selector(content, "Horário", listOf("Sistema", "24 horas", "12 horas"), LauncherClockStylePolicy.formats.indexOf(original.format))
-        val seconds = ui.switch(content, "Mostrar segundos", original.seconds)
-        val date = ui.selector(content, "Data", listOf("Completa", "Abreviada", "Numérica", "Oculta"), LauncherClockStylePolicy.dates.indexOf(original.date))
-        fun draft() = LauncherClockStyle(LauncherClockStylePolicy.fonts[font.selectedItemPosition.coerceAtLeast(0)],
-            LauncherClockStylePolicy.colors[color.selectedItemPosition.coerceAtLeast(0)],
-            LauncherClockStylePolicy.formats[format.selectedItemPosition.coerceAtLeast(0)], seconds.isChecked,
-            LauncherClockStylePolicy.dates[date.selectedItemPosition.coerceAtLeast(0)], LauncherClockStylePolicy.models[model.selectedItemPosition.coerceAtLeast(0)])
-        val listener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { preview.configureStyle(draft()) }
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-        }
-        listOf(model, font, color, format, date).forEach { it.onItemSelectedListener = listener }
-        seconds.setOnCheckedChangeListener { _, _ -> preview.configureStyle(draft()) }
-        ui.append(content, ui.button("Restaurar aparência") {
-            model.setSelection(0); font.setSelection(0); color.setSelection(0); format.setSelection(0); seconds.isChecked = false; date.setSelection(0)
-            preview.configureStyle(LauncherClockStyle())
-        })
-        ui.append(content, ui.label("A prévia usa o fundo do tema. As cores personalizadas têm sombra de contraste. Os segundos aumentam a frequência de atualização do relógio.", 12f, true))
-        val dialog = AlertDialog.Builder(ui.context).setTitle("Aparência do relógio")
-            .setView(android.widget.ScrollView(ui.context).apply { addView(content) })
-            .setPositiveButton("Salvar") { _, _ -> names.setClockStyle(draft()); renderDesktopClock() }
-            .setNegativeButton("Cancelar", null).create()
-        dialog.show(); ui.style(dialog)
+    private fun clockEditors() = LauncherClockEditors(this, design, names, clockSurface.width, clockSurface.height,
+        ::saveClockPlacement, ::renderDesktopClock) {
+        if (!drawer) selectPage(0)
+        renderDesktopClock()
     }
 
-    private fun showClockEditor() {
-        val config = names.clockConfig()
-        val ui = LauncherSettingsUi(this, design)
-        val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
-        var draft = config
-        var onPreviewChanged: (LauncherClockConfig) -> Unit = {}
-        val preview = LauncherClockPreview(ui.context, design, clockSurface.width, clockSurface.height, config, names.clockStyle()) { next ->
-            draft = next
-            // Sliders are synced below after they have been created.
-            onPreviewChanged(next)
-        }
-        content.addView(preview, LinearLayout.LayoutParams(-1, ui.dp(240)))
-        content.addView(ui.label("Arraste o relógio ou use dois dedos para mudar o tamanho. A prévia não altera a HOME até salvar.", 12f, true))
-        fun slider(title: String, min: Int, max: Int, value: Int, change: (Int) -> LauncherClockConfig): android.widget.SeekBar {
-            val label = ui.label("$title: $value", 14f)
-            content.addView(label)
-            return android.widget.SeekBar(ui.context).apply {
-                this.max = max - min; progress = value - min
-                contentDescription = title
-                progressTintList = android.content.res.ColorStateList.valueOf(design.primary)
-                thumbTintList = android.content.res.ColorStateList.valueOf(design.primary)
-                minimumHeight = ui.dp(48)
-                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(bar: android.widget.SeekBar?, progress: Int, fromUser: Boolean) {
-                        label.text = "$title: ${progress + min}"
-                        if (fromUser) { draft = change(progress + min); preview.configure(draft) }
-                    }
-                    override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
-                    override fun onStopTrackingTouch(bar: android.widget.SeekBar?) = Unit
-                })
-                content.addView(this)
-            }
-        }
-        val x = slider("Horizontal (%)", 0, 100, config.x / 10) { draft.copy(x = it * 10) }
-        val y = slider("Vertical (%)", 0, 100, config.y / 10) { draft.copy(y = it * 10) }
-        val size = slider("Tamanho (sp)", LauncherClockPolicy.MIN_SIZE, LauncherClockPolicy.MAX_SIZE, config.size) { draft.copy(size = it) }
-        onPreviewChanged = { next ->
-            x.progress = next.x / 10; y.progress = next.y / 10
-            size.progress = next.size - LauncherClockPolicy.MIN_SIZE
-        }
-        val dialog = AlertDialog.Builder(ui.context).setTitle("Ajustar relógio").setView(android.widget.ScrollView(ui.context).apply { addView(content) })
-            .setMessage("A grade permanece fixa. Posicione o relógio em uma área livre.")
-            .setPositiveButton("Salvar") { _, _ ->
-                if (!saveClockPlacement(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))) return@setPositiveButton
-                names.setClockVisible(true)
-                if (!drawer) selectPage(0)
-                renderDesktopClock()
-            }.setNegativeButton("Cancelar", null).create()
-        dialog.show(); ui.style(dialog)
-    }
+    private fun showClockStyleEditor() = clockEditors().showClockStyleEditor()
+    private fun showClockEditor() = clockEditors().showClockEditor()
 
     private fun renderDesktopEmpty() {
         val show = appearance.desktop && !drawer && !organizing && adapter.items.isEmpty() && adapter.cellFolders.none { it != null } && !externalWidget.hasVisibleWidgets()
@@ -1871,22 +1731,14 @@ class LauncherActivity : Activity() {
     }
 
     private fun workspaceOverlayAt(point: LauncherDropGeometry, includeEmpty: Boolean = false): Boolean {
-        if (point.hits(desktopClock) || (includeEmpty && point.hits(desktopEmpty))) return true
-        val widgets = clockSurface.widgets as? android.view.ViewGroup ?: return false
-        return (0 until widgets.childCount).any { point.hits(widgets.getChildAt(it)) }
+        return LauncherTouchTargets.overlay(point, desktopClock, desktopEmpty.takeIf { includeEmpty },
+            clockSurface.widgets as? android.view.ViewGroup)
     }
 
     private fun dockIconAt(x: Int, y: Int): Pair<LauncherApp, View>? {
         if (!::dockRow.isInitialized || !dockRow.isShown || drawer || !loaded) return null
         val point = LauncherDropGeometry.fromScreen(x.toFloat(), y.toFloat())
-        for (i in 0 until dockRow.childCount) {
-            val tile = dockRow.getChildAt(i)
-            val component = tile.tag as? ComponentName ?: continue
-            if (point.hits(tile)) {
-                return appsByComponent[component]?.let { it to tile }
-            }
-        }
-        return null
+        return LauncherTouchTargets.dock(point, dockRow, appsByComponent)
     }
 
     private fun iconAt(x: Int, y: Int) = dockIconAt(x, y) ?: gridIconAt(x, y)
@@ -2753,35 +2605,15 @@ class LauncherActivity : Activity() {
         if (isFinishing || isDestroyed) return
         val inDock = anchor?.parent === dockRow
         val inHome = !drawer && anchor != null && grid.indexOfChild(anchor) >= 0
-        val compactActions = mutableListOf<LauncherContextMenu.Action>()
-        fun include(prefix: String, title: String, icon: LauncherContextMenu.Icon, refresh: Boolean = false) {
-            actions.firstOrNull { it.first.startsWith(prefix) }?.let { item ->
-                compactActions.add(LauncherContextMenu.Action(title, icon) {
-                    item.second(); if (refresh) filterApps()
-                })
-            }
-        }
-        include("Desinstalar", "Desinstalar", LauncherContextMenu.Icon.DELETE)
-        include("Informações", if (module == null) "Informações do app" else "Informações do módulo", LauncherContextMenu.Icon.INFO)
-        if (app.component != ComponentName(this, LauncherActivity::class.java)) {
-            val hidden = app.component.flattenToString() in hiddenApps()
-            include(if (hidden) "Mostrar na gaveta" else "Ocultar da gaveta", if (hidden) "Mostrar" else "Ocultar", LauncherContextMenu.Icon.VISIBILITY, true)
-        }
-        val organization = actions.filterNot { (title, _) ->
-            title.startsWith("Desinstalar") || title.startsWith("Informações") ||
-                title.startsWith("Ocultar") || title.startsWith("Mostrar na gaveta") ||
-                title == "Renomear atalho" || title == "Personalizar ícone"
-        }
-        compactActions.add(LauncherContextMenu.Action("Editar", LauncherContextMenu.Icon.EDIT) {
-            editApp(app, organization)
-        })
-        if (inHome && pinned) include("Remover da tela inicial", "Remover atalho", LauncherContextMenu.Icon.REMOVE, true)
-        if (inDock && docked) include("Remover do dock", "Remover atalho", LauncherContextMenu.Icon.REMOVE, true)
+        val compactActions = LauncherContextActions.build(actions, module != null,
+            app.component != ComponentName(this, LauncherActivity::class.java),
+            app.component.flattenToString() in hiddenApps(), inHome && pinned, inDock && docked,
+            ::filterApps) { organization -> editApp(app, organization) }
         if (folderId != null && folders.all().any { it.id == folderId && app.component.flattenToString() in it.members }) {
             compactActions.add(LauncherContextMenu.Action("Remover da pasta", LauncherContextMenu.Icon.REMOVE) {
                 if (folders.remove(folderId, app.component.flattenToString())) filterApps()
                 else Toast.makeText(this, "Atalho indisponível", Toast.LENGTH_SHORT).show()
-                openFolder(folderId)
+                if (drawer) openDrawerFolder(folderId) else openFolder(folderId)
             })
         }
         appActionsPopup?.dismiss()
@@ -3052,6 +2884,7 @@ class LauncherActivity : Activity() {
         }
     }
     private fun launchApp(app: LauncherApp) {
+        if (app.folder != null) return
         AppDiagnostics.launcherStage("launchApp")
         trace(TraceEvent.OPEN_REQUEST)
         if (app.module != null || app.component.packageName == packageName) trace(TraceEvent.OPEN_INTERNAL)

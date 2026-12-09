@@ -5,7 +5,10 @@ L=R/'tool/android/launcher_home'
 class Context540(unittest.TestCase):
     def test_compact_menu(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun showAppActions(')[1].split('private fun hiddenApps')[0]
-        for token in ['include("Desinstalar", "Desinstalar"','"Informações do app"','"Ocultar", LauncherContextMenu.Icon.VISIBILITY','Action("Editar"','editApp(app, organization)','if (inHome && pinned)','if (inDock && docked)']:
+        self.assertIn('LauncherContextActions.build(actions',s)
+        self.assertIn('editApp(app, organization)',s)
+        s=(L/'LauncherContextActions.kt').read_text()
+        for token in ['include("Desinstalar", "Desinstalar"','"Informações do app"','"Ocultar", LauncherContextMenu.Icon.VISIBILITY','Action("Editar"','edit(organization)','if (removeHome)','if (removeDock)']:
             self.assertIn(token,s)
         m=(L/'LauncherContextMenu.kt').read_text()
         for token in ['minimumHeight = dp(48)','LauncherContextMenuPolicy.place','popup.isTouchable = !preview','close(); action.run()']:

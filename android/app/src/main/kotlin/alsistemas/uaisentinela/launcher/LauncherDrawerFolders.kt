@@ -1,0 +1,39 @@
+package alsistemas.uaisentinela.launcher
+
+import android.app.Activity
+import android.content.ComponentName
+import java.text.Collator
+
+/** Bridge the shared folder store to the drawer without inserting virtual folder tokens into the app catalog. */
+internal object LauncherDrawerFolders {
+    fun project(visible: List<LauncherApp>, packageName: String, folders: List<LauncherFolder>): List<LauncherApp> {
+        val byKey = visible.associateBy { it.component.flattenToString() }
+        val internal = visible.filter { it.module != null || it.component.packageName == packageName }
+            .map { it.component.flattenToString() }.toSet()
+        val projection = LauncherDrawerFolderPolicy.project(byKey.keys.toList(), internal, folders)
+        val rows = projection.standalone.mapNotNull(byKey::get) + projection.groups.map { group ->
+            LauncherApp(ComponentName(LauncherWorkspaceFolderPolicy.PACKAGE,
+                LauncherWorkspaceFolderPolicy.token(group.id).substringAfter('/')), group.name,
+                folder = LauncherFolder(group.id, group.name, group.keys))
+        }
+        val collator = Collator.getInstance()
+        return rows.sortedWith { a, b -> collator.compare(a.label, b.label) }
+    }
+
+    fun open(activity: Activity, design: LauncherDesign, folder: LauncherFolder,
+             apps: Map<ComponentName, LauncherApp>, opacity: Int,
+             manage: (() -> Unit)?, onLaunch: (LauncherApp) -> Unit, onActions: (LauncherApp) -> Unit) {
+        val rows = folder.members.mapNotNull { key ->
+            val component = ComponentName.unflattenFromString(key) ?: return@mapNotNull null
+            val app = apps[component] ?: return@mapNotNull null
+            LauncherAppNamesDialog.Item(key, app.label, component)
+        }
+        if (rows.isEmpty()) return
+        LauncherAppNamesDialog.showItems(activity, design.copy(dark = false), rows, folder.name,
+            extraLabel = if (manage != null) "Organizar" else null, extraAction = manage,
+            onLongPress = { row -> row.component?.let { apps[it] }?.let(onActions) },
+            backgroundOpacity = opacity, folderGrid = true, expandedFolder = true) { row ->
+            row.component?.let { apps[it] }?.let(onLaunch)
+        }
+    }
+}

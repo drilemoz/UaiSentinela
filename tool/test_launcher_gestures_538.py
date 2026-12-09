@@ -15,7 +15,11 @@ class Gestures538(unittest.TestCase):
         self.assertIn('if (owned && ::grid.isInitialized) cancelGridTouch()',self.s)
         self.assertIn('activateGridApp(resolved.app, resolved.tile)',self.s)
     def test_overlays_and_accessibility(self):
-        for token in ['point.hits(desktopClock) || (includeEmpty && point.hits(desktopEmpty))','point.hits(widgets.getChildAt(it))','SCROLL_STATE_FLING','isTouchExplorationEnabled != true','iconGesture.wasInterrupted']:
+        self.assertIn('LauncherTouchTargets.overlay(point, desktopClock, desktopEmpty.takeIf { includeEmpty }',self.s)
+        h=(L/'LauncherTouchTargets.kt').read_text()
+        for token in ['point.hits(clock) || (empty != null && point.hits(empty))','point.hits(widgets.getChildAt(it))']:
+            self.assertIn(token,h)
+        for token in ['SCROLL_STATE_FLING','isTouchExplorationEnabled != true','iconGesture.wasInterrupted']:
             self.assertIn(token,self.s)
     def test_open_gate_and_recovery(self):
         self.assertIn('externalLaunchGate.reset()',self.s)

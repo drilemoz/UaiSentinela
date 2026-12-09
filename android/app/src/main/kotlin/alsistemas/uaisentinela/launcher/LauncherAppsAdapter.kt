@@ -65,14 +65,15 @@ internal class LauncherAppsAdapter(
     }
 
     fun boundFolder(grid: GridView, tile: View, position: Int): LauncherFolder? {
-        if (!sparse || grid.indexOfChild(tile) != position - grid.firstVisiblePosition) return null
+        if (grid.indexOfChild(tile) != position - grid.firstVisiblePosition) return null
         val id = (tile as? LauncherGridTile)?.boundFolderId ?: return null
-        return cellFolders.getOrNull(logicalPosition(position))?.takeIf { it.id == id }
+        return folderAt(position)?.takeIf { it.id == id }
     }
     private val sparse: Boolean get() = sparseMode()
     fun logicalPosition(position: Int) = if (sparse) LauncherGridPolicy.logical(position, cells.size, columns()) else position
     override fun getCount() = if (sparse) LauncherGridPolicy.paddedCount(cells.size, columns()) else items.size
-    override fun getItem(position: Int) = if (sparse) cells.getOrNull(logicalPosition(position)) else items.getOrNull(position)
+    private fun folderAt(position: Int) = if (sparse) cellFolders.getOrNull(logicalPosition(position)) else items.getOrNull(position)?.folder
+    override fun getItem(position: Int) = if (sparse) cells.getOrNull(logicalPosition(position)) else items.getOrNull(position)?.takeIf { it.folder == null }
     override fun getItemId(position: Int) = position.toLong()
     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
         val state = renderState()
@@ -111,7 +112,7 @@ internal class LauncherAppsAdapter(
         tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)
         val app = getItem(position)
         tile.boundComponent = app?.component
-        val folder = if (sparse) cellFolders.getOrNull(logicalPosition(position)) else null
+        val folder = folderAt(position)
         tile.boundFolderId = folder?.id
         val tileColor = LauncherOpacityPolicy.homeColor(appearance.homeTileOpacity, wallpaperVisible, design.raised, app != null || folder != null, drawer)
         if (tile.tag != tileColor) {
@@ -137,7 +138,7 @@ internal class LauncherAppsAdapter(
             LauncherWorkspaceFolderPreview.show(frame, folder, renderedIcon, design, icons, appsByComponent)
             caption.text = folder.name
             wallpaperLabel(caption, design.text)
-            caption.visibility = if (appearance.showLabels) View.VISIBLE else View.GONE
+            caption.visibility = if (drawer || appearance.showLabels) View.VISIBLE else View.GONE
             tile.contentDescription = "Pasta ${folder.name}, ${folder.members.size} atalhos"
             tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             return tile

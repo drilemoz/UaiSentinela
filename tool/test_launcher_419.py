@@ -10,6 +10,7 @@ class Launcher419(unittest.TestCase):
             self.assertIn(marker,s)
     def test_journal_and_cleanup(self):
         s=(L/'LauncherExternalWidget.kt').read_text()
+        s += (L/'LauncherExternalWidgetJournal.kt').read_text()
         for marker in ('AtomicFile(File(activity.noBackupFilesDir', 'journal.finishWrite', 'journal.failWrite', 'host.appWidgetIds', 'Policy.orphans', 'host.deleteAppWidgetId', 'Policy.accepts', 'it.provider.flattenToString() == record.provider', 'if (!save(state.copy(transaction = Policy.State())))'):
             self.assertIn(marker,s)
     def test_lifecycle(self):

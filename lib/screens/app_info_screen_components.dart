@@ -78,9 +78,36 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release567 = _ReleaseCard(
+          version: '1.0.567',
+          current: true,
+          changes: [
+            'Pastas da gaveta em tela inteira branca, com ícones maiores, título e botão de fechar.',
+            'Editores do relógio e consulta do catálogo de aplicativos extraídos da atividade principal.',
+          ],
+        );
+
+const _release565 = _ReleaseCard(
+          version: '1.0.565',
+          current: false,
+          changes: [
+            'Gaveta com pasta automática Sentinela e agrupamento dos atalhos em pastas existentes, sem modificar a HOME.',
+            'Identificação dos alvos de toque e composição do menu contextual extraídas em componentes independentes.',
+          ],
+        );
+
+const _release563 = _ReleaseCard(
+          version: '1.0.563',
+          current: false,
+          changes: [
+            'Montagem da janela, margens e barra de pesquisa da HOME extraídas em componentes independentes.',
+            'Persistência transacional dos widgets externos separada do host Android, preservando formato e dados existentes.',
+          ],
+        );
+
 const _release561 = _ReleaseCard(
           version: '1.0.561',
-          current: true,
+          current: false,
           changes: [
             'Grade da HOME independente da posição do relógio; validação de novos posicionamentos sobre os atalhos visíveis.',
             'Construção e aparência do relógio extraídas da atividade principal; editor de atalhos com espaçamento e rolagem.',

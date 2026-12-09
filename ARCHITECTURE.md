@@ -1,4 +1,25 @@
-# Arquitetura — Uai Sentinela 1.0.561+561
+# Arquitetura — Uai Sentinela 1.0.567+567
+
+## 1.0.567+567 — Pastas expandidas e refatoração (etapas 566–567)
+
+- Pastas da gaveta em tela inteira branca, com ícones maiores, título e botão de fechar.
+- Editores do relógio e consulta do catálogo de aplicativos extraídos da atividade principal.
+
+[Notas](RELEASE-1.0.567.md) · [Validação](VALIDATION-1.0.567.md)
+
+## 1.0.565+565 — Pastas da gaveta e refatoração (etapas 564–565)
+
+- Gaveta com pasta automática Sentinela e agrupamento dos atalhos em pastas existentes, sem modificar a HOME.
+- Identificação dos alvos de toque e composição do menu contextual extraídas em componentes independentes.
+
+[Notas](RELEASE-1.0.565.md) · [Validação](VALIDATION-1.0.565.md)
+
+## 1.0.563+563 — Interface e persistência de widgets (etapas 562–563)
+
+- Montagem da janela, margens e barra de pesquisa da HOME extraídas em componentes independentes.
+- Persistência transacional dos widgets externos separada do host Android, preservando formato e dados existentes.
+
+[Notas](RELEASE-1.0.563.md) · [Validação](VALIDATION-1.0.563.md)
 
 ## 1.0.561+561 — Relógio independente e espaçamento de menus (etapas 560–561)
 

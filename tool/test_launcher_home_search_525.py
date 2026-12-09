@@ -12,8 +12,8 @@ class HomeSearch525(unittest.TestCase):
         self.assertIn('integer("dockIconSize", LauncherGridPolicy.dockSizes, 64)',s)
         self.assertIn('prefs.getInt(key, fallback)',s)
     def test_search_and_store_actions(self):
-        s=(L/'LauncherActivity.kt').read_text().split('homeSearchBar = LinearLayout(this).apply {',1)[1].split('homePanel.addView(homeSearchBar',1)[0]
-        for t in ('radius = 26','homeRecentSearch = true','showDrawer(true); setDrawerSearch(true)','HomeSearchGlyph(false','setCompoundDrawablesRelative','ImageButton','getApplicationIcon("com.android.vending")','HomeSearchGlyph(true','contentDescription = "Abrir Google Play Store"','setOnClickListener { openPlayStore() }','dp(48)','homeExtras.getBoolean("search", true)'):
+        s=(L/'LauncherActivity.kt').read_text().split('homeSearchBar = LauncherHomeSearchBar.build',1)[1].split('homePanel.addView(homeSearchBar',1)[0] + (L/'LauncherHomeSearchBar.kt').read_text()
+        for t in ('radius = 26','homeRecentSearch = true','showDrawer(true); setDrawerSearch(true)','HomeSearchGlyph(false','setCompoundDrawablesRelative','ImageButton','getApplicationIcon("com.android.vending")','HomeSearchGlyph(true','contentDescription = "Abrir Google Play Store"','setOnClickListener { onStore() }','::openPlayStore','dp(48)','homeExtras.getBoolean("search", true)'):
             self.assertIn(t,s)
         self.assertNotIn('button("Play Store")',s)
     def test_new_native_mirror(self):

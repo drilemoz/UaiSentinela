@@ -24,11 +24,12 @@ internal class LauncherDrawerController<T>(
     fun clearCache() = drawerResultCache.clear()
 
     fun results(query: String, hidden: Set<String>, recent: Boolean, horizontal: Boolean,
-                drawerPage: Int, drawerPageSize: Int): Results<T> {
+                drawerPage: Int, drawerPageSize: Int, group: (List<T>) -> List<T> = { it }): Results<T> {
         val complete = drawerResultCache.get(drawerEntries, query) { LauncherDrawerPolicy.filter(drawerEntries, query) }
         val recentApps = if (recent) recentInstalled.filterNot { key(it) in hidden } else emptyList()
         val showingRecent = recent && recentApps.isNotEmpty()
-        val filtered = if (showingRecent) recentApps else complete.filterNot { key(it) in hidden }
+        val visible = complete.filterNot { key(it) in hidden }
+        val filtered = if (showingRecent) recentApps else if (query.isBlank() && !recent) group(visible) else visible
         val pageIndex = drawerPage.coerceIn(0, LauncherGridPolicy.pageCount(filtered.size, drawerPageSize) - 1)
         return Results(filtered, if (horizontal) LauncherDrawerPolicy.page(filtered, pageIndex, drawerPageSize) else filtered,
             pageIndex, showingRecent)

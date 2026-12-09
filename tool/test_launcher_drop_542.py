@@ -4,7 +4,8 @@ R=Path(__file__).resolve().parents[1]; L=R/'tool/android/launcher_home'
 class Drop542(unittest.TestCase):
     def setUp(self): self.s=(L/'LauncherActivity.kt').read_text()
     def test_root_owns_direct_drag(self):
-        self.assertIn('setOnDragListener { _, event -> handleDirectDrop(event) }',self.s)
+        self.assertIn('setOnDragListener { _, event -> onDrop(event) }',(L/'LauncherWindowLayout.kt').read_text())
+        self.assertIn('::handleDirectDrop)',self.s)
         d=self.s.split('private fun handleDirectDrop')[1].split('private fun finishDrawerDrag')[0]
         for t in ('drag.directPage == null || drag !== localDrag','ACTION_DRAG_STARTED','ACTION_DRAG_ENDED','drag.component !in origin','LauncherDropGeometry.fromRoot','LauncherDropPolicy.dockIndex','LauncherDropPolicy.validCell','workspaceRefreshPending = true','finishDirectWorkspaceDrag(drag, event.result)'):
             self.assertIn(t,d)

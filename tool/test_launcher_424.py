@@ -6,6 +6,7 @@ L=R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Launcher424(unittest.TestCase):
     def test_wallpaper_system_surface_and_drawer(self):
         s=(L/'LauncherActivity.kt').read_text()
+        s += (L/'LauncherWindowLayout.kt').read_text()
         for marker in ('window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))','window.setFormat(PixelFormat.TRANSLUCENT)','window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)','window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)','else design.backdrop()', 'appearance.desktop, appearance.systemWallpaper, drawer','private fun renderMode() {\n        renderWallpaper()'):
             self.assertIn(marker,s)
         for marker in ('WallpaperManager.getDrawable','getWallpaperFile','BitmapFactory.decode'):
