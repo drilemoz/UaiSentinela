@@ -78,9 +78,27 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release575 = _ReleaseCard(
+          version: '1.0.575',
+          current: true,
+          changes: [
+            'Reconhecimento dos toques físicos extraído para um controlador independente.',
+            'Limpeza de estados e temporizadores ao finalizar gestos; cancelamento unificado de pressionamentos na HOME e na gaveta.',
+          ],
+        );
+
+const _release573 = _ReleaseCard(
+          version: '1.0.573',
+          current: false,
+          changes: [
+            'Roteamento dos gestos de navegação da HOME e da gaveta extraído para um controlador independente.',
+            'Estados de consumo do toque e rolagem circular centralizados; reciclagem dos eventos de cancelamento protegida.',
+          ],
+        );
+
 const _release571 = _ReleaseCard(
           version: '1.0.571',
-          current: true,
+          current: false,
           changes: [
             'Gestos dos indicadores de páginas e do acionador da gaveta extraídos da atividade principal.',
             'Ciclo de vida do menu contextual e publicação adiada do catálogo centralizados em controlador independente.',

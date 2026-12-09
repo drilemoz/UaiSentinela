@@ -1,4 +1,18 @@
-**Versão atual:** `1.0.571+571`
+**Versão atual:** `1.0.575+575`
+
+## 1.0.575+575 — Reconhecimento físico e consistência de gestos (etapas 574–575)
+
+- Reconhecimento dos toques físicos extraído para um controlador independente.
+- Limpeza de estados e temporizadores ao finalizar gestos; cancelamento unificado de pressionamentos na HOME e na gaveta.
+
+[Notas](RELEASE-1.0.575.md) · [Validação](VALIDATION-1.0.575.md)
+
+## 1.0.573+573 — Roteamento de gestos (etapas 572–573)
+
+- Roteamento dos gestos de navegação da HOME e da gaveta extraído para um controlador independente.
+- Estados de consumo do toque e rolagem circular centralizados; reciclagem dos eventos de cancelamento protegida.
+
+[Notas](RELEASE-1.0.573.md) · [Validação](VALIDATION-1.0.573.md)
 
 ## 1.0.571+571 — Refatoração de gestos e menu contextual (etapas 570–571)
 

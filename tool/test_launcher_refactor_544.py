@@ -20,8 +20,8 @@ class Refactor544(unittest.TestCase):
     def test_gesture_diagnostics(self):
         a=(L/'LauncherActivity.kt').read_text()
         for t in ('TAP_REJECTED_TARGET','TAP_REJECTED_INTERRUPTED','TAP_REJECTED_MOVEMENT','TAP_REJECTED_OTHER'):
-            self.assertIn('TraceEvent.'+t,a)
-        self.assertIn('LauncherGesturePolicy.iconSlop(ViewConfiguration.get(this).scaledTouchSlop.toFloat(), !drawer)',a)
+            self.assertIn('TraceEvent.'+t,a+(L/'LauncherPhysicalPressRouter.kt').read_text())
+        self.assertIn('LauncherGesturePolicy.iconSlop(ViewConfiguration.get(context).scaledTouchSlop.toFloat(), stationary)',(L/'LauncherPhysicalPressRouter.kt').read_text())
     def test_mirrors(self):
         for p in L.glob('*.kt'):
             self.assertEqual(p.read_bytes(),(R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'/p.name).read_bytes())

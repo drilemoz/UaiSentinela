@@ -240,12 +240,35 @@ class LauncherActivity : Activity() {
             showAppActions(press.app, press.tile, preview = true)
         } else clearAppPress()
     }
+    private val physicalPress by lazy {
+        LauncherPhysicalPressRouter(this, iconGesture, { handler.removeCallbacks(fallbackHold) },
+            { press, x, y -> refreshAppPress(press, x, y) }, { trace(it) },
+            { clearAppPress(); gestureStart = null },
+            { resolved ->
+                trace(TraceEvent.TAP_ROUTED)
+                if (resolved.area == Area.DOCK) {
+                    trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
+                    if (organizing) showAppActions(resolved.app, resolved.tile) else launchApp(resolved.app)
+                } else {
+                    trace(TraceEvent.GRID_CLICK_APP, gridTraceSurface())
+                    activateGridApp(resolved.app, resolved.tile)
+                }
+            }, { queueAppPress(it.tile, it.app) })
+    }
     private var workspaceRefreshPending = false
     private var gestureStart: Pair<Float, Float>?
         get() = touchController.swipe.start
         set(value) { touchController.swipe.start = value }
-    private var verticalLoopEdge = 0
-    private var gestureConsumed = false
+    private val swipeRouter by lazy {
+        LauncherSwipeRouter(this, touchController, ::dp, { grid }, { adapter.count }, ::horizontalDrawer,
+            ::dispatchNativeTouch, { trace(it) }, ::clearAppPress, ::performHomeAction)
+    }
+    private var verticalLoopEdge: Int
+        get() = swipeRouter.verticalLoopEdge
+        set(value) { swipeRouter.verticalLoopEdge = value }
+    private var gestureConsumed: Boolean
+        get() = swipeRouter.gestureConsumed
+        set(value) { swipeRouter.gestureConsumed = value }
     private var gestureStartedAt: Long
         get() = touchController.swipe.startedAt
         set(value) { touchController.swipe.startedAt = value }
@@ -1630,24 +1653,28 @@ class LauncherActivity : Activity() {
     /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
     /** Observe only the desktop grid. Cancel its touch stream before executing a swipe. */
     private fun clearAppPress() {
-        handler.removeCallbacks(fallbackHold)
         val owned = iconGesture.ownsStream
+        finishAppPressStream()
+        if (owned && ::grid.isInitialized) cancelGridTouch()
+    }
+
+    private fun finishAppPressStream() {
+        handler.removeCallbacks(fallbackHold)
         iconGesture.clear()
         handler.removeCallbacks(appPressMenu)
         gridPressPoint = null
         gridPressMoved = false
         pendingAppPress = null
         contextPopup.dismissPreview()
-        if (owned && ::grid.isInitialized) cancelGridTouch()
     }
 
     private fun queueAppPress(tile: View, app: LauncherApp) {
         handler.removeCallbacks(fallbackHold)
-        iconGesture.markHeld()
         if (pendingAppPress?.app?.component == app.component) return
         val point = gridPressPoint
         if (gridPressMoved) trace(TraceEvent.PRESS_REJECTED)
         if (gridPressMoved) return
+        iconGesture.markHeld()
         gestureStart = null
         if (point == null || !loaded) { showAppActions(app, tile); return }
         pendingAppPress = PendingAppPress(app, tile, drawer, favorites.page(), point.first, point.second,
@@ -1734,7 +1761,15 @@ class LauncherActivity : Activity() {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN && localDrag == null) resetDrawerMotion()
         observeInteraction(event)
-        return touchController.dispatch(event, ::routeTouchEvent, iconGesture::clear)
+        return touchController.dispatch(event, ::routeTouchEvent, ::finishPhysicalTouch)
+    }
+
+    private fun finishPhysicalTouch() {
+        finishAppPressStream()
+        gestureStart = null
+        gestureConsumed = false
+        verticalLoopEdge = 0
+        clockEditTouch = false
     }
 
     private fun routeTouchEvent(event: MotionEvent): Boolean {
@@ -1781,57 +1816,7 @@ class LauncherActivity : Activity() {
                 }
             }
         }
-        if (iconGesture.ownsStream && pendingAppPress == null) {
-            val slop = LauncherGesturePolicy.iconSlop(ViewConfiguration.get(this).scaledTouchSlop.toFloat(), !drawer)
-            val candidate = fallbackPress
-            when (event.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    iconGesture.move(event.rawX, event.rawY, slop)
-                    if (candidate != null && fallbackPress == null) trace(TraceEvent.ICON_MOVED)
-                    if (fallbackPress == null) handler.removeCallbacks(fallbackHold)
-                }
-                MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
-                    iconGesture.interrupt(); handler.removeCallbacks(fallbackHold)
-                }
-                MotionEvent.ACTION_UP -> {
-                    handler.removeCallbacks(fallbackHold)
-                    if (candidate != null) {
-                        val current = refreshAppPress(candidate, event.rawX, event.rawY)
-                        when (iconGesture.release(event.rawX, event.rawY, event.eventTime, slop,
-                            ViewConfiguration.getLongPressTimeout().toLong(), current != null)) {
-                            LauncherIconGesture.Release.TAP -> {
-                                val resolved = requireNotNull(current)
-                                clearAppPress(); gestureStart = null
-                                trace(TraceEvent.TAP_ROUTED)
-                                if (resolved.area == Area.DOCK) {
-                                    trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
-                                    if (organizing) showAppActions(resolved.app, resolved.tile) else launchApp(resolved.app)
-                                } else {
-                                    trace(TraceEvent.GRID_CLICK_APP, gridTraceSurface())
-                                    activateGridApp(resolved.app, resolved.tile)
-                                }
-                                return true
-                            }
-                            LauncherIconGesture.Release.HOLD -> current?.let { queueAppPress(it.tile, it.app) }
-                            LauncherIconGesture.Release.REJECT -> {
-                                clearAppPress(); gestureStart = null
-                                trace(TraceEvent.TAP_REJECTED_TARGET)
-                                trace(TraceEvent.TAP_REJECTED)
-                                return true
-                            }
-                            LauncherIconGesture.Release.SCROLL -> Unit
-                        }
-                    } else if (iconGesture.wasInterrupted) {
-                        // A cancelled or non-scrolling moved touch must never become a delayed native click.
-                        clearAppPress(); gestureStart = null
-                        trace(TraceEvent.TAP_REJECTED_INTERRUPTED)
-                        trace(TraceEvent.TAP_REJECTED)
-                        return true
-                    }
-                }
-                MotionEvent.ACTION_CANCEL -> { handler.removeCallbacks(fallbackHold); iconGesture.clear() }
-            }
-        }
+        if (pendingAppPress == null && physicalPress.route(event, !drawer)) return true
         pendingAppPress?.let { press ->
             val valid = validAppPress(press)
             val decision = LauncherWorkspaceInteraction.pressDecision(valid, event.actionMasked == MotionEvent.ACTION_MOVE,
@@ -1883,70 +1868,7 @@ class LauncherActivity : Activity() {
             gridPressMoved = false
             if (event.actionMasked == MotionEvent.ACTION_CANCEL) clearGridPressedState()
         }
-        if (gestureConsumed) {
-            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) trace(TraceEvent.CONSUMED)
-            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) gestureConsumed = false
-            return true
-        }
-        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL ||
-            (drawer && !horizontalDrawer() && verticalLoopEdge == 0) || organizing || localDrag != null) gestureStart = null
-        if (event.actionMasked == MotionEvent.ACTION_MOVE || event.actionMasked == MotionEvent.ACTION_UP) {
-            val direction = touchController.swipe.directionFor(event.rawX, event.rawY, event.eventTime,
-                event.actionMasked == MotionEvent.ACTION_UP, ViewConfiguration.getLongPressTimeout().toLong(),
-                dp(48), dp(32), ViewConfiguration.get(this).scaledTouchSlop)
-            if (direction != null) {
-                if (drawer && !horizontalDrawer()) {
-                    val delta = when (direction) {
-                        HomeDirection.UP -> 1
-                        HomeDirection.DOWN -> -1
-                        else -> 0
-                    }
-                    val target = LauncherGridPolicy.verticalLoopTarget(verticalLoopEdge, delta, adapter.count,
-                        grid.canScrollVertically(-1), grid.canScrollVertically(1))
-                    verticalLoopEdge = 0
-                    if (target != null) {
-                        trace(TraceEvent.SWIPE)
-                        val cancel = MotionEvent.obtain(event)
-                        cancel.action = MotionEvent.ACTION_CANCEL
-                        super.dispatchTouchEvent(cancel); cancel.recycle()
-                        grid.setSelection(target)
-                        if (event.actionMasked != MotionEvent.ACTION_UP) gestureConsumed = true
-                        return true
-                    }
-                    return super.dispatchTouchEvent(event)
-                }
-                val action = if (horizontalDrawer()) when (direction) {
-                    HomeDirection.LEFT -> HomeAction.NEXT
-                    HomeDirection.RIGHT -> HomeAction.PREVIOUS
-                    else -> HomeAction.NONE
-                } else LauncherGestureSettings.action(this, direction)
-                val scroll = when (direction) {
-                    HomeDirection.UP -> grid.canScrollVertically(1)
-                    HomeDirection.DOWN -> grid.canScrollVertically(-1)
-                    else -> false
-                }
-                if (!scroll && action != HomeAction.NONE) {
-                    trace(TraceEvent.SWIPE)
-                    if (!drawer) clearAppPress()
-                    val cancel = MotionEvent.obtain(event)
-                    cancel.action = MotionEvent.ACTION_CANCEL
-                    super.dispatchTouchEvent(cancel)
-                    cancel.recycle()
-                    if (event.actionMasked != MotionEvent.ACTION_UP) gestureConsumed = true
-                    AppDiagnostics.launcherStage("gesture")
-                    when (action) {
-                        HomeAction.DRAWER -> showDrawer(true)
-                        HomeAction.NEXT -> stepPage(1)
-                        HomeAction.PREVIOUS -> stepPage(-1)
-                        HomeAction.SETTINGS -> showLauncherSettings()
-                        HomeAction.MODULES -> showModules()
-                        HomeAction.ENERGY -> showEnergy()
-                        HomeAction.NONE -> Unit
-                    }
-                    return true
-                }
-            }
-        }
+        swipeRouter.route(event, drawer, organizing, localDrag != null)?.let { return it }
         if (event.actionMasked == MotionEvent.ACTION_UP && iconGesture.ownsStream &&
             (traceTouchSurface == TraceSurface.DOCK || gridScrollState == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE)) {
             val moved = iconGesture.wasMoved
@@ -1956,6 +1878,20 @@ class LauncherActivity : Activity() {
             return true
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    private fun dispatchNativeTouch(event: MotionEvent): Boolean = super.dispatchTouchEvent(event)
+
+    private fun performHomeAction(action: HomeAction) {
+        when (action) {
+            HomeAction.DRAWER -> showDrawer(true)
+            HomeAction.NEXT -> stepPage(1)
+            HomeAction.PREVIOUS -> stepPage(-1)
+            HomeAction.SETTINGS -> showLauncherSettings()
+            HomeAction.MODULES -> showModules()
+            HomeAction.ENERGY -> showEnergy()
+            HomeAction.NONE -> Unit
+        }
     }
 
     private fun installDrawerGesture(view: View) = surfaceGestures.installDrawerGesture(view, { drawer }, ::showDrawer)

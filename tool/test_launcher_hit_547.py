@@ -18,7 +18,7 @@ class Hit547(unittest.TestCase):
         a=(L/'LauncherActivity.kt').read_text()
         self.assertNotIn('(drawer || fallbackPress == null)',a)
         self.assertIn('drawer || !workspaceOverlayAt(',a)
-        self.assertIn('if (!drawer) clearAppPress()',a)
+        self.assertIn('clearAppPress()', (L/'LauncherSwipeRouter.kt').read_text())
     def test_back_in_header(self):
         m=(L/'LauncherSettingsMenu.kt').read_text()
         self.assertIn('header.addView(back,',m); self.assertNotIn('root.addView(back,',m)

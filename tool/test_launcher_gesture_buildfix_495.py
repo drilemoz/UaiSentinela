@@ -11,6 +11,7 @@ class GestureBuildfix495(unittest.TestCase):
         self.assertNotIn('private var top =',s)
     def test_swipe_and_release(self):
         s=(L/'LauncherActivity.kt').read_text().split('override fun dispatchTouchEvent')[1].split('private fun installDrawerGesture')[0]
+        s += (L/'LauncherSwipeRouter.kt').read_text()
         for marker in ('touchController.swipe.directionFor', 'event.actionMasked == MotionEvent.ACTION_MOVE || event.actionMasked == MotionEvent.ACTION_UP', 'event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL) gestureConsumed = true'):
             self.assertIn(marker,s)
         swipe=(L/'LauncherSwipeTracker.kt').read_text()

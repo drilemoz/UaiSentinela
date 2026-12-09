@@ -17,13 +17,13 @@ class Interaction536(unittest.TestCase):
             self.assertIn(marker, observer)
         for marker in ('super.dispatchTouchEvent','showDrawer(','launchApp(','postDelayed','ACTION_CANCEL,'):
             self.assertNotIn(marker, observer)
-        self.assertIn('return touchController.dispatch(event, ::routeTouchEvent, iconGesture::clear)', s)
+        self.assertIn('return touchController.dispatch(event, ::routeTouchEvent, ::finishPhysicalTouch)', s)
         self.assertIn('try { route(event) } finally', controller)
 
     def test_launch_and_click_distinguished(self):
         s = (L/'LauncherActivity.kt').read_text()
         for marker in ('GRID_CLICK_APP','GRID_CLICK_EMPTY','DOCK_CLICK','FOLDER_CLICK','OPEN_REQUEST','OPEN_INACTIVE','OPEN_DUPLICATE','OPEN_DISPATCHED','OPEN_FAILED','PRESS_DRAG','PRESS_MENU','SWIPE'):
-            self.assertIn('Event.FOLDER_CLICK', (L/'LauncherFolderDialogs.kt').read_text()) if marker == 'FOLDER_CLICK' else self.assertIn('TraceEvent.'+marker,s)
+            self.assertIn('Event.FOLDER_CLICK', (L/'LauncherFolderDialogs.kt').read_text()) if marker == 'FOLDER_CLICK' else self.assertIn('TraceEvent.'+marker, s + (L/'LauncherSwipeRouter.kt').read_text())
         a = (L/'LauncherApps.kt').read_text()
         self.assertIn('Event.OPEN_SERVICE',a)
         self.assertIn('Event.OPEN_DIRECT',a)

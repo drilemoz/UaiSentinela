@@ -25,7 +25,7 @@ class Controllers553(unittest.TestCase):
         for token in ('favorites.placeAt','folders.createOnWorkspace','folders.addFromWorkspace','dock.place'):
             self.assertNotIn(token,self.d)
     def test_touch_lifecycle(self):
-        self.assertIn('touchController.dispatch(event, ::routeTouchEvent, iconGesture::clear)',self.a)
+        self.assertIn('touchController.dispatch(event, ::routeTouchEvent, ::finishPhysicalTouch)',self.a)
         self.assertIn('finally {',self.t)
         self.assertIn('clearIcon(); surface = null',self.t)
         self.assertIn('finishTraceTouch(TraceEvent.INTERRUPTED)',self.t)
@@ -33,7 +33,7 @@ class Controllers553(unittest.TestCase):
         self.assertNotIn('startActivity(',self.t)
     def test_swipe_tracker_is_pure(self):
         self.assertNotIn('import android.',self.s)
-        self.assertIn('touchController.swipe.directionFor',self.a)
+        self.assertIn('touchController.swipe.directionFor',(L/'LauncherSwipeRouter.kt').read_text())
         self.assertIn('if (released) start = null',self.s)
         self.assertIn('?.also { start = null }',self.s)
     def test_mirrors(self):
