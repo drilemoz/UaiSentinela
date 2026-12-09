@@ -1,4 +1,10 @@
-## 1.0.590+590 — Central de atualizações e configurações (587–588)
+## 1.0.591+591 — Correção prioritária de toque prolongado
+
+- Toque prolongado da HOME e gaveta usa a posição reconhecida pelo GridView, com validação de identidade e posição do aplicativo.
+- Rejeita células vazias, pastas e vínculos reciclados sem escolher outro aplicativo; diagnóstico distingue menu direto, alvo perdido e vínculo inválido.
+- Correção prioritária de interação; a fila visual permanece em 60%.
+
+[Notas](RELEASE-1.0.591.md) · [Validação](VALIDATION-1.0.591.md)
 
 ## 1.0.590+590 — Widgets, relógio, gestos, energia e sincronização (589–590)
 
@@ -7,6 +13,8 @@
 - Meu celular e telas relacionadas com cabeçalho comum e métricas adaptáveis ao tamanho da fonte.
 
 [Notas](RELEASE-1.0.590.md) · [Validação](VALIDATION-1.0.590.md)
+
+## 1.0.588+588 — Central de atualizações e configurações (587–588)
 
 - Central de atualizações compacta com versões instalada e publicada, consulta única, preferências alinhadas e histórico sem URLs automáticas de comparação.
 - Configurações do launcher com cabeçalhos fixos, categorias e controles padronizados, sem alterações nas rotas ou preferências.

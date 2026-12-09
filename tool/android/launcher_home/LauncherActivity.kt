@@ -227,7 +227,9 @@ class LauncherActivity : Activity() {
     private val iconGesture = LauncherIconGesture<PendingAppPress>()
     private val fallbackPress: PendingAppPress? get() = iconGesture.holdTarget
     private val fallbackHold = Runnable {
-        val press = fallbackPress?.let { refreshAppPress(it, it.x, it.y) }
+        val original = fallbackPress
+        val press = original?.let { refreshAppPress(it, it.x, it.y) }
+        if (original != null && press == null) trace(TraceEvent.PRESS_TARGET_LOST)
         if (press != null && pendingAppPress == null && validAppPress(press)) {
             trace(TraceEvent.FALLBACK_HOLD)
             queueAppPress(press.tile, press.app)
@@ -242,7 +244,10 @@ class LauncherActivity : Activity() {
             cancelGridTouch()
             trace(TraceEvent.MENU_PREVIEW)
             showAppActions(press.app, press.tile, preview = true)
-        } else clearAppPress()
+        } else {
+            if (press != null) trace(TraceEvent.PRESS_TARGET_LOST)
+            clearAppPress()
+        }
     }
     private val physicalPress by lazy {
         LauncherPhysicalPressRouter(this, iconGesture, { handler.removeCallbacks(fallbackHold) },
@@ -887,7 +892,7 @@ class LauncherActivity : Activity() {
                     else if (organizing) manageFolder(folder.id) else openFolder(folder.id)
                     return@setOnItemClickListener
                 }
-                val app = LauncherGridHit.boundApp(grid, tile, this@LauncherActivity.adapter::getItem)
+                val app = LauncherGridHit.boundAppAt(grid, tile, position, this@LauncherActivity.adapter::getItem)
                 trace(if (app != null) TraceEvent.GRID_CLICK_APP else TraceEvent.GRID_CLICK_EMPTY, gridTraceSurface())
                 if (app != null) {
                     // Physical icon taps are owned by routeTouchEvent; native callbacks remain for accessibility/keyboard.
@@ -898,19 +903,30 @@ class LauncherActivity : Activity() {
                 if (iconGesture.ownsStream) return@setOnItemLongClickListener true
                 trace(TraceEvent.GRID_LONG_CLICK, gridTraceSurface())
                 this@LauncherActivity.adapter.boundFolder(grid, tile, position)?.let {
+                    trace(TraceEvent.GRID_LONG_FOLDER, gridTraceSurface())
                     if (drawer) {
                         if (it.id == LauncherDrawerFolderPolicy.SENTINELA_ID) openDrawerFolder(it.id) else manageFolder(it.id)
                     } else manageFolder(it.id)
                     return@setOnItemLongClickListener true
                 }
-                LauncherGridHit.boundApp(grid, tile, this@LauncherActivity.adapter::getItem)?.let {
+                LauncherGridHit.boundAppAt(grid, tile, position, this@LauncherActivity.adapter::getItem)?.let {
+                    trace(TraceEvent.GRID_LONG_APP, gridTraceSurface())
                     if (drawer && appearance.desktop && getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) queueAppPress(tile, it)
                     else if (appearance.desktop && !drawer && loaded &&
                         getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
                         queueAppPress(tile, it)
                     } else if (organizing && !drawer && !appearance.desktop) beginOrganizationDrag(tile, it, Area.FAVORITES)
                     else showAppActions(it, tile)
-                } ?: if (appearance.desktop && !drawer && !organizing) showDesktopActions() else Unit
+                } ?: run {
+                    val bound = tile as? LauncherGridTile
+                    val emptyCell = bound != null && bound.boundPosition == position &&
+                        grid.getChildAt(position - grid.firstVisiblePosition) === tile &&
+                        bound.boundComponent == null && bound.boundFolderId == null &&
+                        this@LauncherActivity.adapter.getItem(position) == null
+                    trace(if (emptyCell) TraceEvent.GRID_LONG_EMPTY else TraceEvent.GRID_LONG_UNBOUND, gridTraceSurface())
+                    clearGridPressedState()
+                    if (emptyCell && appearance.desktop && !drawer && !organizing) showDesktopActions()
+                }
                 true
             }
         }
@@ -1719,7 +1735,10 @@ class LauncherActivity : Activity() {
         if (gridPressMoved) return
         iconGesture.markHeld()
         gestureStart = null
-        if (point == null || !loaded) { showAppActions(app, tile); return }
+        if (point == null || !loaded) {
+            trace(TraceEvent.PRESS_DIRECT_MENU)
+            showAppActions(app, tile); return
+        }
         pendingAppPress = PendingAppPress(app, tile, drawer, favorites.page(), point.first, point.second,
             if (tile.parent === dockRow) Area.DOCK else if (drawer) Area.DRAWER else Area.FAVORITES)
         handler.removeCallbacks(appPressMenu)
@@ -1864,6 +1883,7 @@ class LauncherActivity : Activity() {
         if (pendingAppPress == null && physicalPress.route(event, !drawer)) return true
         pendingAppPress?.let { press ->
             val valid = validAppPress(press)
+            if (!valid) trace(TraceEvent.PRESS_TARGET_LOST)
             val decision = LauncherWorkspaceInteraction.pressDecision(valid, event.actionMasked == MotionEvent.ACTION_MOVE,
                 event.actionMasked == MotionEvent.ACTION_UP, event.actionMasked == MotionEvent.ACTION_CANCEL ||
                     event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_UP,

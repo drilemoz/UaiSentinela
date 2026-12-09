@@ -66,7 +66,9 @@ internal class LauncherAppsAdapter(
 
     fun boundFolder(grid: GridView, tile: View, position: Int): LauncherFolder? {
         if (grid.indexOfChild(tile) != position - grid.firstVisiblePosition) return null
-        val id = (tile as? LauncherGridTile)?.boundFolderId ?: return null
+        val bound = tile as? LauncherGridTile ?: return null
+        if (bound.boundPosition != position) return null
+        val id = bound.boundFolderId ?: return null
         return folderAt(position)?.takeIf { it.id == id }
     }
     private val sparse: Boolean get() = sparseMode()
@@ -111,6 +113,7 @@ internal class LauncherAppsAdapter(
         val verticalPad = plan?.padding ?: dp(if (compact || sparse) 3 else 6)
         tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)
         val app = getItem(position)
+        tile.boundPosition = position
         tile.boundComponent = app?.component
         val folder = folderAt(position)
         tile.boundFolderId = folder?.id

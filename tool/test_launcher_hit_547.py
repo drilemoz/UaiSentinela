@@ -13,7 +13,9 @@ class Hit547(unittest.TestCase):
         self.assertIn('it.component == bound',h)
         self.assertIn('if (area != press.area || hit.first.component != press.app.component) return null',a)
         self.assertIn('press.copy(app = hit.first, tile = hit.second).takeIf(::validAppPress)',a)
-        self.assertNotIn('pointToPosition',h)
+        self.assertIn('grid.pointToPosition',h)
+        self.assertIn('boundAppAt(grid, tile, position, appAt)',h)
+        self.assertIn('boundTile.boundPosition != position',h)
     def test_swipe_on_home_icon_and_overlay_guard(self):
         a=(L/'LauncherActivity.kt').read_text()
         self.assertNotIn('(drawer || fallbackPress == null)',a)

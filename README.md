@@ -1,4 +1,12 @@
-**Versão atual:** `1.0.590+590`
+**Versão atual:** `1.0.591+591`
+
+## 1.0.591+591 — Correção prioritária de toque prolongado
+
+- Toque prolongado da HOME e gaveta usa a posição reconhecida pelo GridView, com validação de identidade e posição do aplicativo.
+- Rejeita células vazias, pastas e vínculos reciclados sem escolher outro aplicativo; diagnóstico distingue menu direto, alvo perdido e vínculo inválido.
+- Correção prioritária de interação; a fila visual permanece em 60%.
+
+[Notas](RELEASE-1.0.591.md) · [Validação](VALIDATION-1.0.591.md)
 
 ## 1.0.590+590 — Widgets, relógio, gestos, energia e sincronização (589–590)
 

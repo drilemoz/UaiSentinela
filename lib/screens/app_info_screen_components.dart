@@ -78,9 +78,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release591 = _ReleaseCard(
+          version: '1.0.591',
+          current: true,
+          changes: [
+            'Toque prolongado da HOME e gaveta usa a posição reconhecida pelo GridView, com validação de identidade e posição do aplicativo.',
+            'Rejeita células vazias, pastas e vínculos reciclados sem escolher outro aplicativo; diagnóstico distingue menu direto, alvo perdido e vínculo inválido.',
+            'Correção prioritária de interação; a fila visual permanece em 60%.',
+          ],
+        );
+
 const _release590 = _ReleaseCard(
           version: '1.0.590',
-          current: true,
+          current: false,
           changes: [
             'Widgets, relógio e gestos com cabeçalhos e margens padronizados, preservando edição e preferências.',
             'Centrais nativas de relógio, energia e AL Sistemas com controles fixos e cartões alinhados ao tema.',

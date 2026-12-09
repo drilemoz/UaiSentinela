@@ -7,15 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.590', build: 590);
+      AppBuildVersion(version: '1.0.591', build: 591);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.590', build: 590),
+      version: AppBuildVersion(version: '1.0.591', build: 591),
       changes: <String>[
-        'Widgets, relógio e gestos com cabeçalhos e margens padronizados, preservando edição e preferências.',
-        'Centrais nativas de relógio, energia e AL Sistemas com controles fixos e cartões alinhados ao tema.',
-        'Meu celular e telas relacionadas com cabeçalho comum e métricas adaptáveis ao tamanho da fonte.',
+        'Toque prolongado da HOME e gaveta usa a posição reconhecida pelo GridView, com validação de identidade e posição do aplicativo.',
+        'Rejeita células vazias, pastas e vínculos reciclados sem escolher outro aplicativo; diagnóstico distingue menu direto, alvo perdido e vínculo inválido.',
+        'Correção prioritária de interação; a fila visual permanece em 60%.',
       ],
     ),
   ]);
