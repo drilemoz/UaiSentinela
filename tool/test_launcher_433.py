@@ -11,9 +11,9 @@ class Launcher433(unittest.TestCase):
         self.assertNotIn('catch',s.split('fun start(context:')[1])
     def test_launch_guard(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun launchExternalApp')[1].split('private fun launchSafely')[0]
-        for marker in ('!active || isFinishing || isDestroyed','now - it < 600L','LauncherApps.start(this, app)','externalLaunchDispatched','catch (error: Exception)','lastExternalLaunchAt = null'):
+        for marker in ('!active || isFinishing || isDestroyed','externalLaunchGate.begin(app.component, now)','LauncherApps.start(this, app)','externalLaunchDispatched','catch (error: Exception)','externalLaunchGate.complete(app.component, SystemClock.elapsedRealtime(), dispatched)'):
             self.assertIn(marker,s)
-        self.assertIn('lastExternalLaunchComponent == app.component',s)
+        self.assertIn('duplicateWindowMs: Long = 600L',(L/'LauncherLaunchGate.kt').read_text())
         self.assertNotIn('finish()',s)
     def test_home_return(self):
         s=(L/'LauncherActivity.kt').read_text()

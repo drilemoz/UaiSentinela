@@ -19,7 +19,7 @@ class Menu528(unittest.TestCase):
         self.assertIn('filterNot { it == component }',f)
         self.assertNotIn('toggle(',f)
     def test_hold_fallback(self):
-        for x in ('handler.postDelayed(fallbackHold, ViewConfiguration.getLongPressTimeout().toLong())','pendingAppPress == null && validAppPress(press)','handler.removeCallbacks(fallbackHold)','else if (organizing) beginOrganizationDrag(tile, it, Area.FAVORITES)','fallbackPress != null || pendingAppPress != null'):
+        for x in ('handler.postDelayed(fallbackHold, ViewConfiguration.getLongPressTimeout().toLong())','pendingAppPress == null && validAppPress(press)','handler.removeCallbacks(fallbackHold)','else if (organizing) beginOrganizationDrag(tile, it, Area.FAVORITES)','iconGesture.ownsStream || pendingAppPress != null'):
             self.assertIn(x,self.s)
     def test_mirrors(self):
         for n in ('LauncherActivity.kt','LauncherFavorites.kt'):

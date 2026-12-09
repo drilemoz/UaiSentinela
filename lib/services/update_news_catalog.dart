@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.536', build: 536);
+      AppBuildVersion(version: '1.0.538', build: 538);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.536', build: 536),
+      version: AppBuildVersion(version: '1.0.538', build: 538),
       changes: <String>[
-        'Diagnóstico de toques, menus, gestos e abertura de aplicativos no relatório TXT local.',
-        'Registro limitado em memória, sem nomes de aplicativos ou coordenadas; início da separação da lógica de gestos.',
+        'Toques físicos nos ícones da HOME desktop e gaveta passam por um controlador único, com proteção contra clique duplicado e alvo alterado.',
+        'Abertura de aplicativos com controle de solicitações e atualização do catálogo após falha; gestos e abertura modularizados.',
       ],
     ),
   ]);

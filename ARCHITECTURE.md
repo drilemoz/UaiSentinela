@@ -1,4 +1,13 @@
-# Arquitetura — Uai Sentinela 1.0.536+536
+# Arquitetura — Uai Sentinela 1.0.538+538
+
+## 1.0.538+538 — Abertura e controlador de gestos (etapas 537–538)
+
+- Toques físicos nos ícones da HOME desktop e gaveta passam por um controlador único, com proteção contra clique duplicado e alvo alterado.
+- Abertura de aplicativos com controle de solicitações e atualização do catálogo após falha; gestos e abertura modularizados.
+
+[Notas](RELEASE-1.0.538.md) · [Validação](VALIDATION-1.0.538.md)
+
+`LauncherIconGesture<T>` conserva o alvo inicial e o estado de movimento/interrupção. A Activity liga esse estado ao GridView, preserva o scroll e os callbacks nativos para acessibilidade. `LauncherLaunchGate<T>` centraliza proteção contra abertura reentrante e duplicada. O launcher não tenta contornar recusas do serviço Android.
 
 ## 1.0.536+536 — Diagnóstico de interações do launcher
 

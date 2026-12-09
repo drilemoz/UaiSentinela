@@ -5,7 +5,7 @@ import java.util.ArrayDeque
 internal class LauncherInteractionHistory(private val capacity: Int = 80, private val clock: () -> Long = System::currentTimeMillis) {
     enum class Surface { HOME, DRAWER, DOCK, FOLDER, NONE }
     enum class Event {
-        DOWN_APP, DOWN_OTHER, UP, CANCEL, INTERRUPTED,
+        DOWN_APP, DOWN_OTHER, UP, CANCEL, INTERRUPTED, TAP_ROUTED, TAP_REJECTED, ICON_MOVED,
         GRID_CLICK_APP, GRID_CLICK_EMPTY, DOCK_CLICK, FOLDER_CLICK, FOLDER_MISSING,
         GRID_LONG_CLICK, FALLBACK_HOLD, PRESS_REJECTED, MENU_PREVIEW,
         PRESS_DRAG, PRESS_MENU, PRESS_CANCEL, SWIPE, CONSUMED, CLOCK_EDIT,
