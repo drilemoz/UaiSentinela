@@ -1,3 +1,5 @@
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import '../app/launcher_module_routes.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -632,6 +634,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     final discard = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Descartar rota?'),
         content: const Text('Esta rota ainda não foi salva. Descartar o resultado atual?'),
         actions: [
@@ -907,6 +910,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Excluir planejamento?'),
         content: Text('Excluir ${trip.origin.title} → ${trip.destination.title} apenas da biblioteca?'),
         actions: [
@@ -1503,7 +1507,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
               },
             )),
         ])),
-      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
+      Card(child: Padding(padding: const EdgeInsets.all(UaiSentinelaSpacing.md), child: Column(children: [
         Text('${trip.origin.title} → ${trip.destination.title}',
           style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
         Text('Provedor: ${trip.selectedRoute.provider}'),
@@ -1999,7 +2003,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
       if (index == 0) { Navigator.of(context).pop(); return; }
       navigateToMainDestination(context, index, currentIndex: 0);
     },
-    appBar: AppBar(title: const Text('Planejamento'), actions: [
+    appBar: UaiSentinelaModuleHeader(title: 'Planejamento', actions: [
       IconButton(
         tooltip: 'Abrir mapas e downloads offline',
         onPressed: () => Navigator.push<void>(context,
@@ -2009,7 +2013,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
     ]),
     body: SafeArea(child: Center(child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 760),
-      child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 32), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 12, UaiSentinelaSpacing.md, 32), children: [
         if (_draft != null)
           Align(alignment: Alignment.centerRight, child: TextButton.icon(
             onPressed: _busy || _loadingLibrary ? null : () => unawaited(_newRouteWizard()),
@@ -2017,7 +2021,7 @@ class _TripPlanningScreenState extends State<TripPlanningScreen> {
             label: const Text('Nova rota'),
           ))
         else Card(child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Icon(Icons.route_rounded, color: Theme.of(context).colorScheme.primary, size: 28),

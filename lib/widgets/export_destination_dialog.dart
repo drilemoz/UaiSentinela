@@ -14,6 +14,7 @@ Future<bool?> resolveExportLocation(
   return showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: const Text(
         'Escolha Downloads/UaiSentinela ou outro local pelo seletor do Android.',

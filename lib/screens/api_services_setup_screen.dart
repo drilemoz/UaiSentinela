@@ -191,6 +191,7 @@ class _ApiServicesSetupScreenState extends State<ApiServicesSetupScreen> {
     final label = archive.providers.join(', ');
     final confirmed = await showDialog<bool>(context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Confirmar importação'),
         content: Text('Provedores no arquivo: $label.\n\n'
           'As chaves presentes substituirão as correspondentes neste aparelho. '

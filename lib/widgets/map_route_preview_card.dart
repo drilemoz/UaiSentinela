@@ -1,3 +1,4 @@
+import '../core/uaisentinela_design.dart';
 import 'package:flutter/material.dart';
 
 import '../models/bike_trip_plan.dart';
@@ -56,10 +57,10 @@ class MapRoutePreviewCard extends StatelessWidget {
     return Material(
       elevation: 10,
       color: scheme.surface.withValues(alpha: 0.98),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 6, UaiSentinelaSpacing.md, 8),
         child: Column(mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
@@ -71,7 +72,6 @@ class MapRoutePreviewCard extends StatelessWidget {
             IconButton(
               tooltip: collapsed ? 'Expandir prévia' : 'Recolher prévia',
               onPressed: onToggleCollapsed,
-              visualDensity: VisualDensity.compact,
               icon: Icon(collapsed ? Icons.keyboard_arrow_up_rounded
                   : Icons.keyboard_arrow_down_rounded),
             ),
@@ -104,7 +104,7 @@ class MapRoutePreviewCard extends StatelessWidget {
               )),
             if (routes.length > 1) ...[
               const SizedBox(height: 7),
-              SizedBox(height: 37,
+              SizedBox(height: UaiSentinelaSpacing.touch,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: routes.length,
@@ -115,8 +115,7 @@ class MapRoutePreviewCard extends StatelessWidget {
                       route: option, mode: target.travelMode,
                       bikePreferences: bikePreferences);
                     return ChoiceChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('Rota ${index + 1} · ${option.provider} · '
+                          label: Text('Rota ${index + 1} · ${option.provider} · '
                       '${optionMetrics.distanceLabel} · '
                       '${optionMetrics.durationLabel}'),
                     selected: selectedIndex == index,

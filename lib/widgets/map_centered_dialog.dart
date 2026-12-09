@@ -1,3 +1,4 @@
+import '../core/uaisentinela_design.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -30,9 +31,9 @@ Future<T?> showMapCenteredDialog<T>({
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
         padding: EdgeInsets.fromLTRB(
-          14,
+          UaiSentinelaSpacing.md,
           media.padding.top + 18,
-          14,
+          UaiSentinelaSpacing.md,
           math.max(18.0,
               media.padding.bottom + media.viewInsets.bottom + 12).toDouble(),
         ),
@@ -41,7 +42,7 @@ Future<T?> showMapCenteredDialog<T>({
             color: Theme.of(dialogContext).colorScheme.surface,
             elevation: 12,
             clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(UaiSentinelaRadii.large),
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 maxWidth: maxWidth,

@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import '../app/launcher_module_routes.dart';
 import 'dart:async';
 
@@ -161,9 +162,7 @@ class _MonitorConnectScreenState extends State<MonitorConnectScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Modo Monitor'),
-      ),
+      appBar: const UaiSentinelaModuleHeader(title: 'Modo Monitor'),
       body: SafeArea(
         child: _loading
             ? const Center(child: CircularProgressIndicator())

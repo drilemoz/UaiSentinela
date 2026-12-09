@@ -1,3 +1,5 @@
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -231,6 +233,7 @@ class _MonitorScreenState extends State<MonitorScreen>
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Nome da área'),
         content: TextField(
           controller: text,
@@ -971,6 +974,7 @@ class _MonitorScreenState extends State<MonitorScreen>
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      useSafeArea: true,
       isScrollControlled: true,
       builder: (sheetContext) => FractionallySizedBox(
         heightFactor: 0.86,
@@ -988,6 +992,7 @@ class _MonitorScreenState extends State<MonitorScreen>
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      useSafeArea: true,
       isScrollControlled: true,
       builder: (sheetContext) => FractionallySizedBox(
         heightFactor: 0.82,
@@ -1038,8 +1043,9 @@ class _MonitorScreenState extends State<MonitorScreen>
         extendBodyBehindAppBar: landscape || _fullscreen,
         appBar: _fullscreen || landscape
             ? null
-            : AppBar(
-                title: Row(
+            : UaiSentinelaModuleHeader(
+                title: 'Ao vivo',
+                titleContent: Row(
                   children: [
                     _StatusDot(
                       active:

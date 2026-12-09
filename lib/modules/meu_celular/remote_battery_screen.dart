@@ -49,7 +49,7 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
 
   Future<void> _rename() async {
     final controller = TextEditingController(text: _alias);
-    final name = await showDialog<String>(context: context, builder: (context) => AlertDialog(title: const Text('Nome deste aparelho'),content: TextField(controller: controller,maxLength: 40,decoration: const InputDecoration(labelText: 'Apelido local')),actions: [TextButton(onPressed: () => Navigator.pop(context),child: const Text('Cancelar')),FilledButton(onPressed: () => Navigator.pop(context,controller.text.trim()),child: const Text('Salvar'))]));
+    final name = await showDialog<String>(context: context, builder: (context) => AlertDialog(scrollable: true, title: const Text('Nome deste aparelho'),content: TextField(controller: controller,maxLength: 40,decoration: const InputDecoration(labelText: 'Apelido local')),actions: [TextButton(onPressed: () => Navigator.pop(context),child: const Text('Cancelar')),FilledButton(onPressed: () => Navigator.pop(context,controller.text.trim()),child: const Text('Salvar'))]));
     controller.dispose();
     if (mounted && _peer != null && name != null && name.isNotEmpty) setState(() => _alias = name);
   }
@@ -97,6 +97,7 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
     final host = _host;
     if (host == null || _starting) return;
     final accepted = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      scrollable: true,
       title: const Text('Enviar minha posição?'),
       content: const Text('A posição atual ficará disponível para quem possui o código da sessão por até cinco minutos. Não haverá coleta contínua nem envio pela internet. Você pode retirar a posição a qualquer momento.'),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enviar posição'))],

@@ -1,3 +1,4 @@
+import '../core/uaisentinela_design.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -94,7 +95,7 @@ class MapPoiDetailsSheet extends StatelessWidget {
             Expanded(
               child: ListView(
                 controller: scrollController,
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
+                padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 4, UaiSentinelaSpacing.md, 20),
                 children: [
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,7 +244,7 @@ class MapPoiDetailsSheet extends StatelessWidget {
               ),
             ),
             Container(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
+              padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 10, UaiSentinelaSpacing.md, 14),
               decoration: BoxDecoration(
                 color: scheme.surface,
                 border: Border(

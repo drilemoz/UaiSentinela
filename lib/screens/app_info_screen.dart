@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import '../app/launcher_module_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -47,7 +48,7 @@ class _AppInfoScreenState extends State<AppInfoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Informações do aplicativo')),
+      appBar: const UaiSentinelaModuleHeader(title: 'Informações do aplicativo'),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

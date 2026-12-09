@@ -95,6 +95,7 @@ class _DiagnosticRecoveryHostState extends State<DiagnosticRecoveryHost>
             builder: (context, update) => PopScope(
               canPop: !exporting,
               child: AlertDialog(
+                scrollable: true,
                 title: Text(isInformational
                     ? 'Encerramento anterior do Android'
                     : previousVersion

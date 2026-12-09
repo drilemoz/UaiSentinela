@@ -46,8 +46,8 @@ extension _CameraEditorActions on _MultiCameraScreenState {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          insetPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 18),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(UaiSentinelaRadii.large)),
           title: Text(
             existing == null
                 ? (isRtsp ? 'Adicionar câmera RTSP' : 'Adicionar celular remoto')

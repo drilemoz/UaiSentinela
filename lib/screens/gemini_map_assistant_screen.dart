@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import 'package:flutter/material.dart';
 
 import '../models/map_destination_search.dart';
@@ -97,7 +98,7 @@ class _GeminiMapAssistantScreenState extends State<GeminiMapAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Buscar com Gemini')),
+      appBar: const UaiSentinelaModuleHeader(title: 'Buscar com Gemini'),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text('Descreva o local que procura', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 6),

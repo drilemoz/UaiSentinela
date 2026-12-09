@@ -7,13 +7,15 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.594', build: 594);
+      AppBuildVersion(version: '1.0.597', build: 597);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.594', build: 594),
+      version: AppBuildVersion(version: '1.0.597', build: 597),
       changes: <String>[
-        'Corrige a condição de erro da tela de armazenamento e backup, mantendo a análise estática estrita.',
+        'Diálogos de confirmação e formulários finitos com rolagem para fontes ampliadas e telas pequenas.',
+        'Tema compartilhado também na entrada QR; popups, filtros e controles de câmera alinhados aos tokens visuais.',
+        'Editor de altura dos widgets externos com rolagem, preservando ações, dados e serviços.',
       ],
     ),
   ]);

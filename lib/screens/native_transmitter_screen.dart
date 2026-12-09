@@ -1,3 +1,5 @@
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -378,6 +380,7 @@ class _NativeTransmitterScreenState extends State<NativeTransmitterScreen>
       builder: (dialogContext) {
         final theme = Theme.of(dialogContext);
         return AlertDialog(
+          scrollable: true,
           title: Row(children: [
             Icon(icon, color: theme.colorScheme.primary),
             const SizedBox(width: 10),
@@ -413,6 +416,7 @@ class _NativeTransmitterScreenState extends State<NativeTransmitterScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Sair do modo Transmissão?'),
         content: Text(recording
             ? 'A gravação será finalizada antes de liberar os outros módulos. Deseja continuar?'
@@ -464,13 +468,14 @@ class _NativeTransmitterScreenState extends State<NativeTransmitterScreen>
         backgroundColor: selected ? scheme.primaryContainer : null,
         foregroundColor: selected ? scheme.onPrimaryContainer : scheme.onSurface,
         side: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium)),
       ),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(icon, size: 23),
         const SizedBox(height: 5),
         Text(label, textAlign: TextAlign.center,
-            maxLines: 1, overflow: TextOverflow.ellipsis,
+            maxLines: MediaQuery.textScalerOf(context).scale(12) > 15 ? null : 1,
+            overflow: MediaQuery.textScalerOf(context).scale(12) > 15 ? null : TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
       ]),
     );
@@ -487,7 +492,7 @@ class _NativeTransmitterScreenState extends State<NativeTransmitterScreen>
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 16, 14, 15),
+        padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(Icons.tune_rounded, color: scheme.primary),
@@ -500,32 +505,33 @@ class _NativeTransmitterScreenState extends State<NativeTransmitterScreen>
           ]),
           const SizedBox(height: 12),
           LayoutBuilder(builder: (context, constraints) {
-            final columns = constraints.maxWidth < 360 ? 3 : 4;
-            const gap = 8.0;
+            final largeText = MediaQuery.textScalerOf(context).scale(12) > 15;
+            final columns = largeText ? (constraints.maxWidth < 220 ? 1 : 2) : (constraints.maxWidth < 360 ? 3 : 4);
+            const gap = UaiSentinelaSpacing.sm;
             final itemWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(spacing: gap, runSpacing: gap, children: [
-              SizedBox(width: itemWidth, height: 73, child: _controlTile(
+              SizedBox(width: itemWidth, height: largeText ? null : 73, child: _controlTile(
                 label: 'Foto', icon: Icons.photo_camera_outlined,
                 onPressed: canUse ? () => _command('photo') : null)),
-              SizedBox(width: itemWidth, height: 73, child: _controlTile(
+              SizedBox(width: itemWidth, height: largeText ? null : 73, child: _controlTile(
                 label: recording ? 'Parar REC' : 'Gravar',
                 icon: recording ? Icons.stop_circle_outlined : Icons.fiber_manual_record_rounded,
                 selected: recording,
                 onPressed: canUse ? _record : null)),
-              SizedBox(width: itemWidth, height: 73, child: _controlTile(
+              SizedBox(width: itemWidth, height: largeText ? null : 73, child: _controlTile(
                 label: front ? 'Frontal' : 'Traseira', icon: Icons.cameraswitch_outlined,
                 onPressed: canUse ? () => _showOptions('Câmera', Icons.cameraswitch_outlined, const [
                   _TransmitterOption('Traseira', 'camera/back', Icons.camera_rear_outlined),
                   _TransmitterOption('Frontal', 'camera/front', Icons.camera_front_outlined),
                 ], front ? 'camera/front' : 'camera/back') : null)),
-              SizedBox(width: itemWidth, height: 73, child: _controlTile(
+              SizedBox(width: itemWidth, height: largeText ? null : 73, child: _controlTile(
                 label: eco ? 'Eco' : 'Normal', icon: Icons.energy_savings_leaf_outlined,
                 selected: eco,
                 onPressed: canUse ? () => _showOptions('Perfil de energia', Icons.energy_savings_leaf_outlined, const [
                   _TransmitterOption('Eco', 'eco/enable', Icons.eco_outlined),
                   _TransmitterOption('Normal', 'eco/disable', Icons.speed_outlined),
                 ], eco ? 'eco/enable' : 'eco/disable') : null)),
-              SizedBox(width: itemWidth, height: 73, child: _controlTile(
+              SizedBox(width: itemWidth, height: largeText ? null : 73, child: _controlTile(
                 label: fps == 'FPS' ? fps : '$fps FPS', icon: Icons.speed_rounded,
                 onPressed: canUse ? () => _showOptions('Quadros por segundo', Icons.speed_rounded, const [
                   _TransmitterOption('5 FPS', 'fps/5', Icons.slow_motion_video_rounded),
@@ -534,14 +540,14 @@ class _NativeTransmitterScreenState extends State<NativeTransmitterScreen>
                   _TransmitterOption('24 FPS', 'fps/24', Icons.videocam_outlined),
                   _TransmitterOption('30 FPS', 'fps/30', Icons.videocam_outlined),
                 ], 'fps/$fps') : null)),
-              SizedBox(width: itemWidth, height: 73, child: _controlTile(
+              SizedBox(width: itemWidth, height: largeText ? null : 73, child: _controlTile(
                 label: quality == 'Resolução' ? quality : '${quality}p',
                 icon: Icons.high_quality_outlined,
                 onPressed: canUse ? () => _showOptions('Resolução', Icons.high_quality_outlined, const [
                   _TransmitterOption('480p', 'quality/480', Icons.high_quality_outlined),
                   _TransmitterOption('720p', 'quality/720', Icons.hd_outlined),
                 ], 'quality/$quality') : null)),
-              SizedBox(width: itemWidth, height: 73, child: _controlTile(
+              SizedBox(width: itemWidth, height: largeText ? null : 73, child: _controlTile(
                 label: torch ? 'Lanterna on' : 'Lanterna', icon: Icons.flashlight_on_outlined,
                 selected: torch,
                 onPressed: canUse ? () => _showOptions('Lanterna', Icons.flashlight_on_outlined, const [
@@ -579,9 +585,9 @@ class _NativeTransmitterScreenState extends State<NativeTransmitterScreen>
     return PopScope(
       canPop: false,
       child: Scaffold(
-      appBar: AppBar(
-        title: const Text('Uai Sentinela · Transmissão',
-          maxLines: 1, overflow: TextOverflow.ellipsis),
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Transmissão',
+        allowImplicitBack: false,
         actions: [
           IconButton(
             onPressed: url == null ? null : () => _showPairing(url),
@@ -596,7 +602,7 @@ class _NativeTransmitterScreenState extends State<NativeTransmitterScreen>
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
         children: [
           Card(child: Padding(
             padding: const EdgeInsets.all(16),

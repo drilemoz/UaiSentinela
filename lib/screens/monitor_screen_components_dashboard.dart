@@ -21,7 +21,7 @@ class _DashboardMetricCard extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Colors.black.withValues(alpha: 0.24),
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
           border: Border.all(color: scheme.primary.withValues(alpha: 0.15)),
         ),
         child: Padding(
@@ -190,7 +190,7 @@ class _DashboardCameraBadge extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.68),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
         border: Border.all(color: accent.withValues(alpha: 0.24)),
       ),
       child: Padding(
@@ -333,7 +333,7 @@ class _CameraErrorCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.80),
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
         border: Border.all(color: error.withValues(alpha: 0.55)),
       ),
       child: Row(

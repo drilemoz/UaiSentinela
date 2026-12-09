@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/uaisentinela_design.dart';
 import '../widgets/uaisentinela_ui.dart';
-
 import '../models/system_health.dart';
 import '../services/diagnostic_report_service.dart';
 import '../services/error_log_service.dart';
@@ -187,6 +186,7 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Limpar diagnóstico?'),
         content: const Text(
           'Os registros técnicos armazenados no aparelho serão apagados.',

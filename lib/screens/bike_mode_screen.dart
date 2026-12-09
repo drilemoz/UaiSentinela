@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -271,8 +272,9 @@ class _BikeModeScreenState extends State<BikeModeScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Column(
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Bike e economia',
+        titleContent: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Bike e economia', style: TextStyle(fontWeight: FontWeight.w800)),

@@ -50,7 +50,7 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
   }
   Future<void> _start() async {
     if (_busy || !_loaded || _active || _watchRequested) return;
-    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Iniciar teste em segundo plano?'),
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(scrollable: true, title: const Text('Iniciar teste em segundo plano?'),
       content: Text('$_kind · $_minutes minutos. O Android mostrará uma notificação para parar. As leituras ficam neste aparelho; intervalos podem variar com a suspensão.'),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Iniciar'))]));
     if (!mounted || ok != true) return;
@@ -68,7 +68,7 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
     if (mounted) unawaited(_load());
   }
   Future<void> _clearLog() async {
-    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Apagar histórico contínuo?'),
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(scrollable: true, title: const Text('Apagar histórico contínuo?'),
       content: const Text('Os testes salvos serão mantidos.'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Apagar'))]));
     if (!mounted || ok != true) return;
     try { await _channel.invokeMethod<bool>('myPhoneClearEnergyLog'); await _load(); }

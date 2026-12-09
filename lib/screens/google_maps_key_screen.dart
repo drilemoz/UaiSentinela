@@ -76,6 +76,7 @@ class _GoogleMapsKeyScreenState extends State<GoogleMapsKeyScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Remover chave?'),
         content: const Text(
           'Remover esta chave salva no aparelho não altera a chave que já '

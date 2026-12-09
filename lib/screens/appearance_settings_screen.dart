@@ -1,3 +1,4 @@
+import '../core/uaisentinela_design.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -97,7 +98,7 @@ class _AccentTile extends StatelessWidget {
       AppAccentColor.orange => 'Laranja',
     };
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 5),
+      margin: const EdgeInsets.symmetric(vertical: UaiSentinelaSpacing.sm / 2),
       child: UaiSentinelaSettingsTile(
         icon: Icons.palette_outlined,
         onTap: onTap,

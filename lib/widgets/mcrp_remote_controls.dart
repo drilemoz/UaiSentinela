@@ -277,6 +277,7 @@ class McrpControlPanel extends StatelessWidget {
             }
           }
           return AlertDialog(
+            scrollable: true,
             title: const Text('Resolução e FPS'),
             content: SizedBox(
               width: 440,

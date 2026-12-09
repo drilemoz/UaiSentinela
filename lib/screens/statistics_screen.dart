@@ -122,7 +122,7 @@ class _Metric extends StatelessWidget {
   final String value;
   final IconData icon;
   @override
-  Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [Icon(icon), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), Text(title, style: Theme.of(context).textTheme.bodySmall)]))])));
+  Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(UaiSentinelaSpacing.md), child: Row(children: [Icon(icon), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), Text(title, style: Theme.of(context).textTheme.bodySmall)]))])));
 }
 
 class _Ranking extends StatelessWidget {
@@ -132,9 +132,9 @@ class _Ranking extends StatelessWidget {
   final IconData icon;
   @override
   Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Icon(icon), const SizedBox(width: 8), Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)))]), const SizedBox(height: 10), if (values.isEmpty) const Text('Sem dados no período.') else ...values.entries.take(8).map((entry) => Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [Expanded(child: Text(entry.key)), Text('${entry.value}', style: const TextStyle(fontWeight: FontWeight.w900))])))]),
         ),
       );

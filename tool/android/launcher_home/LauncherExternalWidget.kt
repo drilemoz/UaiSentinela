@@ -320,7 +320,8 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
             "${label(id)} · ${record.cell?.let { "${it.wide} × ${it.tall} células" } ?: "${range.clamp(record.height)} dp"}"
         val ui = LauncherSettingsUi(activity, design)
         val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
-        val dialog = AlertDialog.Builder(ui.context).setTitle(title).setView(content)
+        val dialog = AlertDialog.Builder(ui.context).setTitle(title)
+            .setView(android.widget.ScrollView(ui.context).apply { addView(content) })
             .setNegativeButton("Fechar", null).create()
         if (record.cell != null) {
             val status = when {
@@ -491,7 +492,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         val dp = { n: Int -> ui.dp(n) }
         val content = LinearLayout(ui.context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(12), dp(24), dp(12))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         val label = ui.label("", 17f)
         val slider = SeekBar(ui.context).apply {
@@ -509,7 +510,7 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         content.addView(label)
         content.addView(slider, LinearLayout.LayoutParams(-1, -2))
         AlertDialog.Builder(ui.context).setTitle("Redimensionar widget")
-            .setView(content).setNegativeButton("Cancelar", null)
+            .setView(android.widget.ScrollView(ui.context).apply { addView(content) }).setNegativeButton("Cancelar", null)
             .setNeutralButton("Padrão", null).setPositiveButton("Salvar", null).create().apply {
                 setOnShowListener {
                     ui.style(this)

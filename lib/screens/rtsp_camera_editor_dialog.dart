@@ -1,3 +1,4 @@
+import '../core/uaisentinela_design.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -314,8 +315,8 @@ class _RtspCameraEditorDialogState extends State<RtspCameraEditorDialog> {
       path: _path.text) ?? '';
     final success = _probeResult?.verifiedVideo == true;
     return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(UaiSentinelaRadii.large)),
       titlePadding: const EdgeInsets.fromLTRB(22, 14, 10, 0),
       title: Row(children: [
         const Icon(Icons.videocam_outlined),

@@ -1624,6 +1624,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
     final open = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Google Maps não habilitado neste APK'),
         content: const Text(
           'O Maps SDK exige MAPS_API_KEY na compilação do APK. '
@@ -2437,6 +2438,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
         _mapViewSettings.bikeSurface == BikeSurfacePreference.rain &&
         (route.unpavedMeters > 0 || route.unknownSurfaceMeters > 0)) {
       final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Pavimento não confirmado'),
         content: Text('${route.surfaceLabel}. Não é possível garantir uma rota pavimentada. Deseja continuar?'),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
@@ -3972,6 +3974,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Salvar região offline'),
         content: TextField(
           controller: controller,
@@ -4026,6 +4029,7 @@ class _MapMonitoringScreenState extends State<MapMonitoringScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Excluir pacote offline?'),
         content: Text(
           '“${package.name}” e seus ${package.itemCount} pontos serão removidos deste aparelho.',

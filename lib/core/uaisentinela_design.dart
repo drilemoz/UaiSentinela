@@ -245,7 +245,12 @@ class UaiSentinelaTheme {
           color: scheme.onSurface, fontSize: 20, fontWeight: FontWeight.w700,
         ),
         contentTextStyle: TextStyle(color: scheme.onSurface, fontSize: 14),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        actionsPadding: const EdgeInsets.fromLTRB(
+          UaiSentinelaSpacing.md, 0, UaiSentinelaSpacing.md, 12,
+        ),
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: UaiSentinelaSpacing.md, vertical: UaiSentinelaSpacing.lg,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(UaiSentinelaRadii.large),
         ),
@@ -255,7 +260,7 @@ class UaiSentinelaTheme {
         surfaceTintColor: Colors.transparent,
         textStyle: TextStyle(color: scheme.onSurface, fontSize: 14),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(UaiSentinelaRadii.small),
+          borderRadius: BorderRadius.circular(UaiSentinelaRadii.large),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(

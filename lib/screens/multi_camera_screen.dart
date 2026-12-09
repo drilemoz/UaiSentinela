@@ -1,3 +1,5 @@
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import '../app/launcher_module_routes.dart';
 import 'dart:async';
 
@@ -150,6 +152,7 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: const Text('QR não reconhecido'),
           content: Text(error.message.toString()),
           actions: [
@@ -186,6 +189,7 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: const Text('Celular não respondeu'),
           content: Text(
             '${probe.message ?? 'Não foi possível conectar.'}\n\n'
@@ -232,6 +236,7 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
     final result = await showDialog<CameraEndpoint>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(updatingExisting ? 'Atualizar celular' : 'Celular encontrado'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -314,6 +319,7 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text('Remover ${camera.name}?'),
         content: const Text(
           'O histórico já registrado será preservado. Apenas o cadastro desta câmera será removido.',
@@ -375,8 +381,9 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
     return AdaptiveMainScaffold(
       currentIndex: 3,
       onDestinationSelected: _navigateMain,
-      appBar: AppBar(
-        title: const Column(
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Câmeras',
+        titleContent: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Câmeras'),
@@ -408,7 +415,8 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
           ? const Center(child: CircularProgressIndicator())
           : LayoutBuilder(
               builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 1000
+                final largeText = MediaQuery.textScalerOf(context).scale(14) > 17;
+                final columns = largeText ? 1 : constraints.maxWidth >= 1000
                     ? 3
                     : constraints.maxWidth >= 620
                         ? 2
@@ -507,8 +515,8 @@ class _MultiCameraScreenState extends State<MultiCameraScreen> {
                           : SliverGrid(
                               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: columns,
-                                crossAxisSpacing: 10,
-                                mainAxisSpacing: 10,
+                                crossAxisSpacing: UaiSentinelaSpacing.sm,
+                                mainAxisSpacing: UaiSentinelaSpacing.sm,
                                 mainAxisExtent: 220,
                               ),
                               delegate: SliverChildBuilderDelegate(

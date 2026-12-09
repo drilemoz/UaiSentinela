@@ -178,6 +178,7 @@ class _CameraModeScreenState extends State<CameraModeScreen> {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('QR para conectar'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -219,6 +220,7 @@ class _CameraModeScreenState extends State<CameraModeScreen> {
       final stopAndLeave = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: const Text('Trocar de modo?'),
           content: const Text(
             'A transmissão deste celular será encerrada antes de voltar à seleção de modo.',

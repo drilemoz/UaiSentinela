@@ -10,7 +10,8 @@ def read(relative):
 class TransmitterRemoteRec276(unittest.TestCase):
     def test_native_screen_removes_preview_and_folds_sensitive_pairing(self):
         ui = read('lib/screens/native_transmitter_screen.dart')
-        self.assertIn("'Uai Sentinela · Transmissão'", ui)
+        self.assertIn("appBar: UaiSentinelaModuleHeader(", ui)
+        self.assertIn("title: 'Transmissão'", ui)
         self.assertIn("'Transmissão ativa'", ui)
         self.assertIn("'Parear dispositivo'", ui)
         self.assertIn("'Controles locais'", ui)

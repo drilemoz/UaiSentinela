@@ -8,6 +8,7 @@ class UaiSentinelaModuleHeader extends StatelessWidget implements PreferredSizeW
   const UaiSentinelaModuleHeader({
     super.key,
     required this.title,
+    this.titleContent,
     this.onBack,
     this.allowImplicitBack = true,
     this.onSearch,
@@ -17,6 +18,7 @@ class UaiSentinelaModuleHeader extends StatelessWidget implements PreferredSizeW
   });
 
   final String title;
+  final Widget? titleContent;
   final VoidCallback? onBack;
   final bool allowImplicitBack;
   final VoidCallback? onSearch;
@@ -32,7 +34,9 @@ class UaiSentinelaModuleHeader extends StatelessWidget implements PreferredSizeW
     final canPop = Navigator.canPop(context);
     return AppBar(
       automaticallyImplyLeading: false,
-      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: titleContent != null && MediaQuery.textScalerOf(context).scale(16) <= 19
+          ? titleContent
+          : Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       actions: [
         ...actions,
         if (onBack != null || (allowImplicitBack && canPop))

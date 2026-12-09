@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -129,8 +130,7 @@ class _OfflineAreaSelectionScreenState
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Selecionar região'),
+      appBar: UaiSentinelaModuleHeader(title: 'Selecionar região',
         actions: [
           TextButton.icon(
             onPressed: _ready ? _confirm : null,

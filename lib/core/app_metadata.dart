@@ -2,8 +2,8 @@ class AppMetadata {
   const AppMetadata._();
 
   static const String name = 'Uai Sentinela';
-  static const String version = '1.0.594';
-  static const int build = 594;
+  static const String version = '1.0.597';
+  static const int build = 597;
   static const String developer = 'Adriedson Lemos';
   static const String pixKey = 'adriedson@outlook.com';
 }

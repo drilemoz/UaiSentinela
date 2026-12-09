@@ -119,6 +119,7 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Zerar contador da viagem?'),
         content: const Text(
           'O novo período começa agora. O histórico diário do aplicativo será preservado.',
@@ -146,6 +147,7 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
       return await showDialog<int>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(title),
           content: Column(
             mainAxisSize: MainAxisSize.min,

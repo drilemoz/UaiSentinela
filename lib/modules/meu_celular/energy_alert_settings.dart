@@ -14,7 +14,7 @@ class EnergyAlertSettings {
       final settings = await load();
       if (!context.mounted) return;
       int low = settings.low, hot = settings.hot;
-      final ok = await showDialog<bool>(context: context,builder: (context) => StatefulBuilder(builder: (context,setState) => AlertDialog(title: const Text('Limites de alerta'),content: Column(mainAxisSize: MainAxisSize.min,children: [
+      final ok = await showDialog<bool>(context: context,builder: (context) => StatefulBuilder(builder: (context,setState) => AlertDialog(scrollable: true, title: const Text('Limites de alerta'),content: Column(mainAxisSize: MainAxisSize.min,children: [
         Text('Bateria baixa: $low%'),Slider(value: low.toDouble(),min: 5,max: 40,divisions: 35,onChanged: (v) => setState(() => low = v.round())),
         Text('Temperatura elevada: $hot °C'),Slider(value: hot.toDouble(),min: 35,max: 60,divisions: 25,onChanged: (v) => setState(() => hot = v.round())),
         const Text('Usados nos alertas locais e na consulta remota. Não são limites de segurança do fabricante.'),

@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -77,6 +78,7 @@ class _McrpCameraScreenState extends State<McrpCameraScreen> {
     String? name;
     try {
       name = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Salvar câmera'),
         content: TextField(
           controller: controller,
@@ -132,6 +134,7 @@ class _McrpCameraScreenState extends State<McrpCameraScreen> {
     }
     final confirmed = await showDialog<bool>(context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Remover câmera salva?'),
         content: Text('Remover "${camera.name}" da lista? A câmera remota não será alterada.'),
         actions: [
@@ -373,7 +376,7 @@ class _McrpCameraScreenState extends State<McrpCameraScreen> {
     final client = _client;
     final model = (_info?['device'] is Map) ? (_info!['device'] as Map)['model']?.toString() : null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Câmera remota · Uai Sentinela')),
+      appBar: const UaiSentinelaModuleHeader(title: 'Câmera remota · Uai Sentinela'),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (client == null) ...[
         const Text('Conecte o QR do transmissor ou informe a URL /live/ completa. Funciona pela rede Wi-Fi local, sem internet.'),
@@ -504,7 +507,7 @@ class _McrpQrScannerState extends State<_McrpQrScanner> {
   bool done = false;
   @override void dispose() { unawaited(scanner.dispose()); super.dispose(); }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ler QR do transmissor')),
+    appBar: const UaiSentinelaModuleHeader(title: 'Ler QR do transmissor'),
     body: MobileScanner(controller: scanner, onDetect: (capture) {
       if (done) return;
       for (final code in capture.barcodes) {

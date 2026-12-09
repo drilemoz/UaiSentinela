@@ -312,6 +312,7 @@ class _RemoteGalleryScreenState extends State<RemoteGalleryScreen> {
 
   void _preview({required String name, String? imageUrl, File? imageFile, Uri? videoUrl}) {
     showDialog<void>(context: context, builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 650, maxHeight: 560),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -379,7 +380,7 @@ class _RemoteGalleryScreenState extends State<RemoteGalleryScreen> {
     final isPhoto = item.mime.startsWith('image/');
     final uri = _client?.address.mediaFile(item.id).toString();
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: UaiSentinelaSpacing.sm / 2),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         leading: SizedBox(width: 58, height: 58,
@@ -405,7 +406,7 @@ class _RemoteGalleryScreenState extends State<RemoteGalleryScreen> {
   Widget _localRow(File file) {
     final isPhoto = _isImage(file);
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: UaiSentinelaSpacing.sm / 2),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         leading: SizedBox(width: 58, height: 58,
@@ -519,7 +520,7 @@ class _GalleryQrScannerState extends State<_GalleryQrScanner> {
   void dispose() { unawaited(scanner.dispose()); super.dispose(); }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ler QR do transmissor')),
+    appBar: const UaiSentinelaModuleHeader(title: 'Ler QR do transmissor'),
     body: MobileScanner(controller: scanner, onDetect: (capture) {
       if (done) return;
       for (final code in capture.barcodes) {

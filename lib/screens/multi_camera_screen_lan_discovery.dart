@@ -42,8 +42,8 @@ extension _LanCameraDiscoveryActions on _MultiCameraScreenState {
         builder: (context, update) {
           updateDialog = update;
           return AlertDialog(
-            insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+            insetPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: UaiSentinelaSpacing.lg),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(UaiSentinelaRadii.large)),
             title: const Row(children: [
               Icon(Icons.radar_rounded),
               SizedBox(width: 10),
@@ -163,6 +163,7 @@ extension _LanCameraDiscoveryActions on _MultiCameraScreenState {
       final shouldScanQr = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: Text(selected.name),
           content: Text(selected.kind == LanCameraKind.uaiSentinela
               ? 'Transmissor Uai Sentinela anunciado na rede. Abra o QR no transmissor para parear com segurança.'
@@ -181,6 +182,7 @@ extension _LanCameraDiscoveryActions on _MultiCameraScreenState {
     if (selected.kind == LanCameraKind.network && gateway.isNotEmpty && selected.host == gateway) {
       final proceed = await showDialog<bool>(context: context,
         builder: (ctx) => AlertDialog(
+          scrollable: true,
           title: const Text('Gateway da rede'),
           content: const Text('Este IP é o roteador/gateway detectado pelo Android. Uma porta HTTP aberta não comprova a presença de câmera RTSP. Quer tentar cadastrar uma URL RTSP manualmente?'),
           actions: [

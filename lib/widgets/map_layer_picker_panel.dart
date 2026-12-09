@@ -1,3 +1,4 @@
+import '../core/uaisentinela_design.dart';
 import 'package:flutter/material.dart';
 
 import '../services/map_view_settings_service.dart';
@@ -121,9 +122,9 @@ class _MapLayerPickerPanelState extends State<MapLayerPickerPanel> {
     return ListTile(
       key: ValueKey('layer-choice-$keyName'),
       dense: true,
-      visualDensity: VisualDensity.compact,
+      minTileHeight: UaiSentinelaSpacing.touch,
       contentPadding: const EdgeInsets.symmetric(horizontal: 6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium)),
       selected: selected,
       selectedTileColor: colors.primaryContainer.withValues(alpha: 0.42),
       leading: leading ?? Icon(icon, size: 23),
@@ -233,7 +234,7 @@ class _MapLayerPickerPanelState extends State<MapLayerPickerPanel> {
     final colors = Theme.of(context).colorScheme;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 12, UaiSentinelaSpacing.md, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -288,7 +289,7 @@ class _MapLayerPickerPanelState extends State<MapLayerPickerPanel> {
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               decoration: BoxDecoration(
                 color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

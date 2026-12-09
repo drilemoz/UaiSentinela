@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -150,6 +151,7 @@ class _Esp32SettingsScreenState extends State<Esp32SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text('Remover ${module.name}?'),
         content: const Text(
           'O cadastro e a chave local serão removidos. O firmware do ESP32 não será apagado.',
@@ -174,8 +176,9 @@ class _Esp32SettingsScreenState extends State<Esp32SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Column(
+      appBar: UaiSentinelaModuleHeader(
+        title: 'ESP32',
+        titleContent: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('ESP32'),
@@ -869,8 +872,9 @@ class _Esp32SensorEmulatorScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Column(
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Emulador ESP32',
+        titleContent: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Emulador ESP32', style: TextStyle(fontWeight: FontWeight.w800)),

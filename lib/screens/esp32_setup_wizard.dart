@@ -1,3 +1,5 @@
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -362,13 +364,10 @@ class _Esp32SetupWizardState extends State<Esp32SetupWizard> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.close_rounded),
-          tooltip: 'Fechar',
-        ),
-        title: Text(_existing == null ? 'Conectar ESP32' : 'Configurar ESP32'),
+      appBar: UaiSentinelaModuleHeader(
+        allowImplicitBack: false,
+        onClose: () => Navigator.of(context).pop(),
+        title: _existing == null ? 'Conectar ESP32' : 'Configurar ESP32',
       ),
       body: SafeArea(
         top: false,
@@ -1046,7 +1045,7 @@ class _Esp32SetupWizardState extends State<Esp32SetupWizard> {
               final selected = _capabilities.contains(capability);
               final detected = reported.contains(capability);
               return Card(
-                margin: const EdgeInsets.only(bottom: 8),
+                margin: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm),
                 child: CheckboxListTile(
                   value: selected,
                   onChanged: (value) {

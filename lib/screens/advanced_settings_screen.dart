@@ -1,3 +1,5 @@
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -71,8 +73,7 @@ class _AdvancedSettingsScreenState extends State<AdvancedSettingsScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Avançado'),
+      appBar: UaiSentinelaModuleHeader(title: 'Avançado',
         actions: [
           IconButton(onPressed: _save, tooltip: 'Salvar', icon: const Icon(Icons.save_outlined)),
         ],
@@ -185,7 +186,7 @@ class _SettingSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(

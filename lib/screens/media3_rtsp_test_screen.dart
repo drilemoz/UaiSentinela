@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -181,7 +182,7 @@ class _Media3RtspTestScreenState extends State<Media3RtspTestScreen> {
     final scheme = Theme.of(context).colorScheme;
     final uri = Uri.tryParse(widget.url);
     return Scaffold(
-      appBar: AppBar(title: const Text('Teste RTSP · Media3')),
+      appBar: const UaiSentinelaModuleHeader(title: 'Teste RTSP · Media3'),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

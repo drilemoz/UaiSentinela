@@ -111,13 +111,14 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
                 if (!BatteryWatchService.requestStop(activity)) Toast.makeText(activity, "Parada não confirmada", Toast.LENGTH_SHORT).show()
                 renderWatch()
             } else {
-                AlertDialog.Builder(activity).setTitle("Monitorar bateria em segundo plano?")
+                val ui = LauncherSettingsUi(activity, design)
+                AlertDialog.Builder(ui.context).setTitle("Monitorar bateria em segundo plano?")
                     .setMessage("Mantém uma notificação visível e histórico privado neste aparelho, inclusive ao sair da HOME. Pode parar a qualquer momento. O Android poderá recuperar o serviço após interrupção involuntária.")
                     .setNegativeButton("Cancelar", null)
                     .setPositiveButton("Ativar") { _, _ ->
                         if (!BatteryWatchService.requestStart(activity)) Toast.makeText(activity, "Não foi possível iniciar. Confira Meu celular.", Toast.LENGTH_SHORT).show()
                         renderWatch()
-                    }.show()
+                    }.show().also(ui::style)
             }
         }
         fullModule.setOnClickListener { dialog.dismiss(); openDevice() }

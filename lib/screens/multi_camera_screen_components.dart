@@ -27,7 +27,7 @@ class _CentralHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -54,6 +54,7 @@ class _CentralHeader extends StatelessWidget {
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (dialogContext) => AlertDialog(
+                      scrollable: true,
                       title: const Text('Sobre as câmeras'),
                       content: const Text(
                         'Cada câmera é independente. Adicionar outra câmera não ativa contador. '
@@ -250,7 +251,7 @@ class _CameraCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -313,9 +314,9 @@ class _CameraCard extends StatelessWidget {
                         }
                       : null,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 38),
+                    minimumSize: const Size(0, UaiSentinelaSpacing.touch),
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: VisualDensity.standard,
                   ),
                   icon: const Icon(Icons.play_arrow_rounded, size: 17),
                   label: const Text(

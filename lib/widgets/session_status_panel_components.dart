@@ -37,6 +37,7 @@ class _VideoSummaryCard extends StatelessWidget {
               showModalBottomSheet<void>(
                 context: context,
                 showDragHandle: true,
+                useSafeArea: true,
                 isScrollControlled: true,
                 builder: (_) => FractionallySizedBox(
                   heightFactor: 0.78,

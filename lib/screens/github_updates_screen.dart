@@ -73,6 +73,7 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> with WidgetsB
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text('Baixar ${release.version}+${release.build}?'),
         content: Text(
           'O APK ${release.architectureLabel} (${_size(release.size)}) será baixado do GitHub em segundo plano e conferido por SHA-256. '

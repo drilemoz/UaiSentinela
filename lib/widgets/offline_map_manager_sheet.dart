@@ -37,6 +37,7 @@ Future<void> showOfflineMapManager(
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    useSafeArea: true,
     isScrollControlled: true,
     builder: (sheetContext) {
       final height = MediaQuery.sizeOf(sheetContext).height;
@@ -414,6 +415,7 @@ class _OfflineMapManagerSheetState extends State<_OfflineMapManagerSheet> {
                               final confirmed = await showDialog<bool>(
                                 context: dialogContext,
                                 builder: (confirmContext) => AlertDialog(
+                                  scrollable: true,
                                   title: const Text('Remover chave Stadia Maps?'),
                                   content: const Text('Downloads diretos deixarão de funcionar '
                                       'até que uma nova chave seja configurada. '
@@ -1181,6 +1183,7 @@ class _OfflineMapManagerSheetState extends State<_OfflineMapManagerSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Atualizar mapa offline?'),
         content: const Text(
           'O mapa antigo será preservado até o novo download ser validado. A atualização exige espaço temporário para os dois dentro do limite de 100 MB; se não houver, nada será apagado.',
@@ -1216,6 +1219,7 @@ class _OfflineMapManagerSheetState extends State<_OfflineMapManagerSheet> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Excluir mapa offline?'),
         content: Text('“${item.name}” será removido deste aparelho.'),
         actions: [

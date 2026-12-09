@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app/app.dart';
+import 'core/uaisentinela_design.dart';
 import 'screens/al_sync_qr_screen.dart';
 import 'services/app_orientation_service.dart';
 import 'services/appearance_settings_service.dart';
@@ -63,8 +64,8 @@ void alSyncQrMain() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.teal),
-    darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorSchemeSeed: Colors.teal),
+    theme: UaiSentinelaTheme.build(brightness: Brightness.light, seed: Colors.teal),
+    darkTheme: UaiSentinelaTheme.build(brightness: Brightness.dark, seed: Colors.teal),
     home: const AlSyncQrScreen(),
   ));
 }

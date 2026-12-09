@@ -1,3 +1,5 @@
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -37,6 +39,7 @@ class _PresetsScreenState extends State<PresetsScreen> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text('Aplicar ${preset.label}?'),
           content: Text('O preset ajustará sensibilidade, repetição, alertas e alguns recursos automáticos. Áreas, objetos escolhidos e fonte de vídeo serão preservados.'),
           actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Aplicar'))],
@@ -58,7 +61,7 @@ class _PresetsScreenState extends State<PresetsScreen> {
     if (profile == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final active = profile.settings.preset;
     return Scaffold(
-      appBar: AppBar(title: const Text('Presets de monitoramento')),
+      appBar: const UaiSentinelaModuleHeader(title: 'Presets de monitoramento'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
@@ -67,7 +70,7 @@ class _PresetsScreenState extends State<PresetsScreen> {
           ...MonitoringPreset.values.map((preset) {
             final selected = active == preset;
             return Card(
-              margin: const EdgeInsets.only(bottom: 9),
+              margin: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm),
               child: ListTile(
                 selected: selected,
                 onTap: () => unawaited(_apply(preset)),

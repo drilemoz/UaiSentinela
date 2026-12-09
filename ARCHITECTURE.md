@@ -1,4 +1,20 @@
-# Arquitetura — Uai Sentinela 1.0.594+594
+# Arquitetura — Uai Sentinela 1.0.597+597
+
+## 1.0.597+597 — Revisão visual final
+
+- Diálogos de confirmação e formulários finitos com rolagem para fontes ampliadas e telas pequenas.
+- Tema compartilhado também na entrada QR; popups, filtros e controles de câmera alinhados aos tokens visuais.
+- Editor de altura dos widgets externos com rolagem, preservando ações, dados e serviços.
+
+[Notas](RELEASE-1.0.597.md) · [Validação](VALIDATION-1.0.597.md)
+
+## 1.0.596+596 — Mapas, câmeras e revisão visual
+
+- Mapas e planejamento com cabeçalhos comuns, painéis e prévia de rota alinhados ao padrão visual.
+- Câmeras e monitoramento com cabeçalhos comuns, cartões e diálogos padronizados e lista adaptada à fonte ampliada.
+- Revisão de telas auxiliares, mantendo tela cheia, transmissão, rotas e correções anteriores.
+
+[Notas](RELEASE-1.0.596.md) · [Validação](VALIDATION-1.0.596.md)
 
 ## 1.0.594+594 — BuildFix APK 92
 

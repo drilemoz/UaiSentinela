@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/object_filter_catalog.dart';
+import '../core/uaisentinela_design.dart';
 
 Future<Set<String>?> showObjectFilterDialog({
   required BuildContext context,
@@ -49,7 +50,8 @@ Future<Set<String>?> showObjectFilterDialog({
         ];
 
         return AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: UaiSentinelaSpacing.lg),
           title: const Text('O que a IA deve detectar?'),
           content: SizedBox(
             width: 500,
@@ -66,13 +68,13 @@ Future<Set<String>?> showObjectFilterDialog({
                   final selected = selectedGroups.contains(item.key);
                   final scheme = Theme.of(context).colorScheme;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm),
                     child: Material(
                       color: selected
                           ? scheme.primary.withValues(alpha: 0.10)
                           : scheme.surface,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
                         side: BorderSide(
                           color: selected
                               ? scheme.primary.withValues(alpha: 0.55)
@@ -83,7 +85,7 @@ Future<Set<String>?> showObjectFilterDialog({
                       child: InkWell(
                         onTap: () => toggle(item.key),
                         child: Padding(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

@@ -66,6 +66,7 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Limpar arquivos antigos?'),
         content: const Text('Eventos e mídias antigos que excedem a política selecionada serão removidos. Essa ação não pode ser desfeita.'),
         actions: [
@@ -94,7 +95,7 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
     try {
       final path = await operation();
       if (!mounted) return;
-      showDialog<void>(context: context, builder: (_) => AlertDialog(title: Text(success), content: SelectableText(path), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))]));
+      showDialog<void>(context: context, builder: (_) => AlertDialog(scrollable: true, title: Text(success), content: SelectableText(path), actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))]));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Falha: $error')));
     } finally {
@@ -170,6 +171,7 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
     return await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Restaurar backup?'),
         content: const Text('As configurações presentes no arquivo substituirão as atuais. Aplicativos instalados, mídia e IDs de widgets externos não serão alterados.'),
         actions: [
@@ -245,7 +247,7 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
         children: [
-          Card(child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [const Icon(Icons.storage_rounded), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(StorageSizeFormatter.formatBytes(_usage!.mediaBytes), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), Text('${_usage!.files} arquivo(s) de histórico e mídia', style: Theme.of(context).textTheme.bodySmall)]))]))),
+          Card(child: Padding(padding: const EdgeInsets.all(UaiSentinelaSpacing.md), child: Row(children: [const Icon(Icons.storage_rounded), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(StorageSizeFormatter.formatBytes(_usage!.mediaBytes), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), Text('${_usage!.files} arquivo(s) de histórico e mídia', style: Theme.of(context).textTheme.bodySmall)]))]))),
           const SizedBox(height: UaiSentinelaSpacing.sm),
           const UaiSentinelaSectionHeading(title: 'Retenção e limpeza'),
           Card(child: SwitchListTile(value: _policy.autoCleanup, onChanged: (v) => setState(() => _policy = _policy.copyWith(autoCleanup: v)), title: const Text('Limpeza automática', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: const Text('Remove eventos antigos respeitando retenção e limite de espaço.'))),

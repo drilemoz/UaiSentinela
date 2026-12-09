@@ -666,7 +666,7 @@ extension _MonitorScreenMapExplorer on _MonitorScreenState {
   }
 
   Future<void> _confirmDeleteOfflinePoints(BuildContext context) async {
-    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(title: const Text('Excluir pacotes de pontos?'), content: const Text('Todos os pacotes de pontos offline serão removidos. Os mapas MBTiles não serão apagados.'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Excluir'))])) ?? false;
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(scrollable: true, title: const Text('Excluir pacotes de pontos?'), content: const Text('Todos os pacotes de pontos offline serão removidos. Os mapas MBTiles não serão apagados.'), actions: [TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Excluir'))])) ?? false;
     if (!confirmed) return;
     await _routeExplorer.clearOfflineResults();
   }

@@ -120,6 +120,7 @@ class _EventsScreenState extends State<EventsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Limpar histórico?'),
         content: const Text(
           'As detecções e seus registros visuais serão removidos. Os registros técnicos do Diagnóstico são separados.',

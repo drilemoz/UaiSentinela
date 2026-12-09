@@ -8,6 +8,7 @@ extension _EventsActions on _EventsScreenState {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Excluir este registro?'),
         content: const Text(
           'A detecção e seus arquivos de imagem ou vídeo serão apagados. Esta ação não pode ser desfeita.',
@@ -97,6 +98,7 @@ extension _EventsActions on _EventsScreenState {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: SingleChildScrollView(

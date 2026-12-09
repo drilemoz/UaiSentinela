@@ -83,6 +83,7 @@ class _GeminiMapSettingsScreenState extends State<GeminiMapSettingsScreen> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
+        scrollable: true,
         title: const Text('Remover chave Gemini?'),
         content: const Text('O UaiSentinela Maps continuará funcionando sem IA online.'),
         actions: [

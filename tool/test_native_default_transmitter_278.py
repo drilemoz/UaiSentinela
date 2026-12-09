@@ -21,7 +21,7 @@ class NativeTransmitterDefault278(unittest.TestCase):
 
     def test_keeps_private_qr_remote_rec_and_emergency_controls(self):
         s=read('lib/screens/native_transmitter_screen.dart')
-        for value in ("'Uai Sentinela · Transmissão'", "'Controles locais'",
+        for value in ("appBar: UaiSentinelaModuleHeader(", "title: 'Transmissão'", "'Controles locais'",
                       "'Parear dispositivo'", 'McrpAddress.parse(url)',
                       'NativeCameraTransmitterService.start()',
                       'NativeCameraTransmitterService.stop()',

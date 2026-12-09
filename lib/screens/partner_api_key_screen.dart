@@ -108,6 +108,7 @@ class _PartnerApiKeyScreenState extends State<PartnerApiKeyScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: Text('Remover chave $_title?'),
         content: const Text('A navegação e os serviços offline continuarão disponíveis.'),
         actions: [

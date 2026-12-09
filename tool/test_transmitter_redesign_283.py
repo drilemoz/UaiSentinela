@@ -9,7 +9,8 @@ class TransmitterRedesign283(unittest.TestCase):
     def test_qr_modal_and_private_protocol_preserved(self):
         ui = source('lib/screens/native_transmitter_screen.dart')
         mcrp = source('lib/services/mcrp_client.dart')
-        self.assertIn("'Uai Sentinela · Transmissão'", ui)
+        self.assertIn("appBar: UaiSentinelaModuleHeader(", ui)
+        self.assertIn("title: 'Transmissão'", ui)
         self.assertIn('Icons.qr_code_2_rounded', ui)
         self.assertIn('showDialog<void>(', ui)
         self.assertIn('QrImageView(', ui)

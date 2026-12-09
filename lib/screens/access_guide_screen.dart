@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -108,8 +109,9 @@ class _AccessGuideScreenState extends State<AccessGuideScreen> {
     final permissionsReady = (camera?.granted ?? false);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Column(
+      appBar: const UaiSentinelaModuleHeader(
+        title: 'Acesso inicial',
+        titleContent: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Acesso inicial', style: TextStyle(fontWeight: FontWeight.w800)),

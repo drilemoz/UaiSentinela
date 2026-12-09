@@ -1,4 +1,16 @@
-# Validação Uai Sentinela 1.0.594+594
+# Validação Uai Sentinela 1.0.597+597
+
+## 1.0.597+597 — Revisão visual final
+
+[Validação detalhada](VALIDATION-1.0.597.md)
+
+## 1.0.596+596 — Mapas, câmeras e revisão visual
+
+- Mapas e planejamento com cabeçalhos comuns, painéis e prévia de rota alinhados ao padrão visual.
+- Câmeras e monitoramento com cabeçalhos comuns, cartões e diálogos padronizados e lista adaptada à fonte ampliada.
+- Revisão de telas auxiliares, mantendo tela cheia, transmissão, rotas e correções anteriores.
+
+[Notas](RELEASE-1.0.596.md) · [Validação](VALIDATION-1.0.596.md)
 
 ## 1.0.594+594 — BuildFix APK 92
 

@@ -1,3 +1,5 @@
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -71,9 +73,10 @@ class _LaunchModeScreenState extends State<LaunchModeScreen> {
     final scheme = Theme.of(context).colorScheme;
     final selected = _selected;
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: widget.manualReview,
-        title: const Column(
+      appBar: UaiSentinelaModuleHeader(
+        allowImplicitBack: widget.manualReview,
+        title: 'Escolha o modo',
+        titleContent: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Escolha o modo', style: TextStyle(fontWeight: FontWeight.w900)),
@@ -178,7 +181,7 @@ class _LaunchModeCard extends StatelessWidget {
           ? scheme.primaryContainer.withValues(alpha: 0.55)
           : scheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
         side: BorderSide(
           color: selected
               ? scheme.primary.withValues(alpha: 0.55)
@@ -187,7 +190,7 @@ class _LaunchModeCard extends StatelessWidget {
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
         onTap: busy ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),

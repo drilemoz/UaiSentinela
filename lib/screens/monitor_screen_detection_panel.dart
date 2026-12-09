@@ -98,7 +98,7 @@ extension _MonitorDetectionPanel on _MonitorScreenState {
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
             border: Border.all(color: scheme.outline.withValues(alpha: 0.16)),
           ),
           child: Column(
@@ -215,7 +215,7 @@ class _LiveDetectionMetric extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
         border: Border.all(color: tint.withValues(alpha: 0.22)),
       ),
       child: Column(

@@ -1,3 +1,4 @@
+import '../widgets/uaisentinela_ui.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -152,6 +153,7 @@ class _AudioSettingsScreenState extends State<AudioSettingsScreen> {
           builder: (dialogContext) => PopScope(
             canPop: false,
             child: AlertDialog(
+              scrollable: true,
               icon: const Icon(Icons.mic_rounded, size: 34),
               title: const Text('Gravando áudio'),
               content: Column(
@@ -214,6 +216,7 @@ class _AudioSettingsScreenState extends State<AudioSettingsScreen> {
     final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
+            scrollable: true,
             title: const Text('Restaurar todos os áudios?'),
             content: Text('Isso removerá ${_overrides.length} áudio(s) personalizado(s) e voltará aos padrões do Uai Sentinela.'),
             actions: [
@@ -243,8 +246,9 @@ class _AudioSettingsScreenState extends State<AudioSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Column(
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Áudios e voz',
+        titleContent: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Áudios e voz', style: TextStyle(fontWeight: FontWeight.w800)),

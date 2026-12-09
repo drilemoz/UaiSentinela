@@ -187,6 +187,7 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
       final open = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: Text(service.readyToInstall
               ? 'Atualização pronta: ${release.version}+${release.build}'
               : 'Atualização disponível: ${release.version}+${release.build}'),
@@ -469,6 +470,7 @@ class _PermissionReminderHostState extends State<_PermissionReminderHost> {
     final review = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Permissão pendente'),
         content: Text(
           'O acesso a ${missing.join(' e ')} está desativado. Algumas funções podem não abrir até você revisar essa permissão.',

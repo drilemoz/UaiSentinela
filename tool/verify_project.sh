@@ -9,6 +9,8 @@ python3 tool/check_startup_news_420.py
 python3 -m unittest -q tool.test_startup_news_420
 python3 -m unittest -q tool.test_visual_modules_593
 python3 -m unittest -q tool.test_build92_storage_lint_594
+python3 -m unittest -q tool.test_visual_maps_cameras_596
+python3 -m unittest -q tool.test_visual_review_597
 # Native launcher regression contracts.
 python3 -m unittest discover -s tool -p "test_launcher_*.py" -q
 # Logical sources for legacy grep checks; actual files stay modular.
@@ -3265,7 +3267,8 @@ grep -q "imageAsset: 'assets/images/modes/remote.png'" lib/screens/home_screen_r
 grep -q "imageAsset: 'assets/images/modes/esp32.png'" lib/screens/home_screen_redesign.dart || fail 'Home nao usa o asset ESP32.'
 grep -q "'Veículos'" lib/screens/events_screen.dart || fail 'Historico nao usa rotulo Veiculos corrigido.'
 grep -q "child: Text('Duas câmeras')" lib/screens/multi_camera_screen_components.dart || fail 'Acao de segunda camera nao foi preservada no menu.'
-grep -q 'minimumSize: const Size(0, 38)' lib/screens/multi_camera_screen_components.dart || fail 'Botao Monitorar compacto ausente.'
+grep -Fq 'minimumSize: const Size(0, UaiSentinelaSpacing.touch)' lib/screens/multi_camera_screen_components.dart || fail 'Botao Monitorar sem area de toque padronizada.'
+grep -Fq "'Monitorar'" lib/screens/multi_camera_screen_components.dart || fail 'Botao Monitorar ausente.'
 
 # Voz configuravel + qualidade Bike - 1.0.118
 grep -Fq '## 1.0.118+118' CHANGELOG.md || fail 'CHANGELOG nao documenta 1.0.118.'
