@@ -8,6 +8,7 @@ python3 tool/check_ci_contract.py
 python3 tool/check_startup_news_420.py
 python3 -m unittest -q tool.test_startup_news_420
 python3 -m unittest -q tool.test_visual_modules_593
+python3 -m unittest -q tool.test_build92_storage_lint_594
 # Native launcher regression contracts.
 python3 -m unittest discover -s tool -p "test_launcher_*.py" -q
 # Logical sources for legacy grep checks; actual files stay modular.

@@ -1,3 +1,10 @@
+## 1.0.594+594 — BuildFix APK 92
+
+- Corrige a condição de erro da tela de armazenamento e backup, mantendo a análise estática estrita.
+- Fila visual permanece em 80%; nenhuma etapa nova ou mudança funcional.
+
+[Notas](RELEASE-1.0.594.md) · [Validação](VALIDATION-1.0.594.md)
+
 ## 1.0.593+593 — APIs, armazenamento, diagnóstico e histórico (592–593)
 
 - APIs, uso de dados, armazenamento e backups com cabeçalhos comuns, ações agrupadas e confirmação de limpeza manual.

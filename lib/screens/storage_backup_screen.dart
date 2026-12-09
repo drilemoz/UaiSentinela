@@ -219,16 +219,18 @@ class _StorageBackupScreenState extends State<StorageBackupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loadFailed) return Scaffold(
-      appBar: const UaiSentinelaModuleHeader(title: 'Armazenamento e backup'),
-      body: SafeArea(child: Center(child: SingleChildScrollView(
-        padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Não foi possível consultar o armazenamento.'),
-          TextButton(onPressed: _load, child: const Text('Tentar novamente')),
-        ]),
-      ))),
-    );
+    if (_loadFailed) {
+      return Scaffold(
+        appBar: const UaiSentinelaModuleHeader(title: 'Armazenamento e backup'),
+        body: SafeArea(child: Center(child: SingleChildScrollView(
+          padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Não foi possível consultar o armazenamento.'),
+            TextButton(onPressed: _load, child: const Text('Tentar novamente')),
+          ]),
+        ))),
+      );
+    }
     if (_profile == null || _usage == null) return const Scaffold(appBar: UaiSentinelaModuleHeader(title: 'Armazenamento e backup'), body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       appBar: const UaiSentinelaModuleHeader(

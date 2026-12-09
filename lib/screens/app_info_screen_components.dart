@@ -78,9 +78,17 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release594 = _ReleaseCard(
+          version: '1.0.594',
+          current: true,
+          changes: [
+            'Corrige a condição de erro da tela de armazenamento e backup, mantendo a análise estática estrita.',
+          ],
+        );
+
 const _release593 = _ReleaseCard(
           version: '1.0.593',
-          current: true,
+          current: false,
           changes: [
             'APIs, uso de dados, armazenamento e backups com cabeçalhos comuns, ações agrupadas e confirmação de limpeza manual.',
             'Diagnóstico, histórico, galeria e estatísticas com rolagem e filtros adaptáveis, preservando relatórios e dados.',
