@@ -216,7 +216,7 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
         val help = action("?").apply { contentDescription = "Como conectar e compartilhar" }
         val advanced = action("Avançado ▾")
         val technical = label("", 13f, design.muted).apply { setTextIsSelectable(true) }
-        val closeButton = action("Fechar")
+        val closeButton = LauncherHeaderIcons.button(ui, design, LauncherHeaderIcons.Kind.CLOSE, "Fechar sincronização") { dialog?.dismiss() }
         var status = "Nenhuma consulta nesta abertura."
         var running = false
         var authenticated = false
@@ -233,9 +233,9 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
         val reports = card().apply {
             addView(section("Enviar agora", info("Envio manual", "Escolha as categorias e confirme. Localização e aplicativos exigem revisão a cada envio. Um relatório novo remove as categorias omitidas no servidor.")))
             addView(lastSync)
-            addView(syncNow)
-            addView(sendReport)
+            addView(row(syncNow, sendReport))
             addView(row(checkServer, diagnose))
+            addView(View(ui).apply { setBackgroundColor(design.border) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(12); bottomMargin = dp(8) })
             addView(section("Sincronização automática", info("Sincronização automática", "Somente dados técnicos autorizados, com launcher visível e internet validada. Localização e aplicativos são sempre manuais. Omitir dados ou histórico em um novo relatório remove os registros correspondentes do servidor.")))
             addView(periodicSummary); addView(row(configurePeriodic, stopPeriodic))
         }
@@ -246,11 +246,16 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
         val layout = column().apply {
             background = design.shape(ui, design.background, 20, false)
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            addView(section("AL Sistemas", help)); addView(label("Central de sincronização", 13f, design.muted))
+            addView(LinearLayout(ui).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(label("AL Sistemas", 20f).apply { setTypeface(null, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(help, LinearLayout.LayoutParams(dp(48), dp(48)))
+                addView(closeButton, LinearLayout.LayoutParams(dp(48), dp(48)))
+            })
+            addView(label("Central de sincronização", 13f, design.muted))
             addCard(this, card().apply { addView(connection); addView(content) })
             addCard(this, setup); addCard(this, reports)
             addCard(this, card().apply { addView(advanced); addView(advancedContent) })
-            addView(closeButton)
         }
         val scroll = ScrollView(ui).apply { addView(layout); isFillViewport = true }
         val sheet = AlertDialog.Builder(ui).setView(scroll).create()

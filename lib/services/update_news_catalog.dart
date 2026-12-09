@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.581', build: 581);
+      AppBuildVersion(version: '1.0.583', build: 583);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.581', build: 581),
+      version: AppBuildVersion(version: '1.0.583', build: 583),
       changes: <String>[
-        'Central de atualizações com versão instalada e disponível, progresso, histórico de releases reais e acesso à descrição oficial.',
-        'Download automático opcional, desligado por padrão, com agendamento persistente do Android, rede e espaço verificados e instalação manual.',
+        'Central do relógio com atualização do clima no cabeçalho do cartão, bateria e AL Sistemas acessíveis pelo cartão inteiro e estado local de sincronização.',
+        'Central de energia com barra de carga, métricas reais, autonomia, avisos, monitoramento e atalhos de histórico, testes e economia.',
       ],
     ),
   ]);

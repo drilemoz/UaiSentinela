@@ -11,7 +11,7 @@ class Launcher409(unittest.TestCase):
         self.assertEqual(s.count('BatteryReader.snapshot(this)'), 1)
     def test_no_extra_timer_or_flutter(self):
         s = (NATIVE/'LauncherEnergyDialog.kt').read_text()
-        for marker in ('ScrollView(activity)', 'setNeutralButton("Atualizar", null)'): 
+        for marker in ('ScrollView(activity)', 'LauncherHeaderIcons.Kind.REFRESH'): 
             self.assertIn(marker,s)
         for marker in ('Handler(', 'startService(', 'FlutterActivity', 'BatteryReader.snapshot'):
             self.assertNotIn(marker,s)

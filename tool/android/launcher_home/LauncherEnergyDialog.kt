@@ -2,6 +2,11 @@ package alsistemas.uaisentinela.launcher
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.drawable.ColorDrawable
+import android.content.res.ColorStateList
+import android.view.Gravity
+import android.widget.ProgressBar
 import android.widget.Toast
 import alsistemas.uaisentinela.meucelular.BatteryWatchService
 import android.widget.LinearLayout
@@ -13,44 +18,81 @@ import android.text.format.DateFormat
 import java.util.Date
 
 /** Uses the HOME telemetry tick. User actions control the existing battery service; no second timer. */
-internal class LauncherEnergyDialog(private val activity: Activity, private val design: LauncherDesign, private val refresh: () -> Unit, openSettings: () -> Unit, private val openDevice: () -> Unit) {
+internal class LauncherEnergyDialog(private val activity: Activity, private val design: LauncherDesign, private val refresh: () -> Unit, private val openSettings: () -> Unit, private val openDevice: () -> Unit) {
     private fun dp(n: Int) = LauncherDesign.dp(activity, n)
-    private val body = LinearLayout(activity).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(20), dp(8), dp(20), dp(16))
-    }
+    private fun column() = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private fun row() = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
     private fun label(size: Float, color: Int) = TextView(activity).apply {
-        textSize = size
-        setTextColor(color)
-        setPadding(0, dp(5), 0, dp(5))
-        body.addView(this, LinearLayout.LayoutParams(-1, -2))
+        textSize = size; setTextColor(color); setPadding(0, dp(4), 0, dp(4))
     }
-    private val heading = label(28f, design.primary).apply { setTypeface(typeface, Typeface.BOLD) }
-    private val rows = List(10) { label(15f, design.text) }
-    private val warning = label(13f, design.muted)
+    private val body = column().apply { setPadding(dp(16), dp(12), dp(16), dp(20)); setBackgroundColor(design.background) }
+    private fun card(title: String) = column().apply {
+        background = design.shape(activity, radius = 20, outlined = false)
+        setPadding(dp(14), dp(10), dp(14), dp(12))
+        if (title.isNotEmpty()) addView(label(13f, design.muted).apply { text = title })
+        body.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+    }
+    private fun action(value: String) = TextView(activity).apply {
+        text = value; textSize = 14f; setTextColor(design.primary); gravity = Gravity.CENTER
+        minHeight = dp(48); setPadding(dp(8), dp(8), dp(8), dp(8)); isFocusable = true
+        background = design.interactive(activity, design.surface, 12, true)
+    }
+    private val heading = label(36f, design.primary).apply { setTypeface(typeface, Typeface.BOLD) }
+    private val status = label(15f, design.text)
+    private val estimate = label(15f, design.text)
+    private val progress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+        max = 100; progressTintList = ColorStateList.valueOf(design.green)
+        visibility = View.GONE
+    }
+    private val metrics = linkedMapOf<String, TextView>()
+    private val detail = label(13f, design.muted)
+    private val warning = label(13f, design.text)
     private val diagnostic = label(12f, design.muted)
-    private val note = label(12f, design.muted).apply {
-        text = "A potência é líquida no terminal da bateria, não a produção do painel solar. A previsão varia conforme o consumo."
-    }
     private val updated = label(12f, design.muted)
     private val watchState = label(14f, design.text)
-    private val watchAction = android.widget.Button(activity).apply {
-        setAllCaps(false)
-        body.addView(this, LinearLayout.LayoutParams(-1, -2))
+    private val watchAction = action("Ativar monitoramento")
+    private val fullModule = action("Abrir Meu celular · histórico e testes")
+    val dialog = Dialog(activity).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
+    init {
+        body.addView(row().apply {
+            addView(label(20f, design.text).apply { text = "Energia do celular" }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(LauncherHeaderIcons.button(activity, design, LauncherHeaderIcons.Kind.REFRESH, "Atualizar leitura", refresh), LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(LauncherHeaderIcons.button(activity, design, LauncherHeaderIcons.Kind.CLOSE, "Fechar energia") { dialog.dismiss() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        })
+        card("Bateria").apply {
+            addView(heading); addView(progress, LinearLayout.LayoutParams(-1, dp(8)))
+            addView(status); addView(estimate); addView(updated)
+        }
+        fun metricRow(vararg keys: String) {
+            body.addView(row().apply {
+                keys.forEachIndexed { i, key ->
+                    addView(column().apply {
+                        background = design.shape(activity, radius = 16, outlined = false)
+                        setPadding(dp(12), dp(12), dp(12), dp(12))
+                        addView(label(12f, design.muted).apply { text = key })
+                        addView(label(19f, design.text).apply { text = "—"; metrics[key] = this })
+                    }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(8) })
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        metricRow("Corrente líquida", "Temperatura")
+        metricRow("Tensão", "Potência líquida da bateria")
+        card("Leitura e avisos").apply {
+            addView(detail); addView(warning); addView(diagnostic)
+            addView(label(12f, design.muted).apply {
+                text = "A potência é líquida no terminal da bateria, não a produção do painel solar. A previsão varia conforme o consumo."
+            })
+        }
+        card("Monitoramento").apply { addView(watchState); addView(watchAction) }
+        card("Ações").apply {
+            addView(fullModule)
+            addView(action("Economia de energia").apply { setOnClickListener { dialog.dismiss(); openSettings() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        dialog.setContentView(ScrollView(activity).apply { isFillViewport = true; addView(body) })
     }
-    private val fullModule = android.widget.Button(activity).apply {
-        text = "Abrir Meu celular — histórico e testes"
-        setAllCaps(false)
-        body.addView(this, LinearLayout.LayoutParams(-1, -2))
-    }
-    val dialog: AlertDialog = AlertDialog.Builder(activity).setTitle("Energia do celular")
-        .setView(ScrollView(activity).apply { addView(body) })
-        .setPositiveButton("Fechar", null)
-        .setNeutralButton("Atualizar", null)
-        .setNegativeButton("Economia de energia") { _, _ -> openSettings() }
-        .create()
     fun show() {
         dialog.show()
+        dialog.window?.apply { setBackgroundDrawable(ColorDrawable(design.background)); setLayout(-1, -1) }
         renderWatch()
         watchAction.setOnClickListener {
             val state = BatteryWatchService.status(activity)
@@ -70,7 +112,6 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
             }
         }
         fullModule.setOnClickListener { dialog.dismiss(); openDevice() }
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { refresh() }
     }
     private fun renderWatch() {
         val state = BatteryWatchService.status(activity)
@@ -96,7 +137,13 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
         renderWatch()
         heading.text = reading.percent?.let { "$it%" } ?: "Sem leitura"
         heading.setTextColor(if ((reading.current ?: 0.0) > 0) design.green else design.primary)
-        rows.zip(reading.details).forEach { (view, item) -> view.text = "${item.first}: ${item.second}" }
+        progress.visibility = if (reading.percent == null) View.GONE else View.VISIBLE
+        reading.percent?.let { progress.progress = it }
+        status.text = reading.chargeStatus
+        estimate.text = reading.estimate
+        val values = reading.details.toMap()
+        metrics.forEach { (key, view) -> view.text = values[key] ?: "Indisponível" }
+        detail.text = listOf("Estado Android", "Alimentação", "Fluxo", "Origem da corrente").joinToString("\n") { "$it: ${values[it] ?: "Indisponível"}" }
         diagnostic.text = reading.sensorDiagnostic.orEmpty()
         diagnostic.visibility = if (reading.sensorDiagnostic == null) View.GONE else View.VISIBLE
         warning.text = reading.warning.orEmpty()

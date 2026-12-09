@@ -78,9 +78,18 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release583 = _ReleaseCard(
+          version: '1.0.583',
+          current: true,
+          changes: [
+            'Central do relógio com atualização do clima no cabeçalho do cartão, bateria e AL Sistemas acessíveis pelo cartão inteiro e estado local de sincronização.',
+            'Central de energia com barra de carga, métricas reais, autonomia, avisos, monitoramento e atalhos de histórico, testes e economia.',
+          ],
+        );
+
 const _release581 = _ReleaseCard(
           version: '1.0.581',
-          current: true,
+          current: false,
           changes: [
             'Central de atualizações com versão instalada e disponível, progresso, histórico de releases reais e acesso à descrição oficial.',
             'Download automático opcional, desligado por padrão, com agendamento persistente do Android, rede e espaço verificados e instalação manual.',

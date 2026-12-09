@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/map_weather.dart';
-import '../widgets/compact_action_style.dart';
+import '../modules/meu_celular/meu_celular_screen.dart';
 import '../modules/meu_celular/battery_snapshot.dart';
 import '../modules/meu_celular/battery_snapshot_reader.dart';
 import '../services/location_tracking_service.dart';
@@ -155,17 +155,38 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     return '${weekdays[value.weekday - 1]}, ${value.day} de ${months[value.month - 1]} de ${value.year}';
   }
 
-  Widget _section(String title, List<Widget> children) => Card(
+  Widget _section(String title, List<Widget> children, {
+    Widget? trailing, VoidCallback? onTap,
+  }) => Card(
     margin: const EdgeInsets.only(bottom: 8),
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 6),
-        ...children,
-      ]),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+            if (trailing != null) trailing,
+            if (onTap != null) const Icon(Icons.chevron_right),
+          ]),
+          const SizedBox(height: 6),
+          ...children,
+        ]),
+      ),
     ),
   );
+
+  Future<void> _openSync() async {
+    try {
+      await _launcher.invokeMethod<bool>('openAlSystems');
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Central AL Sistemas indisponível')));
+      }
+    }
+  }
 
   Widget _weatherCard(BuildContext context) {
     final snapshot = _weather.snapshot;
@@ -205,9 +226,11 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
       if (cached != null && cachedTemperature != null && (!_weatherReady || temp == null))
         Text('Última localização consultada: ${cachedTemperature.toStringAsFixed(1)} °C · cache de ${_dateTime(cached.updatedAt)}'),
       if (_weatherNotice != null) Text(_weatherNotice!),
-      TextButton.icon(style: compactActionStyle, onPressed: _weatherBusy ? null : () => _refreshWeather(requestPermission: true),
-        icon: const Icon(Icons.refresh), label: const Text('Atualizar previsão')),
-    ]);
+    ], trailing: IconButton(
+      tooltip: 'Atualizar previsão',
+      onPressed: _weatherBusy ? null : () => _refreshWeather(requestPermission: true),
+      icon: const Icon(Icons.refresh),
+    ));
   }
 
   @override
@@ -216,6 +239,7 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     final percent = battery?.percent;
     final temperature = battery?.temperatureC;
     final current = battery?.currentMa;
+    final sampledAt = battery?.sampledAt;
     final confirmed = DateTime.tryParse(_sync?['confirmedAt']?.toString() ?? '');
     final time = _time(_now);
     return Scaffold(
@@ -232,18 +256,17 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
           Text(battery?.estimateLabel ?? 'Autonomia indisponível'),
           if (temperature != null) Text('Temperatura: ${temperature.toStringAsFixed(1)} °C'),
           if (current != null) Text('${battery?.direction ?? 'Corrente'}: ${current.toStringAsFixed(0)} mA'),
-        ]),
+          if (sampledAt != null) Text('Leitura: ${_dateTime(sampledAt)}'),
+        ], onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(builder: (_) => const MeuCelularScreen()),
+        )),
         _section('AL Sistemas', [
           Text(_sync?['status']?.toString() ?? 'Estado indisponível'),
           if (_sync?['network'] != null) Text(_sync!['network'].toString()),
           Text('Última sincronização confirmada: ${confirmed == null ? 'não registrada' : _dateTime(confirmed)}'),
           if (_sync?['pending'] == true) const Text('Envio pendente'),
           const Text('Estado local; não confirma uma conexão ativa ao servidor.'),
-          TextButton.icon(style: compactActionStyle, onPressed: () async {
-            try { await _launcher.invokeMethod<bool>('openAlSystems'); }
-            catch (_) { if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Central AL Sistemas indisponível'))); }
-          }, icon: const Icon(Icons.sync), label: const Text('Abrir AL Sistemas')),
-        ]),
+        ], onTap: _openSync),
       ]),
     );
   }

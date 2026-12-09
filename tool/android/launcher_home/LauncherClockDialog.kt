@@ -13,27 +13,31 @@ import java.util.Locale
 
 /** Native foreground panel. Reuses the HOME's weather and battery refresh loops. */
 internal class LauncherClockDialog(private val activity: Activity, private val design: LauncherDesign,
-    private val refresh: () -> Unit, private val openMaps: () -> Unit,
+    private val refresh: () -> Unit,
     private val openEnergy: () -> Unit, private val openSync: () -> Unit) {
-    val dialog = Dialog(activity)
+    val dialog = Dialog(activity).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
     private fun dp(n: Int) = LauncherDesign.dp(activity, n)
     private fun column() = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     private fun row() = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
     private fun text(value: String, size: Float = 14f, color: Int = design.text) = TextView(activity).apply {
         this.text = value; textSize = size; setTextColor(color)
     }
-    private fun action(value: String, callback: () -> Unit) = text(value, 14f, design.primary).apply {
-        gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(12), 0, dp(12), 0)
-        background = design.interactive(activity, design.raised, 18, false)
-        isFocusable = true; setOnClickListener { callback() }
+    private fun icon(kind: LauncherHeaderIcons.Kind, description: String, callback: () -> Unit) =
+        LauncherHeaderIcons.button(activity, design, kind, description, callback)
+    private fun LinearLayout.openCard(description: String, callback: () -> Unit) {
+        background = design.interactive(activity, design.surface, 24, false)
+        isFocusable = true; contentDescription = description
+        setOnClickListener { callback() }
     }
     private val root = column().apply { setPadding(dp(16), dp(12), dp(16), dp(20)); setBackgroundColor(design.background) }
     private fun card(title: String): LinearLayout = column().apply {
         background = design.shape(activity, radius = 24, outlined = false)
         setPadding(dp(16), dp(14), dp(16), dp(14))
-        addView(text(title, 15f, design.muted))
+        if (title.isNotEmpty()) addView(text(title, 15f, design.muted))
         root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
+    private lateinit var weatherRefresh: ImageButton
+    private lateinit var weatherState: TextView
     private lateinit var weatherTitle: TextView
     private lateinit var weatherDetail: TextView
     private lateinit var hours: LinearLayout
@@ -49,8 +53,8 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
     private var weatherRendered = false
     init {
         root.addView(row().apply {
-            addView(action("‹ Voltar") { dialog.dismiss() })
-            addView(text("Relógio", 20f).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(text("Relógio", 20f), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(icon(LauncherHeaderIcons.Kind.CLOSE, "Fechar relógio") { dialog.dismiss() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         })
         root.addView(TextClock(activity).apply {
             format12Hour = "h:mm:ss a"; format24Hour = "HH:mm:ss"; textSize = 48f
@@ -61,13 +65,18 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
             format12Hour = "EEEE, d 'de' MMMM"; format24Hour = format12Hour
             gravity = Gravity.CENTER; textSize = 15f; setTextColor(design.muted)
         })
-        card("Previsão do tempo").apply {
+        card("").apply {
+            addView(row().apply {
+                addView(text("Previsão do tempo", 15f, design.muted), LinearLayout.LayoutParams(0, -2, 1f))
+                weatherRefresh = icon(LauncherHeaderIcons.Kind.REFRESH, "Atualizar previsão", refresh)
+                addView(weatherRefresh, LinearLayout.LayoutParams(dp(48), dp(48)))
+            })
+            weatherState = text("Consultando cache…", 12f, design.muted).also { addView(it) }
             weatherTitle = text("Consultando cache…", 30f).also { addView(it) }
             weatherDetail = text("Última localização consultada", 12f, design.muted).also { addView(it) }
             hours = row()
             addView(HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false; addView(hours) }, LinearLayout.LayoutParams(-1, -2))
-            addView(action("↻ Atualizar previsão", refresh))
-            addView(action("Abrir Mapas · localização e provedor") { dialog.dismiss(); openMaps() })
+
         }
         card("Bateria").apply {
             addView(row().apply {
@@ -92,12 +101,12 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
                 metric("Temperatura") { energyTemperature = it }
                 metric("Potência líquida") { energyPower = it }
             })
-            addView(action("Detalhes de energia  ›") { dialog.dismiss(); openEnergy() })
+            openCard("Abrir detalhes da bateria") { dialog.dismiss(); openEnergy() }
         }
         card("AL Sistemas").apply {
             sync = text("Consultando vínculo local…", 14f).also { addView(it) }
             addView(text("Estado local, sem confirmar conexão ativa.", 11f, design.muted))
-            addView(action("Abrir AL Sistemas  ›") { dialog.dismiss(); openSync() })
+            openCard("Abrir central de sincronização AL Sistemas") { dialog.dismiss(); openSync() }
         }
         dialog.setContentView(ScrollView(activity).apply { isFillViewport = true; addView(root) })
     }
@@ -121,13 +130,19 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
         energyPower.text = reading.powerLabel
         energyEstimate.text = reading.estimate
     }
+    fun renderWeatherBusy(busy: Boolean) {
+        weatherRefresh.isEnabled = !busy
+        weatherRefresh.alpha = if (busy) 0.45f else 1f
+        weatherState.text = if (busy) "Consultando previsão…" else if (lastWeather == null) "Sem previsão disponível" else "Último cache disponível"
+    }
     fun renderSync(value: String) { sync.text = value.removePrefix("AL Sistemas\n") }
     fun renderWeather(snapshot: LauncherWeatherSnapshot?) {
+        if (weatherRefresh.isEnabled) weatherState.text = if (snapshot == null) "Sem previsão disponível" else "Último cache disponível"
         val same = weatherRendered && lastWeather == snapshot
         if (same && snapshot == null) return
         weatherRendered = true; lastWeather = snapshot
         if (!same) hours.removeAllViews()
-        if (snapshot == null) { weatherTitle.text = "Clima indisponível"; weatherDetail.text = "Consulte a localização e a previsão em Mapas."; return }
+        if (snapshot == null) { weatherTitle.text = "Clima indisponível"; weatherDetail.text = "Sem cache disponível. Consulte a localização no módulo Mapas e tente atualizar."; return }
         val fmt = SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR"))
         weatherTitle.text = "${LauncherWeatherPolicy.condition(snapshot.code)} ${String.format(Locale("pt", "BR"), "%.1f", snapshot.temperature)} °C"
         weatherDetail.text = "${LauncherWeatherPolicy.description(snapshot.code)} · Cache · ${fmt.format(Date(snapshot.updated))}" + if (LauncherWeatherPolicy.stale(snapshot.updated, System.currentTimeMillis())) " · desatualizado" else ""

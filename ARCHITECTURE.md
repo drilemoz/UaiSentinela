@@ -1,4 +1,11 @@
-# Arquitetura — Uai Sentinela 1.0.581+581
+# Arquitetura — Uai Sentinela 1.0.583+583
+
+## 1.0.583+583 — Relógio, sincronização e energia (582–583)
+
+- Central do relógio com atualização do clima no cabeçalho do cartão, bateria e AL Sistemas acessíveis pelo cartão inteiro e estado local de sincronização.
+- Central de energia com barra de carga, métricas reais, autonomia, avisos, monitoramento e atalhos de histórico, testes e economia.
+
+[Notas](RELEASE-1.0.583.md) · [Validação](VALIDATION-1.0.583.md)
 
 ## 1.0.581+581 — Central de atualizações e download opcional (580–581)
 

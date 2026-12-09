@@ -97,6 +97,7 @@ class LauncherActivity : Activity() {
         handler.removeCallbacks(weatherTick)
         val ticket = ++weatherGeneration
         val includeSync = clockDialog != null
+        clockDialog?.renderWeatherBusy(true)
         fun publish(value: String, snapshot: LauncherWeatherSnapshot?, sync: String?) {
             handler.post {
                 if (active && !isDestroyed && ticket == weatherGeneration && weatherVisible()) {
@@ -121,6 +122,7 @@ class LauncherActivity : Activity() {
                 handler.post {
                     if (ticket == weatherGeneration && !isDestroyed) {
                         weatherTask = null
+                        clockDialog?.renderWeatherBusy(false)
                         if (active && weatherVisible()) {
                             if (!includeSync && clockDialog != null) handler.post(weatherTick)
                             else handler.postDelayed(weatherTick, 60_000L)
@@ -2766,8 +2768,9 @@ class LauncherActivity : Activity() {
             if (weatherTask != null) Toast.makeText(this, "Previsão em atualização", Toast.LENGTH_SHORT).show()
             else { refreshHomeWeather(force = true); Toast.makeText(this, "Consultando previsão; respeita o intervalo de tentativas", Toast.LENGTH_SHORT).show() }
         },
-            { openModule(LauncherModule.MAPS) }, { showEnergy() }, { syncCenter.show() })
+            { showEnergy() }, { syncCenter.show() })
         clockDialog = panel
+        panel.renderWeatherBusy(weatherTask != null)
         lastClockWeather?.takeIf { LauncherWeatherPolicy.usable(it.updated, System.currentTimeMillis()) }?.let { panel.renderWeather(it) }
         lastClockSync?.let { panel.renderSync(it) }
         panel.dialog.setOnDismissListener {

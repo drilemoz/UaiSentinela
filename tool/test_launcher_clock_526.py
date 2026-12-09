@@ -13,5 +13,5 @@ class Clock526(unittest.TestCase):
     def test_cache_and_horizontal_panel(self):
         w=(L/'LauncherWeatherCache.kt').read_text(); p=(L/'LauncherClockDialog.kt').read_text()
         for x in ('hourlyForecast','LauncherWeatherPolicy.usable(updated, now)','sortedBy { it.time }.take(6)','retryDue(lastAttempt, elapsed)'): self.assertIn(x,w)
-        for x in ('TextClock(activity)','HorizontalScrollView(activity)','renderWeather(snapshot','openMaps()','openSync()'): self.assertIn(x,p)
+        for x in ('TextClock(activity)','HorizontalScrollView(activity)','renderWeather(snapshot','LauncherHeaderIcons.Kind.REFRESH','openSync()'): self.assertIn(x,p)
         self.assertNotIn('MainActivity',p)
