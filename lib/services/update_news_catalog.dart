@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.583', build: 583);
+      AppBuildVersion(version: '1.0.584', build: 584);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.583', build: 583),
+      version: AppBuildVersion(version: '1.0.584', build: 584),
       changes: <String>[
-        'Central do relógio com atualização do clima no cabeçalho do cartão, bateria e AL Sistemas acessíveis pelo cartão inteiro e estado local de sincronização.',
-        'Central de energia com barra de carga, métricas reais, autonomia, avisos, monitoramento e atalhos de histórico, testes e economia.',
+        'Correção da análise estática na central do relógio, mantendo os cartões e o comportamento da versão anterior.',
+        'Teste de regressão para a inclusão opcional do botão no cabeçalho, sem relaxar as verificações do workflow.',
       ],
     ),
   ]);

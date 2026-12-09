@@ -20,6 +20,13 @@ class Dashboard583(unittest.TestCase):
         for x in ('trailing: IconButton(', "tooltip: 'Atualizar previsão'", 'onPressed: _weatherBusy ? null', 'onTap: () => Navigator.of(context).push<void>', 'const MeuCelularScreen()', 'onTap: _openSync', 'confirmedAt', 'pending', 'cached.updatedAt'):
             self.assertIn(x,s)
         self.assertNotIn('TextButton.icon',s)
+    def test_optional_header_widget_uses_null_aware_element(self):
+        # Build 88: --fatal-infos rejects the old redundant null check.
+        s=(R/'lib/screens/clock_dashboard_screen.dart').read_text()
+        self.assertIn('Widget? trailing',s)
+        self.assertRegex(s,r'(?m)^\s*\?trailing,\s*$')
+        self.assertNotIn('if (trailing != null) trailing,',s)
+        self.assertIn('if (onTap != null) const Icon(Icons.chevron_right)',s)
     def test_energy_real_values_and_actions(self):
         s=(L/'LauncherEnergyDialog.kt').read_text()
         for x in ('reading.percent?.let { progress.progress = it }', 'reading.chargeStatus', 'reading.estimate', 'reading.details.toMap()', 'metricRow("Corrente líquida", "Temperatura")', 'metricRow("Tensão", "Potência líquida da bateria")', 'reading.warning', 'reading.sensorDiagnostic', 'DateFormat.getTimeFormat', 'LauncherHeaderIcons.Kind.CLOSE', 'LauncherHeaderIcons.Kind.REFRESH', 'dialog.dismiss(); openDevice()', 'dialog.dismiss(); openSettings()', 'não a produção do painel solar'):

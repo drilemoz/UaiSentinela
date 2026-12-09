@@ -1,3 +1,10 @@
+## 1.0.584+584 — Correção do build 88
+
+- Correção da análise estática na central do relógio, mantendo os cartões e o comportamento da versão anterior.
+- Teste de regressão para a inclusão opcional do botão no cabeçalho, sem relaxar as verificações do workflow.
+
+[Notas](RELEASE-1.0.584.md) · [Validação](VALIDATION-1.0.584.md)
+
 ## 1.0.583+583 — Relógio, sincronização e energia (582–583)
 
 - Central do relógio com atualização do clima no cabeçalho do cartão, bateria e AL Sistemas acessíveis pelo cartão inteiro e estado local de sincronização.
