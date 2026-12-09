@@ -32,7 +32,8 @@ internal class LauncherPhysicalPressRouter<T : Any>(
             MotionEvent.ACTION_UP -> {
                 cancelHold()
                 if (candidate != null) {
-                    val current = refreshAppPress(candidate, event.rawX, event.rawY)
+                    iconGesture.move(event.rawX, event.rawY, slop)
+                    val current = if (iconGesture.wasMoved) null else refreshAppPress(candidate, event.rawX, event.rawY)
                     when (iconGesture.release(event.rawX, event.rawY, event.eventTime, slop,
                         ViewConfiguration.getLongPressTimeout().toLong(), current != null)) {
                         LauncherIconGesture.Release.TAP -> {

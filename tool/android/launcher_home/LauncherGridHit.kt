@@ -31,6 +31,31 @@ internal object LauncherGridHit {
         return appAt(position)?.takeIf { it.component == bound }
     }
 
+    /** Revalidate the binding captured at DOWN without relying on a second hit-test or
+     * on GridView's transient firstVisiblePosition during a layout pass. */
+    fun matchesPress(grid: GridView, tile: View, position: Int, component: ComponentName,
+                     appAt: (Int) -> LauncherApp?): Boolean {
+        val bound = tile as? LauncherGridTile ?: return false
+        return position >= 0 && grid.indexOfChild(tile) >= 0 && tile.isShown &&
+            bound.boundPosition == position && bound.boundComponent == component && bound.boundFolderId == null &&
+            appAt(position)?.component == component
+    }
+
+    /** A re-created cell must be the unique rendered binding of the original slot/component. */
+    fun resolvePress(grid: GridView, position: Int, component: ComponentName,
+                     appAt: (Int) -> LauncherApp?): Pair<LauncherApp, View>? {
+        if (!grid.isShown || position < 0) return null
+        val app = appAt(position)?.takeIf { it.component == component } ?: return null
+        var matched: View? = null
+        for (index in 0 until grid.childCount) {
+            val tile = grid.getChildAt(index)
+            if (!matchesPress(grid, tile, position, component, appAt)) continue
+            if (matched != null) return null
+            matched = tile
+        }
+        return matched?.let { app to it }
+    }
+
     fun find(grid: GridView, point: LauncherDropGeometry, appAt: (Int) -> LauncherApp?): Pair<LauncherApp, View>? {
         // Match the platform's touch hit test first: child visibility rectangles can be
         // clipped at the first/last visible row even while GridView accepts the touch.

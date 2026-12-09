@@ -5,7 +5,7 @@ L=R/'tool/android/launcher_home'
 class Workspace484(unittest.TestCase):
     def test_menu_or_drag(self):
         a=(L/'LauncherActivity.kt').read_text()
-        for marker in ('queueAppPress(tile, it)', 'LauncherWorkspaceInteraction.pressDecision(valid', 'Press.DRAG', 'Press.MENU', 'MotionEvent.ACTION_CANCEL', 'LauncherGridHit.boundApp(grid, press.tile, adapter::getItem)', 'if (press.drawer) beginDrawerDrag(tile, it)'):
+        for marker in ('queueAppPress(tile, it)', 'LauncherWorkspaceInteraction.pressDecision(valid', 'Press.DRAG', 'Press.MENU', 'MotionEvent.ACTION_CANCEL', 'LauncherGridHit.matchesPress(grid, press.tile, press.position, press.app.component, adapter::getItem)', 'if (press.drawer) beginDrawerDrag(tile, it)'):
             self.assertIn(marker,a)
         self.assertIn('showAppActions(press.app, press.tile)',a)
         self.assertIn('onLongPress = { row ->', (L/'LauncherFolderDialogs.kt').read_text())

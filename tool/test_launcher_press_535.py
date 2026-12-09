@@ -19,7 +19,7 @@ class Press535(unittest.TestCase):
         clear = self.s.split("private fun clearAppPress()")[1].split("private fun queueAppPress")[0]
         self.assertIn("contextPopup.dismissPreview()", clear)
         self.assertIn("preview?.dismiss()", (L/"LauncherContextPopup.kt").read_text())
-        route = self.s.split("pendingAppPress?.let { press ->")[1].split("// Preserve ACTION_DOWN coordinates")[0]
+        route = self.s.split("pendingAppPress?.let { original ->")[1].split("// Preserve ACTION_DOWN coordinates")[0]
         self.assertLess(route.index("clearAppPress()"), route.index("beginDrawerDrag(tile, it)"))
         self.assertIn("beginDirectWorkspaceDrag(tile, it)", route)
         self.assertIn("showAppActions(press.app, press.tile)", route)
@@ -27,7 +27,8 @@ class Press535(unittest.TestCase):
     def test_no_grid_rebinding_during_touch_or_menu(self):
         pre = self.s.split("private val drawerGeometryPreDraw")[1].split("private var drawerPageSize")[0]
         self.assertIn("gridPressPoint != null || pendingAppPress != null || localDrag != null || appActionsPopup != null", pre)
-        self.assertIn("grid.indexOfChild(press.tile) >= 0", self.s)
+        self.assertIn("LauncherGridHit.matchesPress(grid, press.tile, press.position, press.app.component", self.s)
+        self.assertIn("grid.indexOfChild(tile) >= 0", (L/"LauncherGridHit.kt").read_text())
         self.assertIn("!organizing && localDrag == null", self.s)
 
     def test_menu_stays_in_window(self):

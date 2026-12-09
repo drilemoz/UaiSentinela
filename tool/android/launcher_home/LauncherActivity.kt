@@ -214,7 +214,7 @@ class LauncherActivity : Activity() {
         get() = dragController.current
         set(value) { dragController.current = value }
     private val workspaceFolderHover get() = dragController.folderHover
-    private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float, val area: Area = if (drawer) Area.DRAWER else Area.FAVORITES)
+    private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float, val area: Area = if (drawer) Area.DRAWER else Area.FAVORITES, val position: Int = (tile as? LauncherGridTile)?.boundPosition ?: -1)
     private var gridPressPoint: Pair<Float, Float>? = null
     private var gridPressMoved = false
     private var gridScrollState = android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE
@@ -236,8 +236,10 @@ class LauncherActivity : Activity() {
         }
     }
     private val appPressMenu = Runnable {
-        val press = pendingAppPress
+        val original = pendingAppPress
+        val press = original?.let { if (validAppPress(it)) it else refreshAppPress(it, it.x, it.y) }
         if (press != null && validAppPress(press)) {
+            pendingAppPress = press
             // Keep the original pointer stream alive in the Activity. The preview is
             // non-touchable, so a later move can still become a local drag.
             gestureStart = null
@@ -245,7 +247,7 @@ class LauncherActivity : Activity() {
             trace(TraceEvent.MENU_PREVIEW)
             showAppActions(press.app, press.tile, preview = true)
         } else {
-            if (press != null) trace(TraceEvent.PRESS_TARGET_LOST)
+            if (original != null) trace(TraceEvent.PRESS_TARGET_LOST)
             clearAppPress()
         }
     }
@@ -1775,21 +1777,34 @@ class LauncherActivity : Activity() {
 
     private fun iconAt(x: Int, y: Int) = dockIconAt(x, y) ?: gridIconAt(x, y)
 
+    private fun pressContextValid(press: PendingAppPress): Boolean =
+        active && loaded && !isDestroyed && press.drawer == drawer && press.page == favorites.page() &&
+            press.app.component in appsByComponent && localDrag == null
+
     private fun validAppPress(press: PendingAppPress): Boolean =
-        active && !isDestroyed && press.drawer == drawer && press.page == favorites.page() &&
-            press.tile.isAttachedToWindow && press.app.component in appsByComponent && localDrag == null &&
+        pressContextValid(press) && press.tile.isAttachedToWindow && press.tile.isShown &&
             (if (press.area == Area.DOCK) {
                 !drawer && press.tile.parent === dockRow && press.tile.tag == press.app.component && press.app.component in dock.components()
-            } else grid.indexOfChild(press.tile) >= 0 &&
-                LauncherGridHit.boundApp(grid, press.tile, adapter::getItem)?.component == press.app.component)
+            } else grid.isShown && LauncherGridHit.matchesPress(grid, press.tile, press.position, press.app.component, adapter::getItem))
 
-    /** A layout pass may replace the tile, but must never change the app selected at DOWN. */
+    /** Physical DOWN owns its component/slot; coordinates classify motion, not a second app selection. */
     private fun refreshAppPress(press: PendingAppPress, x: Float, y: Float): PendingAppPress? {
-        if (press.drawer != drawer || press.page != favorites.page()) return null
-        val hit = iconAt(x.toInt(), y.toInt()) ?: return null
-        val area = if (hit.second.parent === dockRow) Area.DOCK else if (drawer) Area.DRAWER else Area.FAVORITES
-        if (area != press.area || hit.first.component != press.app.component) return null
-        return press.copy(app = hit.first, tile = hit.second).takeIf(::validAppPress)
+        if (!pressContextValid(press)) { trace(TraceEvent.PRESS_CONTEXT_INVALID); return null }
+        if (validAppPress(press)) {
+            // The old coordinate lookup is now diagnostic only, never a veto of a valid anchor.
+            val hit = iconAt(x.toInt(), y.toInt())
+            if (hit == null || hit.first.component != press.app.component || hit.second !== press.tile) trace(TraceEvent.PRESS_ANCHOR_REUSED)
+            return press
+        }
+        val hit = if (press.area == Area.DOCK) dockIconAt(x.toInt(), y.toInt()) else
+            LauncherGridHit.resolvePress(grid, press.position, press.app.component, adapter::getItem)
+        if (hit == null || hit.first.component != press.app.component) {
+            trace(if (press.area == Area.DOCK) TraceEvent.PRESS_DOCK_INVALID else TraceEvent.PRESS_SLOT_INVALID)
+            return null
+        }
+        val resolved = press.copy(app = hit.first, tile = hit.second).takeIf(::validAppPress)
+        trace(if (resolved != null) TraceEvent.PRESS_ANCHOR_REBOUND else TraceEvent.PRESS_BINDING_INVALID)
+        return resolved
     }
 
     private fun cancelGridTouch() {
@@ -1881,8 +1896,10 @@ class LauncherActivity : Activity() {
             }
         }
         if (pendingAppPress == null && physicalPress.route(event, !drawer)) return true
-        pendingAppPress?.let { press ->
+        pendingAppPress?.let { original ->
+            val press = if (validAppPress(original)) original else refreshAppPress(original, original.x, original.y) ?: original
             val valid = validAppPress(press)
+            if (valid) pendingAppPress = press
             if (!valid) trace(TraceEvent.PRESS_TARGET_LOST)
             val decision = LauncherWorkspaceInteraction.pressDecision(valid, event.actionMasked == MotionEvent.ACTION_MOVE,
                 event.actionMasked == MotionEvent.ACTION_UP, event.actionMasked == MotionEvent.ACTION_CANCEL ||
