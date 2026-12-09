@@ -94,9 +94,11 @@ internal object LauncherApps {
         require(app.module == null) { "Módulo interno não é aplicativo Android" }
         val service = context.getSystemService(android.content.pm.LauncherApps::class.java)
         if (service != null) {
+            LauncherInteractionTrace.record(LauncherInteractionHistory.Event.OPEN_SERVICE)
             alsistemas.uaisentinela.AppDiagnostics.launcherStage("externalLaunchService")
             service.startMainActivity(app.component, android.os.Process.myUserHandle(), null, null)
         } else {
+            LauncherInteractionTrace.record(LauncherInteractionHistory.Event.OPEN_DIRECT)
             alsistemas.uaisentinela.AppDiagnostics.launcherStage("externalLaunchFallback")
             context.startActivity(Intent.makeMainActivity(app.component))
         }

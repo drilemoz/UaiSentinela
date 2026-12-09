@@ -1,0 +1,36 @@
+package alsistemas.uaisentinela.launcher
+import java.util.ArrayDeque
+
+/** Process-local, bounded interaction history. No app IDs, coordinates or exception messages. */
+internal class LauncherInteractionHistory(private val capacity: Int = 80, private val clock: () -> Long = System::currentTimeMillis) {
+    enum class Surface { HOME, DRAWER, DOCK, FOLDER, NONE }
+    enum class Event {
+        DOWN_APP, DOWN_OTHER, UP, CANCEL, INTERRUPTED,
+        GRID_CLICK_APP, GRID_CLICK_EMPTY, DOCK_CLICK, FOLDER_CLICK, FOLDER_MISSING,
+        GRID_LONG_CLICK, FALLBACK_HOLD, PRESS_REJECTED, MENU_PREVIEW,
+        PRESS_DRAG, PRESS_MENU, PRESS_CANCEL, SWIPE, CONSUMED, CLOCK_EDIT,
+        OPEN_REQUEST, OPEN_INTERNAL, OPEN_INACTIVE, OPEN_DUPLICATE,
+        OPEN_SERVICE, OPEN_DIRECT, OPEN_DISPATCHED, OPEN_FAILED
+    }
+    private data class Entry(val sequence: Long, val time: Long, val surface: Surface, val event: Event)
+    private val entries = ArrayDeque<Entry>()
+    private var sequence = 0L
+    init { require(capacity > 0) }
+    @Synchronized fun record(event: Event, surface: Surface = Surface.NONE) {
+        if (entries.size == capacity) entries.removeFirst()
+        entries.addLast(Entry(++sequence, clock(), surface, event))
+    }
+    @Synchronized fun snapshot(): String = buildString {
+        append("\nINTERAÇÕES DO LAUNCHER (até $capacity eventos, somente memória)\n")
+        if (entries.isEmpty()) append("Nenhuma interação registrada nesta sessão do processo.\n")
+        for (entry in entries) append("#${entry.sequence} ${entry.time} ${entry.surface} ${entry.event}\n")
+        append("UP não garante clique; OPEN_DISPATCHED não confirma que o app permaneceu aberto.\n")
+    }
+}
+
+internal object LauncherInteractionTrace {
+    private val history = LauncherInteractionHistory()
+    fun record(event: LauncherInteractionHistory.Event, surface: LauncherInteractionHistory.Surface = LauncherInteractionHistory.Surface.NONE) =
+        history.record(event, surface)
+    fun snapshot() = history.snapshot()
+}

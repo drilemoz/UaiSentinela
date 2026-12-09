@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.535', build: 535);
+      AppBuildVersion(version: '1.0.536', build: 536);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.535', build: 535),
+      version: AppBuildVersion(version: '1.0.536', build: 536),
       changes: <String>[
-        'Toque prolongado com prévia não interativa do menu; movimento continua disponível até soltar.',
-        'Arrastar da gaveta e na HOME sem precisar ativar o modo de organização; proteção contra rolagem e gestos concorrentes.',
+        'Diagnóstico de toques, menus, gestos e abertura de aplicativos no relatório TXT local.',
+        'Registro limitado em memória, sem nomes de aplicativos ou coordenadas; início da separação da lógica de gestos.',
       ],
     ),
   ]);

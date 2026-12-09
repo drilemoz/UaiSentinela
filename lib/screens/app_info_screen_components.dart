@@ -78,9 +78,18 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release536 = _ReleaseCard(
+          version: '1.0.536',
+          current: true,
+          changes: [
+            'Diagnóstico de toques, menus, gestos e abertura de aplicativos no relatório TXT local.',
+            'Registro limitado em memória, sem nomes de aplicativos ou coordenadas; início da separação da lógica de gestos.',
+          ],
+        );
+
 const _release535 = _ReleaseCard(
           version: '1.0.535',
-          current: true,
+          current: false,
           changes: [
             'Toque prolongado com prévia não interativa do menu; movimento continua disponível até soltar.',
             'Arrastar da gaveta e na HOME sem precisar ativar o modo de organização; proteção contra rolagem e gestos concorrentes.',

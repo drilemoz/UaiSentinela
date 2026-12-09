@@ -1,4 +1,11 @@
-**Versão atual:** `1.0.535+535`
+**Versão atual:** `1.0.536+536`
+
+## 1.0.536+536 — Diagnóstico de interações do launcher
+
+- Diagnóstico de toques, menus, gestos e abertura de aplicativos no relatório TXT local.
+- Registro limitado em memória, sem nomes de aplicativos ou coordenadas; início da separação da lógica de gestos.
+
+[Notas](RELEASE-1.0.536.md) · [Validação](VALIDATION-1.0.536.md)
 
 ## 1.0.535+535 — Menu e arraste direto na HOME
 

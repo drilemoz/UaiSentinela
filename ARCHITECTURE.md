@@ -1,4 +1,13 @@
-# Arquitetura — Uai Sentinela 1.0.535+535
+# Arquitetura — Uai Sentinela 1.0.536+536
+
+## 1.0.536+536 — Diagnóstico de interações do launcher
+
+- Diagnóstico de toques, menus, gestos e abertura de aplicativos no relatório TXT local.
+- Registro limitado em memória, sem nomes de aplicativos ou coordenadas; início da separação da lógica de gestos.
+
+[Notas](RELEASE-1.0.536.md) · [Validação](VALIDATION-1.0.536.md)
+
+A classe `LauncherInteractionHistory` contém o histórico limitado e testável em JVM; `LauncherInteractionTrace` compartilha-o no processo. A Activity observa eventos separadamente de `routeTouchEvent`, mantendo os caminhos de gestos anteriores. `LauncherDiagnostics` inclui o snapshot no relatório local.
 
 ## 1.0.535+535 — Menu e arraste direto na HOME
 

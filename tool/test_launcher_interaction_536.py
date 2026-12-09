@@ -1,0 +1,37 @@
+import unittest
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]
+L = ROOT / 'tool/android/launcher_home'
+A = ROOT / 'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
+
+class Interaction536(unittest.TestCase):
+    def test_mirrors(self):
+        for name in ('LauncherInteractionTrace.kt','LauncherActivity.kt','LauncherDiagnostics.kt','LauncherApps.kt'):
+            self.assertEqual((L/name).read_bytes(), (A/name).read_bytes())
+
+    def test_observer_is_separate(self):
+        s = (L/'LauncherActivity.kt').read_text()
+        observer = s.split('private fun observeInteraction(')[1].split('override fun dispatchTouchEvent')[0]
+        for marker in ('ACTION_DOWN','ACTION_UP','ACTION_CANCEL','DOWN_APP','DOWN_OTHER'):
+            self.assertIn(marker, observer)
+        for marker in ('super.dispatchTouchEvent','showDrawer(','launchApp(','postDelayed','ACTION_CANCEL,'):
+            self.assertNotIn(marker, observer)
+        self.assertIn('return try { routeTouchEvent(event) } finally', s)
+
+    def test_launch_and_click_distinguished(self):
+        s = (L/'LauncherActivity.kt').read_text()
+        for marker in ('GRID_CLICK_APP','GRID_CLICK_EMPTY','DOCK_CLICK','FOLDER_CLICK','OPEN_REQUEST','OPEN_INACTIVE','OPEN_DUPLICATE','OPEN_DISPATCHED','OPEN_FAILED','PRESS_DRAG','PRESS_MENU','SWIPE'):
+            self.assertIn('TraceEvent.'+marker,s)
+        a = (L/'LauncherApps.kt').read_text()
+        self.assertIn('Event.OPEN_SERVICE',a)
+        self.assertIn('Event.OPEN_DIRECT',a)
+
+    def test_export_and_privacy(self):
+        d = (L/'LauncherDiagnostics.kt').read_text()
+        self.assertIn('val interactions = LauncherInteractionTrace.snapshot()',d)
+        self.assertIn('header + interactions + format',d)
+        trace = (L/'LauncherInteractionTrace.kt').read_text()
+        for marker in ('capacity: Int = 80','entries.removeFirst()','@Synchronized','UP não garante clique'):
+            self.assertIn(marker,trace)
+        for marker in ('ComponentName','SharedPreferences','Log.','rawX','rawY'):
+            self.assertNotIn(marker,trace)

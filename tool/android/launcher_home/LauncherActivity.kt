@@ -1,5 +1,8 @@
 package alsistemas.uaisentinela.launcher
 
+import alsistemas.uaisentinela.launcher.LauncherInteractionHistory.Event as TraceEvent
+import alsistemas.uaisentinela.launcher.LauncherInteractionHistory.Surface as TraceSurface
+
 import android.app.Activity
 import android.app.AlertDialog
 import android.net.Uri
@@ -205,6 +208,7 @@ class LauncherActivity : Activity() {
     private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float)
     private var gridPressPoint: Pair<Float, Float>? = null
     private var gridPressMoved = false
+    private var traceTouchSurface: TraceSurface? = null
     private var pendingAppPress: PendingAppPress? = null
     private var appActionsPopup: android.widget.PopupWindow? = null
     private var heldAppMenu: android.widget.PopupWindow? = null
@@ -213,6 +217,7 @@ class LauncherActivity : Activity() {
         val press = fallbackPress
         fallbackPress = null
         if (press != null && pendingAppPress == null && validAppPress(press)) {
+            trace(TraceEvent.FALLBACK_HOLD)
             queueAppPress(press.tile, press.app)
         }
     }
@@ -224,6 +229,7 @@ class LauncherActivity : Activity() {
             // non-touchable, so a later move can still become a local drag.
             gestureStart = null
             cancelGridTouch()
+            trace(TraceEvent.MENU_PREVIEW)
             showAppActions(press.app, press.tile, preview = true)
         } else clearAppPress()
     }
@@ -536,6 +542,7 @@ class LauncherActivity : Activity() {
 
     override fun onPause() {
         resetDrawerMotion()
+        finishTraceTouch(TraceEvent.INTERRUPTED)
         saveDrawerPosition()
         stopHomeWeather()
         clearAppPress()
@@ -931,6 +938,7 @@ class LauncherActivity : Activity() {
             adapter = this@LauncherActivity.adapter
             setOnItemClickListener { _, _, position, _ ->
                 val app = this@LauncherActivity.adapter.getItem(position)
+                trace(if (app != null) TraceEvent.GRID_CLICK_APP else TraceEvent.GRID_CLICK_EMPTY, gridTraceSurface())
                 if (app != null) {
                     if (organizing) showAppActions(app, grid.getChildAt(position - grid.firstVisiblePosition)) else {
                         if (drawer) showDrawer(false)
@@ -939,6 +947,7 @@ class LauncherActivity : Activity() {
                 } else if (organizing && appearance.desktop && !drawer) chooseCellApp(this@LauncherActivity.adapter.logicalPosition(position))
             }
             setOnItemLongClickListener { _, tile, position, _ ->
+                trace(TraceEvent.GRID_LONG_CLICK, gridTraceSurface())
                 this@LauncherActivity.adapter.getItem(position)?.let {
                     if (drawer && appearance.desktop && getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) queueAppPress(tile, it)
                     else if (appearance.desktop && !drawer && loaded &&
@@ -1957,6 +1966,7 @@ class LauncherActivity : Activity() {
         fallbackPress = null
         if (pendingAppPress?.app?.component == app.component) return
         val point = gridPressPoint
+        if (gridPressMoved) trace(TraceEvent.PRESS_REJECTED)
         if (gridPressMoved) return
         gestureStart = null
         if (point == null || !loaded) { showAppActions(app, tile); return }
@@ -1990,9 +2000,50 @@ class LauncherActivity : Activity() {
         grid.jumpDrawablesToCurrentState()
     }
 
+    private fun gridTraceSurface() = if (drawer) TraceSurface.DRAWER else TraceSurface.HOME
+
+    private fun trace(event: TraceEvent, surface: TraceSurface = traceTouchSurface ?: TraceSurface.NONE) =
+        LauncherInteractionTrace.record(event, surface)
+
+    private fun finishTraceTouch(event: TraceEvent) {
+        traceTouchSurface?.let { trace(event, it) }
+        traceTouchSurface = null
+    }
+
+    /** Observation only: does not intercept, consume, reschedule or synthesize touch events. */
+    private fun observeInteraction(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                finishTraceTouch(TraceEvent.INTERRUPTED)
+                val x = event.rawX.toInt(); val y = event.rawY.toInt()
+                val bounds = android.graphics.Rect()
+                if (::grid.isInitialized && grid.isShown && grid.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
+                    traceTouchSurface = gridTraceSurface()
+                    val location = IntArray(2).also { grid.getLocationOnScreen(it) }
+                    val position = grid.pointToPosition(x - location[0], y - location[1])
+                    val hit = position >= 0 && position < adapter.count && adapter.getItem(position) != null
+                    trace(if (hit) TraceEvent.DOWN_APP else TraceEvent.DOWN_OTHER)
+                } else if (::dockRow.isInitialized && dockRow.isShown && dockRow.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
+                    traceTouchSurface = TraceSurface.DOCK
+                    trace(TraceEvent.DOWN_OTHER)
+                }
+            }
+            MotionEvent.ACTION_UP -> traceTouchSurface?.let { trace(TraceEvent.UP, it) }
+            MotionEvent.ACTION_CANCEL -> traceTouchSurface?.let { trace(TraceEvent.CANCEL, it) }
+        }
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        observeInteraction(event)
+        return try { routeTouchEvent(event) } finally {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) traceTouchSurface = null
+        }
+    }
+
+    private fun routeTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN && localDrag == null) resetDrawerMotion()
         if (clockEdit != null) {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN && traceTouchSurface != null) trace(TraceEvent.CLOCK_EDIT)
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                 val bounds = android.graphics.Rect()
                 clockEditTouch = clockSurface.getGlobalVisibleRect(bounds) && bounds.contains(event.rawX.toInt(), event.rawY.toInt())
@@ -2052,6 +2103,11 @@ class LauncherActivity : Activity() {
                     event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_UP,
                 event.rawX - press.x, event.rawY - press.y, ViewConfiguration.get(this).scaledTouchSlop.toFloat())
             if (decision != LauncherWorkspaceInteraction.Press.WAIT) {
+                trace(when (decision) {
+                    LauncherWorkspaceInteraction.Press.DRAG -> TraceEvent.PRESS_DRAG
+                    LauncherWorkspaceInteraction.Press.MENU -> TraceEvent.PRESS_MENU
+                    else -> TraceEvent.PRESS_CANCEL
+                })
                 clearAppPress(); gestureStart = null
                 if (decision == LauncherWorkspaceInteraction.Press.DRAG) {
                     val it = press.app
@@ -2087,6 +2143,7 @@ class LauncherActivity : Activity() {
             if (event.actionMasked == MotionEvent.ACTION_CANCEL) clearGridPressedState()
         }
         if (gestureConsumed) {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) trace(TraceEvent.CONSUMED)
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) gestureConsumed = false
             return true
         }
@@ -2113,6 +2170,7 @@ class LauncherActivity : Activity() {
                             grid.canScrollVertically(-1), grid.canScrollVertically(1))
                         verticalLoopEdge = 0
                         if (target != null) {
+                            trace(TraceEvent.SWIPE)
                             val cancel = MotionEvent.obtain(event)
                             cancel.action = MotionEvent.ACTION_CANCEL
                             super.dispatchTouchEvent(cancel); cancel.recycle()
@@ -2133,6 +2191,7 @@ class LauncherActivity : Activity() {
                         else -> false
                     }
                     if (!scroll && action != HomeAction.NONE) {
+                        trace(TraceEvent.SWIPE)
                         val cancel = MotionEvent.obtain(event)
                         cancel.action = MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(cancel)
@@ -2246,7 +2305,10 @@ class LauncherActivity : Activity() {
                     }, LinearLayout.LayoutParams(-1, iconHeight))
                     if (appearance.dockLabels) addView(dockCaption(app.label), LinearLayout.LayoutParams(-1, -2))
                     tag = app.component
-                    setOnClickListener { if (organizing) showAppActions(app) else launchApp(app) }
+                    setOnClickListener {
+                        trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
+                        if (organizing) showAppActions(app) else launchApp(app)
+                    }
                     setOnLongClickListener {
                         if (organizing) beginOrganizationDrag(this, app, Area.DOCK) else showAppActions(app, this)
                         true
@@ -2595,6 +2657,7 @@ class LauncherActivity : Activity() {
         LauncherAppNamesDialog.showItems(this, design, folderItems(folder), folder.name, "Organizar", { manageFolder(id) },
             onLongPress = { row -> row.component?.let { appsByComponent[it] }?.let { showAppActions(it) } }, backgroundOpacity = appearance.folderOpacity, folderGrid = asGrid) { row ->
             val app = row.component?.let { appsByComponent[it] }
+            trace(if (app != null) TraceEvent.FOLDER_CLICK else TraceEvent.FOLDER_MISSING, TraceSurface.FOLDER)
             if (app != null) launchApp(app)
             else Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
         }
@@ -3247,6 +3310,8 @@ class LauncherActivity : Activity() {
     }
     private fun launchApp(app: LauncherApp) {
         AppDiagnostics.launcherStage("launchApp")
+        trace(TraceEvent.OPEN_REQUEST)
+        if (app.module != null || app.component.packageName == packageName) trace(TraceEvent.OPEN_INTERNAL)
         app.module?.let { openCatalogEntry(it); return }
         if (app.component == ComponentName(this, LauncherActivity::class.java)) showLauncherSettings()
         else if (app.component == ComponentName(this, MainActivity::class.java)) openSentinela()
@@ -3254,18 +3319,22 @@ class LauncherActivity : Activity() {
     }
 
     private fun launchExternalApp(app: LauncherApp) {
-        if (!active || isFinishing || isDestroyed) return
+        if (!active || isFinishing || isDestroyed) { trace(TraceEvent.OPEN_INACTIVE); return }
         val now = SystemClock.elapsedRealtime()
-        if (lastExternalLaunchComponent == app.component && lastExternalLaunchAt?.let { now - it < 600L } == true) return
+        if (lastExternalLaunchComponent == app.component && lastExternalLaunchAt?.let { now - it < 600L } == true) {
+            trace(TraceEvent.OPEN_DUPLICATE); return
+        }
         lastExternalLaunchAt = now
         lastExternalLaunchComponent = app.component
         try {
             LauncherApps.start(this, app)
             // A successful dispatch is not proof that the target stayed alive.
             AppDiagnostics.launcherStage("externalLaunchDispatched")
+            trace(TraceEvent.OPEN_DISPATCHED)
         } catch (error: Exception) {
             lastExternalLaunchAt = null
             lastExternalLaunchComponent = null
+            trace(TraceEvent.OPEN_FAILED)
             AppDiagnostics.launcherFailure("externalLaunch", error)
             Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
         }

@@ -93,11 +93,12 @@ internal class LauncherDiagnostics(private val activity: Activity) {
             "Activity HOME: raiz da tarefa=${activity.isTaskRoot}, foco=${activity.hasWindowFocus()}\n" +
             "Papel HOME: ${currentRole ?: role ?: "indisponível"}\n" +
             "HOME resolvido: ${if (currentHome != null) (currentHome.packageName == activity.packageName && currentHome.name == LauncherActivity::class.java.name).toString() else if (resolvedKnown) "$resolvedSelf (última consulta)" else "indisponível"}\n"
+        val interactions = LauncherInteractionTrace.snapshot()
         AppDiagnostics.report { raw ->
             if (!live()) return@report
             worker.execute {
-                val text = runCatching { header + format(JSONObject(raw)) }
-                    .getOrDefault(header + "\nHistórico indisponível. Tente novamente.")
+                val text = runCatching { header + interactions + format(JSONObject(raw)) }
+                    .getOrDefault(header + interactions + "\nHistórico indisponível. Tente novamente.")
                 activity.runOnUiThread { if (live()) callback(text) }
             }
         }
