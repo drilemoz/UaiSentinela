@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.544', build: 544);
+      AppBuildVersion(version: '1.0.545', build: 545);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.544', build: 544),
+      version: AppBuildVersion(version: '1.0.545', build: 545),
       changes: <String>[
-        'Pastas com controlador independente, validação dos atalhos e remoção direta pelo menu contextual.',
-        'Gestos da HOME e dock toleram pequenos movimentos; diagnóstico distingue motivos de rejeição. Cache de pesquisa liberado em segundo plano e seletores com orçamento de ícones limitado.',
+        'Consolidação dos gestos: coordenadas compartilhadas para toques e arrastes, cancelamento seguro de soltura deslocada e diagnóstico consistente da área.',
+        'Refatoração do estado visual pressionado e conferência das posições salvas da HOME e dock em memória após arrastar.',
       ],
     ),
   ]);

@@ -37,7 +37,7 @@ internal class LauncherFavorites(context: Context) {
     fun placeAt(component: ComponentName, position: Int): Boolean {
         val next = LauncherCellPolicy.drop(slots(), component, position) ?: return false
         saveSlots(next)
-        return true
+        return slots() == next
     }
 
     private fun readInt(key: String, fallback: Int): Int = try { prefs.getInt(key, fallback) }
@@ -157,9 +157,10 @@ internal class LauncherFavorites(context: Context) {
 
     fun place(component: ComponentName, anchor: ComponentName?): Boolean {
         val next = LauncherOrder.place(components(), component, anchor, MAX_FAVORITES) ?: return false
-        saveSlots(if (anchor == null && component !in components()) LauncherCellPolicy.restore(next, slots(), MAX_FAVORITES)
-            else LauncherCellPolicy.reorder(slots(), next, MAX_FAVORITES))
-        return true
+        val updated = if (anchor == null && component !in components()) LauncherCellPolicy.restore(next, slots(), MAX_FAVORITES)
+            else LauncherCellPolicy.reorder(slots(), next, MAX_FAVORITES)
+        saveSlots(updated)
+        return slots() == updated
     }
 
     companion object { const val MAX_FAVORITES = 24 }

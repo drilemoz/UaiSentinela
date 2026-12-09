@@ -17,7 +17,8 @@ class Review529(unittest.TestCase):
         a=(L/'LauncherActivity.kt').read_text()
         self.assertIn('setSelector(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))',a)
         self.assertIn('if (!organizing) { tile.background = null; tile.tag = null }',a)
-        self.assertIn('grid.getChildAt(i).isPressed = false',a)
+        self.assertIn('LauncherPressedState.clear(grid)',a)
+        self.assertIn('view.isPressed = false',(L/'LauncherPressedState.kt').read_text())
     def test_all_native_mirrors(self):
         for p in L.glob('*.kt'):
             self.assertEqual(p.read_bytes(),(R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'/p.name).read_bytes())

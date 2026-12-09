@@ -1,4 +1,11 @@
-**Versão atual:** `1.0.544+544`
+**Versão atual:** `1.0.545+545`
+
+## 1.0.545+545 — Consolidação de gestos (etapa 545)
+
+- Consolidação dos gestos: coordenadas compartilhadas para toques e arrastes, cancelamento seguro de soltura deslocada e diagnóstico consistente da área.
+- Refatoração do estado visual pressionado e conferência das posições salvas da HOME e dock em memória após arrastar.
+
+[Notas](RELEASE-1.0.545.md) · [Validação](VALIDATION-1.0.545.md)
 
 ## 1.0.544+544 — Pastas, gestos e memória (etapas 543–544)
 

@@ -2003,16 +2003,16 @@ class LauncherActivity : Activity() {
 
     private fun gridIconAt(x: Int, y: Int): Pair<LauncherApp, View>? {
         if (!::grid.isInitialized || !grid.isShown || !loaded) return null
-        val bounds = android.graphics.Rect()
-        fun hit(view: View) = view.isShown && view.getGlobalVisibleRect(bounds) && bounds.contains(x, y)
+        val point = LauncherDropGeometry.fromScreen(x.toFloat(), y.toFloat())
+        fun hit(view: View) = point.hits(view)
         if (!hit(grid)) return null
         if (!drawer) {
             if (hit(desktopClock) || hit(desktopEmpty)) return null
             val widgets = clockSurface.widgets as? android.view.ViewGroup
             if (widgets != null && (0 until widgets.childCount).any { hit(widgets.getChildAt(it)) }) return null
         }
-        val location = IntArray(2).also { grid.getLocationOnScreen(it) }
-        val position = grid.pointToPosition(x - location[0], y - location[1])
+        val (gx, gy) = point.relativeTo(grid)
+        val position = grid.pointToPosition(gx.toInt(), gy.toInt())
         val index = position - grid.firstVisiblePosition
         if (index !in 0 until grid.childCount) return null
         val tile = grid.getChildAt(index)
@@ -2022,11 +2022,11 @@ class LauncherActivity : Activity() {
 
     private fun dockIconAt(x: Int, y: Int): Pair<LauncherApp, View>? {
         if (!::dockRow.isInitialized || !dockRow.isShown || drawer || !loaded) return null
-        val bounds = android.graphics.Rect()
+        val point = LauncherDropGeometry.fromScreen(x.toFloat(), y.toFloat())
         for (i in 0 until dockRow.childCount) {
             val tile = dockRow.getChildAt(i)
             val component = tile.tag as? ComponentName ?: continue
-            if (tile.isShown && tile.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
+            if (point.hits(tile)) {
                 return appsByComponent[component]?.let { it to tile }
             }
         }
@@ -2051,19 +2051,8 @@ class LauncherActivity : Activity() {
     }
 
     private fun clearGridPressedState() {
-        if (!::grid.isInitialized) return
-        grid.isPressed = false
-        grid.cancelLongPress()
-        for (i in 0 until grid.childCount) {
-            grid.getChildAt(i).isPressed = false
-            grid.getChildAt(i).cancelLongPress()
-            grid.getChildAt(i).jumpDrawablesToCurrentState()
-        }
-        grid.jumpDrawablesToCurrentState()
-        if (::dockRow.isInitialized) for (i in 0 until dockRow.childCount) {
-            val tile = dockRow.getChildAt(i)
-            tile.isPressed = false; tile.cancelLongPress(); tile.jumpDrawablesToCurrentState()
-        }
+        if (::grid.isInitialized) LauncherPressedState.clear(grid)
+        if (::dockRow.isInitialized) LauncherPressedState.clear(dockRow)
     }
 
     private fun gridTraceSurface() = if (drawer) TraceSurface.DRAWER else TraceSurface.HOME
@@ -2082,14 +2071,13 @@ class LauncherActivity : Activity() {
             MotionEvent.ACTION_DOWN -> {
                 finishTraceTouch(TraceEvent.INTERRUPTED)
                 val x = event.rawX.toInt(); val y = event.rawY.toInt()
-                val bounds = android.graphics.Rect()
-                if (::grid.isInitialized && grid.isShown && grid.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
-                    traceTouchSurface = gridTraceSurface()
-                    val hit = gridIconAt(x, y) != null
-                    trace(if (hit) TraceEvent.DOWN_APP else TraceEvent.DOWN_OTHER)
-                } else if (::dockRow.isInitialized && dockRow.isShown && dockRow.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
+                val point = LauncherDropGeometry.fromScreen(event.rawX, event.rawY)
+                if (::dockRow.isInitialized && point.hits(dockRow)) {
                     traceTouchSurface = TraceSurface.DOCK
                     trace(if (dockIconAt(x, y) != null) TraceEvent.DOWN_APP else TraceEvent.DOWN_OTHER)
+                } else if (::grid.isInitialized && point.hits(grid)) {
+                    traceTouchSurface = gridTraceSurface()
+                    trace(if (gridIconAt(x, y) != null) TraceEvent.DOWN_APP else TraceEvent.DOWN_OTHER)
                 }
             }
             MotionEvent.ACTION_UP -> traceTouchSurface?.let { trace(TraceEvent.UP, it) }
@@ -2111,8 +2099,7 @@ class LauncherActivity : Activity() {
         if (clockEdit != null) {
             if (event.actionMasked == MotionEvent.ACTION_DOWN && traceTouchSurface != null) trace(TraceEvent.CLOCK_EDIT)
             if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                val bounds = android.graphics.Rect()
-                clockEditTouch = clockSurface.getGlobalVisibleRect(bounds) && bounds.contains(event.rawX.toInt(), event.rawY.toInt())
+                clockEditTouch = LauncherDropGeometry.fromScreen(event.rawX, event.rawY).hits(clockSurface)
             }
             if (clockEditTouch) super.dispatchTouchEvent(event)
             return true // Do not launch apps or route workspace swipes during direct editing.
@@ -2120,10 +2107,9 @@ class LauncherActivity : Activity() {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             clearAppPress()
             if (::grid.isInitialized && localDrag == null) {
-                val bounds = android.graphics.Rect()
                 val x = event.rawX.toInt(); val y = event.rawY.toInt()
-                if ((grid.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) ||
-                    (::dockRow.isInitialized && dockRow.getGlobalVisibleRect(bounds) && bounds.contains(x, y))) {
+                val point = LauncherDropGeometry.fromScreen(event.rawX, event.rawY)
+                if (point.hits(grid) || (::dockRow.isInitialized && point.hits(dockRow))) {
                     gridPressPoint = event.rawX to event.rawY
                     if (loaded && active && (dockIconAt(x, y) != null ||
                         gridScrollState != android.widget.AbsListView.OnScrollListener.SCROLL_STATE_FLING) &&
@@ -2145,8 +2131,7 @@ class LauncherActivity : Activity() {
             if (::grid.isInitialized && (horizontalDrawer() || (appearance.desktop && !drawer) || verticalLoopEdge != 0) &&
                 (drawer || fallbackPress == null) && !organizing && localDrag == null &&
                 getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
-                val bounds = android.graphics.Rect()
-                if (grid.getGlobalVisibleRect(bounds) && bounds.contains(event.rawX.toInt(), event.rawY.toInt())) {
+                if (LauncherDropGeometry.fromScreen(event.rawX, event.rawY).hits(grid)) {
                     gestureStart = event.rawX to event.rawY
                     gestureStartedAt = event.eventTime
                 }

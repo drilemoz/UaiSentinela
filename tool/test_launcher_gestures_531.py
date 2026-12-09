@@ -10,7 +10,7 @@ class Gestures531(unittest.TestCase):
         self.assertIn('event.rawX - point.first, event.rawY - point.second',self.s)
         self.assertIn('event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL) gestureConsumed = true',self.s)
     def test_recycled_and_cancelled_visuals(self):
-        for token in ('tile.isPressed = false','tile.isSelected = false','tile.isActivated = false','tile.jumpDrawablesToCurrentState()','grid.getChildAt(i).cancelLongPress()','grid.getChildAt(i).jumpDrawablesToCurrentState()','clearGridPressedState()'):
+        for token in ('tile.isPressed = false','tile.isSelected = false','tile.isActivated = false','tile.jumpDrawablesToCurrentState()','LauncherPressedState.clear(grid)','clearGridPressedState()'):
             self.assertIn(token,self.s)
     def test_idempotent_removal(self):
         self.assertIn('if (docked) dock.remove(app.component)',self.s)

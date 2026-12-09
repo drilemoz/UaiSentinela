@@ -20,7 +20,7 @@ class DirectClock483(unittest.TestCase):
     def test_gesture_isolated(self):
         a=(L/'LauncherActivity.kt').read_text()
         self.assertIn('val config = clockEdit ?: names.clockConfig()',a)
-        self.assertIn('clockEditTouch = clockSurface.getGlobalVisibleRect',a)
+        self.assertIn('clockEditTouch = LauncherDropGeometry.fromScreen',a)
         self.assertIn('ancestor.setMotionEventSplittingEnabled(false)',a)
         self.assertIn('view.setMotionEventSplittingEnabled(split)',a)
         s=(L/'LauncherClockSurface.kt').read_text()

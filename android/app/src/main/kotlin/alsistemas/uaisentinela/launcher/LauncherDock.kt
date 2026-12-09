@@ -59,7 +59,7 @@ internal class LauncherDock(context: Context) {
     fun place(component: ComponentName, anchor: ComponentName?): Boolean {
         val next = LauncherOrder.place(components(), component, anchor, MAX_DOCK) ?: return false
         save(next)
-        return true
+        return components() == next
     }
 
     companion object { const val MAX_DOCK = 4 }

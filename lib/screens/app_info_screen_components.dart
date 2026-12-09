@@ -78,9 +78,18 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release545 = _ReleaseCard(
+          version: '1.0.545',
+          current: true,
+          changes: [
+            'Consolidação dos gestos: coordenadas compartilhadas para toques e arrastes, cancelamento seguro de soltura deslocada e diagnóstico consistente da área.',
+            'Refatoração do estado visual pressionado e conferência das posições salvas da HOME e dock em memória após arrastar.',
+          ],
+        );
+
 const _release544 = _ReleaseCard(
           version: '1.0.544',
-          current: true,
+          current: false,
           changes: [
             'Pastas com controlador independente, validação dos atalhos e remoção direta pelo menu contextual.',
             'Gestos da HOME e dock toleram pequenos movimentos; diagnóstico distingue motivos de rejeição. Cache de pesquisa liberado em segundo plano e seletores com orçamento de ícones limitado.',

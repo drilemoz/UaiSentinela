@@ -18,6 +18,8 @@ internal class LauncherDropGeometry private constructor(private val x: Float, pr
     }
 
     companion object {
+        fun fromScreen(x: Float, y: Float) = LauncherDropGeometry(x, y)
+
         fun fromRoot(root: View, x: Float, y: Float): LauncherDropGeometry {
             val location = IntArray(2).also { root.getLocationOnScreen(it) }
             return LauncherDropGeometry(x + location[0], y + location[1])
