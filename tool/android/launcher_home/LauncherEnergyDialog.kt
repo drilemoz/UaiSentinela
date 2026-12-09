@@ -25,12 +25,12 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
     private fun label(size: Float, color: Int) = TextView(activity).apply {
         textSize = size; setTextColor(color); setPadding(0, dp(4), 0, dp(4))
     }
-    private val body = column().apply { setPadding(dp(16), dp(12), dp(16), dp(20)); setBackgroundColor(design.background) }
+    private val body = column().apply { setPadding(dp(LauncherDesign.SCREEN_MARGIN_DP), 0, dp(LauncherDesign.SCREEN_MARGIN_DP), dp(LauncherDesign.SCREEN_MARGIN_DP)); setBackgroundColor(design.background) }
     private fun card(title: String) = column().apply {
-        background = design.shape(activity, radius = 20, outlined = false)
+        background = design.shape(activity, radius = LauncherDesign.CARD_RADIUS_DP)
         setPadding(dp(14), dp(10), dp(14), dp(12))
         if (title.isNotEmpty()) addView(label(13f, design.muted).apply { text = title })
-        body.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        body.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(LauncherDesign.CARD_GAP_DP) })
     }
     private fun action(value: String) = TextView(activity).apply {
         text = value; textSize = 14f; setTextColor(design.primary); gravity = Gravity.CENTER
@@ -54,24 +54,29 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
     private val fullModule = action("Abrir Meu celular · histórico e testes")
     val dialog = Dialog(activity).apply { requestWindowFeature(android.view.Window.FEATURE_NO_TITLE) }
     init {
-        body.addView(row().apply {
+        val header = row().apply {
+            setPadding(dp(LauncherDesign.SCREEN_MARGIN_DP), dp(8), dp(8), dp(4))
             addView(label(20f, design.text).apply { text = "Energia do celular" }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(LauncherHeaderIcons.button(activity, design, LauncherHeaderIcons.Kind.REFRESH, "Atualizar leitura", refresh), LinearLayout.LayoutParams(dp(48), dp(48)))
             addView(LauncherHeaderIcons.button(activity, design, LauncherHeaderIcons.Kind.CLOSE, "Fechar energia") { dialog.dismiss() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        })
+        }
         card("Bateria").apply {
             addView(heading); addView(progress, LinearLayout.LayoutParams(-1, dp(8)))
             addView(status); addView(estimate); addView(updated)
         }
         fun metricRow(vararg keys: String) {
+            val stacked = activity.resources.configuration.screenWidthDp < 360 || activity.resources.configuration.fontScale > 1.2f
             body.addView(row().apply {
+                if (stacked) orientation = LinearLayout.VERTICAL
                 keys.forEachIndexed { i, key ->
                     addView(column().apply {
-                        background = design.shape(activity, radius = 16, outlined = false)
+                        background = design.shape(activity, radius = LauncherDesign.CARD_RADIUS_DP)
                         setPadding(dp(12), dp(12), dp(12), dp(12))
                         addView(label(12f, design.muted).apply { text = key })
                         addView(label(19f, design.text).apply { text = "—"; metrics[key] = this })
-                    }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = dp(8) })
+                    }, (if (stacked) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(0, -2, 1f)).apply {
+                        if (i > 0) { if (stacked) topMargin = dp(LauncherDesign.CARD_GAP_DP) else marginStart = dp(LauncherDesign.CARD_GAP_DP) }
+                    })
                 }
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
@@ -88,7 +93,11 @@ internal class LauncherEnergyDialog(private val activity: Activity, private val 
             addView(fullModule)
             addView(action("Economia de energia").apply { setOnClickListener { dialog.dismiss(); openSettings() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
-        dialog.setContentView(ScrollView(activity).apply { isFillViewport = true; addView(body) })
+        dialog.setContentView(column().apply {
+            setBackgroundColor(design.background)
+            addView(header, LinearLayout.LayoutParams(-1, -2))
+            addView(ScrollView(activity).apply { isFillViewport = true; addView(body) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        })
     }
     fun show() {
         dialog.show()

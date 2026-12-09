@@ -78,9 +78,39 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release590 = _ReleaseCard(
+          version: '1.0.590',
+          current: true,
+          changes: [
+            'Widgets, relógio e gestos com cabeçalhos e margens padronizados, preservando edição e preferências.',
+            'Centrais nativas de relógio, energia e AL Sistemas com controles fixos e cartões alinhados ao tema.',
+            'Meu celular e telas relacionadas com cabeçalho comum e métricas adaptáveis ao tamanho da fonte.',
+          ],
+        );
+
+const _release588 = _ReleaseCard(
+          version: '1.0.588',
+          current: false,
+          changes: [
+            'Central de atualizações compacta com versões instalada e publicada, consulta única, preferências alinhadas e histórico sem URLs automáticas de comparação.',
+            'Configurações do launcher com cabeçalhos fixos, categorias e controles padronizados, sem alterações nas rotas ou preferências.',
+            'Telas Flutter de configurações e aparência adotam o cabeçalho compartilhado.',
+          ],
+        );
+
+const _release586 = _ReleaseCard(
+          version: '1.0.586',
+          current: false,
+          changes: [
+            'Base visual compartilhada com espaçamento de cartões, raios, controles e cabeçalho de módulos padronizados.',
+            'Pastas com cantos arredondados, tema claro e escuro, grade compacta de 64 dp, nomes curtos nos atalhos Sentinela e rolagem por fileiras inteiras.',
+            'Gaveta com cabeçalho adaptável e menus de contexto alinhados ao padrão visual, preservando gestos e preferências.',
+          ],
+        );
+
 const _release584 = _ReleaseCard(
           version: '1.0.584',
-          current: true,
+          current: false,
           changes: [
             'Correção da análise estática na central do relógio, mantendo os cartões e o comportamento da versão anterior.',
             'Teste de regressão para a inclusão opcional do botão no cabeçalho, sem relaxar as verificações do workflow.',

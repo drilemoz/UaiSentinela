@@ -26,7 +26,7 @@ internal object LauncherSettingsMenu {
         if (activity.isFinishing || activity.isDestroyed) return
         val ui = LauncherSettingsUi(activity, design)
         val root = ui.column().apply {
-            setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(4))
+            setPadding(ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8), ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8))
             isFocusableInTouchMode = true
         }
         val header = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -37,7 +37,7 @@ internal object LauncherSettingsMenu {
             ui.help("Configurações do launcher", "Escolha uma categoria ou pesquise pelo nome da opção. Cada ajuste mantém sua forma de salvar. As autorizações de sincronização ficam na central AL Sistemas.")
         }
         val close = LauncherHeaderIcons.button(ui.context, design, LauncherHeaderIcons.Kind.CLOSE, "Fechar configurações") { }
-        val narrow = activity.resources.configuration.screenWidthDp < 500
+        val narrow = activity.resources.configuration.screenWidthDp < 500 || activity.resources.configuration.fontScale > 1.15f
         if (!narrow) header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         else header.addView(View(ui.context), LinearLayout.LayoutParams(0, 1, 1f))
         header.addView(back, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
@@ -50,7 +50,8 @@ internal object LauncherSettingsMenu {
             val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
             "Versão instalada: ${info.versionName} · build ${info.longVersionCode}"
         }.getOrDefault("Versão instalada indisponível")
-        root.addView(ui.label(installedVersion, 12f, true))
+        val versionLabel = ui.label(installedVersion, 12f, true).apply { setPadding(0, ui.dp(4), 0, ui.dp(8)) }
+        root.addView(versionLabel)
         val search = ui.searchField()
         val searchRow = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
         searchRow.addView(search, LinearLayout.LayoutParams(0, -2, 1f))
@@ -58,9 +59,9 @@ internal object LauncherSettingsMenu {
         searchRow.addView(clear, LinearLayout.LayoutParams(ui.dp(48), -2).apply { marginStart = ui.dp(4) })
         root.addView(searchRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6); bottomMargin = ui.dp(4) })
         val content = ui.column()
-        root.addView(content, LinearLayout.LayoutParams(-1, -2))
-        val scroll = ScrollView(ui.context).apply { addView(root); isFillViewport = false }
-        val dialog = AlertDialog.Builder(ui.context).setView(scroll).create()
+        val scroll = ScrollView(ui.context).apply { addView(content); isFillViewport = false; clipToPadding = false }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
+        val dialog = AlertDialog.Builder(ui.context).setView(root).create()
         close.setOnClickListener { dialog.dismiss() }
         val keyboard = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         fun closeSearch() {
@@ -83,15 +84,16 @@ internal object LauncherSettingsMenu {
             val selected = selectedGroup
             title.text = selected?.let { groups[it].first } ?: "Configurações do launcher"
             back.visibility = if (selected == null) View.GONE else View.VISIBLE
+            versionLabel.visibility = if (selected == null && query.isEmpty()) View.VISIBLE else View.GONE
             clear.visibility = if (query.isEmpty()) View.INVISIBLE else View.VISIBLE
             content.removeAllViews()
             if (selected == null && query.isEmpty()) {
-                ui.append(content, ui.label("Escolha uma categoria", 13f, true))
+                ui.append(content, ui.heading("Categorias"))
                 groups.forEachIndexed { index, group ->
                     ui.append(content, ui.navigationRow(glyphs.getOrElse(index) { "•" }, group.first,
                         summaries.getOrElse(index) { "${group.second.size} opções" }) {
                         selectedGroup = index; render(); scroll.scrollTo(0, 0)
-                    })
+                    }, LauncherDesign.CARD_GAP_DP)
                 }
             } else {
                 var count = 0
@@ -103,7 +105,7 @@ internal object LauncherSettingsMenu {
                         matches.forEach { id ->
                             ui.append(content, ui.navigationRow(glyphs.getOrElse(index) { "•" }, actions[id]) {
                                 dialog.dismiss(); dispatch(id)
-                            })
+                            }, LauncherDesign.CARD_GAP_DP)
                             count++
                         }
                     }

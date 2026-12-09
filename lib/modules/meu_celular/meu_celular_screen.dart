@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../widgets/uaisentinela_ui.dart';
+import '../../core/uaisentinela_design.dart';
+
 import 'battery_snapshot.dart';
 import 'battery_snapshot_reader.dart';
 import 'background_energy_screen.dart';
@@ -190,7 +193,7 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
   Widget _metric(String title, String value, IconData icon) => Card(
         margin: EdgeInsets.zero,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -198,8 +201,7 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
               Icon(icon, size: 22),
               const SizedBox(height: 6),
               Text(title, style: Theme.of(context).textTheme.bodySmall),
-              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-                child: Text(value, style: Theme.of(context).textTheme.titleLarge)),
+              Text(value, style: Theme.of(context).textTheme.titleLarge),
             ],
           ),
         ),
@@ -297,7 +299,7 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
     final warning = sample?.label('currentWarning');
     final sampledAt = sample?.sampledAt;
     return Scaffold(
-      appBar: AppBar(title: const Text('Meu celular'), actions: [
+      appBar: UaiSentinelaModuleHeader(title: 'Meu celular', actions: [
         IconButton(onPressed: () => unawaited(_refresh()),
           tooltip: 'Atualizar bateria', icon: const Icon(Icons.refresh_rounded)),
       ]),
@@ -306,7 +308,7 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
               children: [
                 ListTile(contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.smartphone_rounded),
@@ -329,17 +331,21 @@ class _MeuCelularScreenState extends State<MeuCelularScreen>
                   ],
                 ))),
                 const SizedBox(height: 8),
-                LayoutBuilder(builder: (context, constraints) => GridView.count(
-                  shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: constraints.maxWidth >= 520 ? 4 : 2,
-                  mainAxisExtent: 110, crossAxisSpacing: 8, mainAxisSpacing: 8,
-                  children: [
+                LayoutBuilder(builder: (context, constraints) {
+                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  const gap = UaiSentinelaSpacing.sm;
+                  final columns = ((constraints.maxWidth + gap) / (145 * scale + gap)).floor().clamp(1, 4).toInt();
+                  final width = (constraints.maxWidth - (columns - 1) * gap) / columns;
+                  final metrics = <Widget>[
                     _metric('Corrente líquida', _value(sample?.currentMa, 'mA', digits: 0, signed: true), Icons.electric_bolt_rounded),
                     _metric('Potência líquida', _value(sample?.powerW, 'W', digits: 2, signed: true), Icons.bolt_rounded),
                     _metric('Tensão', _value(sample?.voltageV, 'V', digits: 3), Icons.speed_rounded),
                     _metric('Temperatura', _value(sample?.temperatureC, '°C'), Icons.thermostat_rounded),
-                  ],
-                )),
+                  ];
+                  return Wrap(spacing: gap, runSpacing: gap, children: [
+                    for (final metric in metrics) SizedBox(width: width, child: metric),
+                  ]);
+                }),
                 const SizedBox(height: 12),
                 Text('Origem: ${sample?.currentSource ?? 'Indisponível'}'),
                 Text('Média do hardware: ${_value(sample?.number('averageMa'), 'mA', digits: 0, signed: true)}'),

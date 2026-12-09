@@ -24,7 +24,15 @@ internal object LauncherFolderPreferencesPolicy {
         }
     }
     fun next(previous: Usage, now: Long) = Usage(previous.count.coerceIn(0, Long.MAX_VALUE - 1) + 1, now.coerceAtLeast(previous.last))
-    fun popupHeightDp(size: Int, columns: Int, availableDp: Int): Int =
-        (((size.coerceAtLeast(1) + columns.coerceAtLeast(1) - 1) / columns.coerceAtLeast(1)) * 122)
-            .coerceAtMost((availableDp * .58f).toInt().coerceAtLeast(80))
+    fun popupHeightDp(size: Int, columns: Int, availableDp: Int, rowDp: Int = 104, gapDp: Int = 6,
+                      chromeDp: Int = 96): Int {
+        val count = size.coerceAtLeast(1)
+        val c = columns.coerceAtLeast(1)
+        val rows = (count - 1) / c + 1
+        val row = rowDp.coerceAtLeast(1)
+        val gap = gapDp.coerceAtLeast(0)
+        val budget = (availableDp - chromeDp.coerceAtLeast(0)).coerceAtLeast(1)
+        val visible = minOf(rows, (budget + gap) / (row + gap))
+        return if (visible == 0) budget else visible * row + (visible - 1) * gap
+    }
 }

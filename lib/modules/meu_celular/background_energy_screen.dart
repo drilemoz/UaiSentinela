@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/uaisentinela_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'battery_snapshot.dart';
@@ -102,7 +104,7 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
   }
   String _date(Object? value) => value is num ? DateTime.fromMillisecondsSinceEpoch(value.toInt()).toLocal().toString().split('.').first : '—';
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Energia em segundo plano'), actions: [IconButton(onPressed: _busy ? null : () => unawaited(_load()), icon: const Icon(Icons.refresh))]),
+  Widget build(BuildContext context) => Scaffold(appBar: UaiSentinelaModuleHeader(title: 'Energia em segundo plano', actions: [IconButton(onPressed: _busy ? null : () => unawaited(_load()), icon: const Icon(Icons.refresh))]),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
       const Text('Somente dados locais. O monitor registra enquanto o serviço estiver ativo; não há garantia de intervalos durante a suspensão do Android.'),
       if (_busy) const LinearProgressIndicator(),

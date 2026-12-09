@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../app/shared_module_screens.dart';
 import '../core/app_metadata.dart';
 import '../widgets/uaisentinela_settings_ui.dart';
+import '../widgets/uaisentinela_ui.dart';
 import '../services/export_preferences_service.dart';
 import 'access_guide_screen.dart';
 import 'api_services_setup_screen.dart';
@@ -300,15 +301,7 @@ class SettingsScreen extends StatelessWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Configurações', style: TextStyle(fontWeight: FontWeight.w800)),
-            Text('Tudo organizado em um só lugar', style: TextStyle(fontSize: 12)),
-          ],
-        ),
-      ),
+      appBar: const UaiSentinelaModuleHeader(title: 'Configurações'),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {

@@ -17,13 +17,23 @@ fun main() {
     check(p.order("RECENT",false) == LauncherFolderPreferencesPolicy.Order.RECENT); n++
     check(p.next(LauncherFolderPreferencesPolicy.Usage(4,50), 40) == LauncherFolderPreferencesPolicy.Usage(5,50)); n++
     check(p.next(LauncherFolderPreferencesPolicy.Usage(Long.MAX_VALUE,50), 60) == LauncherFolderPreferencesPolicy.Usage(Long.MAX_VALUE,60)); n++
-    check(p.popupHeightDp(1,3,800) == 122); n++
-    check(p.popupHeightDp(3,3,800) == 122); n++
-    check(p.popupHeightDp(4,3,800) == 244); n++
-    check(p.popupHeightDp(24,3,800) <= 464); n++
-    check(p.popupHeightDp(24,3,320) <= 186); n++
-    check(p.popupHeightDp(0,0,0) == 80); n++
+    check(p.popupHeightDp(1,3,800) == 104); n++
+    check(p.popupHeightDp(3,3,800) == 104); n++
+    check(p.popupHeightDp(4,3,800) == 214); n++
+    check(p.popupHeightDp(24,3,800) == 654); n++
+    check(p.popupHeightDp(24,3,320) == 214); n++
+    check(p.popupHeightDp(0,0,0) == 1); n++
     check(rows.map { it.key } == listOf("b","c","a","a2")); n++
     check(p.sorted(emptyList<Row>(), order[0], { it.key }, { it.label }) { error("empty") }.isEmpty()); n++
+    check(p.popupHeightDp(19,4,800) == 544); n++
+    check(p.popupHeightDp(19,4,650) == 544); n++
+    check(p.popupHeightDp(19,4,580) == 434); n++
+    check(p.popupHeightDp(19,4,580,125,6) == 387); n++
+    check(p.popupHeightDp(19,4,130) == 34); n++
+    for (height in 100..1000 step 17) {
+        val actual = p.popupHeightDp(24,4,height,108,6)
+        check(actual <= (height - 96).coerceAtLeast(1)); n++
+        if (actual >= 108) { check((actual + 6) % 114 == 0); n++ }
+    }
     println("$n verificações de comportamento Kotlin/JVM aprovadas")
 }

@@ -2,6 +2,51 @@ import 'package:flutter/material.dart';
 
 import '../core/uaisentinela_design.dart';
 
+/// Module header: keep navigation on the right, without implicitly popping a root route.
+/// Callers supply close only when their route owns a real close action.
+class UaiSentinelaModuleHeader extends StatelessWidget implements PreferredSizeWidget {
+  const UaiSentinelaModuleHeader({
+    super.key,
+    required this.title,
+    this.onBack,
+    this.onSearch,
+    this.onHelp,
+    this.onClose,
+    this.actions = const [],
+  });
+
+  final String title;
+  final VoidCallback? onBack;
+  final VoidCallback? onSearch;
+  final VoidCallback? onHelp;
+  final VoidCallback? onClose;
+  final List<Widget> actions;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+
+  @override
+  Widget build(BuildContext context) {
+    final canPop = Navigator.canPop(context);
+    return AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      actions: [
+        ...actions,
+        if (onBack != null || canPop)
+          IconButton(tooltip: 'Voltar', icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: onBack ?? () { Navigator.maybePop(context); }),
+        if (onSearch != null)
+          IconButton(tooltip: 'Pesquisar', icon: const Icon(Icons.search_rounded), onPressed: onSearch),
+        if (onHelp != null)
+          IconButton(tooltip: 'Ajuda', icon: const Icon(Icons.help_outline_rounded), onPressed: onHelp),
+        if (onClose != null)
+          IconButton(tooltip: 'Fechar', icon: const Icon(Icons.close_rounded), onPressed: onClose),
+      ],
+    );
+  }
+}
+
 class UaiSentinelaSectionHeading extends StatelessWidget {
   const UaiSentinelaSectionHeading({
     super.key,

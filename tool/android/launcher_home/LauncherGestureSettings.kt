@@ -16,7 +16,7 @@ internal object LauncherGestureSettings {
         val ui = LauncherSettingsUi(activity, LauncherDesign.read(activity))
         val prefs = activity.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         val draft = HomeDirection.values().associateWith { action(activity, it) }.toMutableMap()
-        val form = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val form = ui.column().apply { setPadding(ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8), ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8)) }
         val status = ui.status(if (desktop) "Ativos na grade da área de trabalho." else
             "Ative a área de trabalho limpa em Tela inicial para usar estes gestos.", positive = desktop)
         ui.append(form, status)
@@ -31,7 +31,7 @@ internal object LauncherGestureSettings {
             HomeDirection.values().forEach { direction ->
                 ui.append(controls, ui.navigationRow(direction.symbol, direction.label, draft.getValue(direction).label) {
                     val options = HomeAction.values()
-                    val choices = ui.column().apply { setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(6)) }
+                    val choices = ui.column().apply { setPadding(ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(6), ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(6)) }
                     val group = android.widget.RadioGroup(ui.context).apply { orientation = LinearLayout.VERTICAL }
                     options.forEachIndexed { index, option ->
                         group.addView(ui.radio(option.label, index + 1), android.widget.RadioGroup.LayoutParams(-1, -2))
@@ -57,7 +57,8 @@ internal object LauncherGestureSettings {
             draft.putAll(LauncherGesturePolicy.defaults())
             render()
         })
-        val dialog = AlertDialog.Builder(ui.context).setTitle("Gestos e comportamento")
+        lateinit var dialog: AlertDialog
+        dialog = AlertDialog.Builder(ui.context).setCustomTitle(ui.dialogHeader("Gestos e comportamento") { dialog.dismiss() })
             .setView(ScrollView(ui.context).apply { addView(form) })
             .setPositiveButton("Salvar") { _, _ ->
                 val edit = prefs.edit()

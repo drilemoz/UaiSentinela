@@ -38,11 +38,19 @@ class UaiSentinelaGitHubRelease {
       .replaceAll(RegExp(r'^\s*[-*] ', multiLine: true), '• ')
       .replaceAll('**', '');
 
+  /// Remove links automáticos de comparação do resumo visual, sem modificar
+  /// as notas originais nem a URL da release oficial.
+  String get notesForReading => notesDisplay.split('\n')
+      .where((line) => !RegExp(r'^\s*(?:[•*-]\s*)?(?:Full Changelog|Changelog completo)\s*:', caseSensitive: false).hasMatch(line))
+      .join('\n').trim();
+
   String get notesSummary {
-    final lines = notes.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty && !line.startsWith('#') && !line.startsWith('---')).take(2);
-    final excerpt = lines.join('\n').replaceAll('**', '');
-    if (excerpt.isEmpty) return notes.trim().isEmpty ? 'Sem descrição publicada.' : 'Descrição disponível ao expandir.';
-    return excerpt.length > 240 ? '${excerpt.substring(0, 240)}…' : excerpt;
+    final lines = notesForReading.split('\n').map((line) => line.trim())
+        .where((line) => line.isNotEmpty && !line.startsWith('---'))
+        .take(2);
+    final excerpt = lines.join(' ').replaceAll(RegExp(r'https?://\S+'), '[link]').trim();
+    if (excerpt.isEmpty) return notes.trim().isEmpty ? 'Sem descrição publicada.' : 'Consultar alterações no GitHub.';
+    return excerpt.length > 180 ? '${excerpt.substring(0, 180)}…' : excerpt;
   }
 
   String get architecture {

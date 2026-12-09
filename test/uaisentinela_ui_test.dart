@@ -105,4 +105,37 @@ void main() {
     expect(find.text('Diagnóstico'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  for (final brightness in Brightness.values) {
+    testWidgets('module header and shared card spacing in $brightness', (tester) async {
+      var back = 0;
+      var search = 0;
+      var help = 0;
+      var close = 0;
+      final theme = UaiSentinelaTheme.build(
+        brightness: brightness,
+        seed: const Color(0xFF3B82F6),
+      );
+      expect(theme.cardTheme.margin, const EdgeInsets.symmetric(vertical: 5));
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          appBar: UaiSentinelaModuleHeader(
+            title: 'Módulo',
+            onBack: () => back++,
+            onSearch: () => search++,
+            onHelp: () => help++,
+            onClose: () => close++,
+          ),
+        ),
+      ));
+      expect(tester.getCenter(find.byTooltip('Voltar')).dx,
+          greaterThan(tester.getCenter(find.text('Módulo')).dx));
+      await tester.tap(find.byTooltip('Voltar'));
+      await tester.tap(find.byTooltip('Pesquisar'));
+      await tester.tap(find.byTooltip('Ajuda'));
+      await tester.tap(find.byTooltip('Fechar'));
+      expect([back, search, help, close], [1, 1, 1, 1]);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

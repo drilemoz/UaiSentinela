@@ -41,6 +41,9 @@ internal object LauncherFolderPolicy {
 
     fun columns(widthDp: Int): Int = (widthDp.coerceAtLeast(0) / 88).coerceIn(2, 4)
 
+    /** Compact folder surface only; leave generic picker geometry unchanged. */
+    fun compactColumns(widthDp: Int): Int = (widthDp.coerceAtLeast(0) / 80).coerceIn(2, 4)
+
     /** Reorder only this folder, rejecting a stale dialog snapshot. */
     fun reorder(folders: List<LauncherFolder>, id: String, expected: List<String>, member: String, position: Int): List<LauncherFolder>? {
         val folder = folders.firstOrNull { it.id == id } ?: return null

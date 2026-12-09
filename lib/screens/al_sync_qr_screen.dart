@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/uaisentinela_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -50,7 +52,7 @@ class _AlSyncQrScreenState extends State<AlSyncQrScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Vincular ao AL Sistemas')),
+    appBar: const UaiSentinelaModuleHeader(title: 'Vincular ao AL Sistemas'),
     body: SafeArea(child: Column(children: [
       Expanded(child: MobileScanner(controller: _controller, onDetect: _capture)),
       Padding(padding: const EdgeInsets.all(16), child: Text(_message, textAlign: TextAlign.center)),

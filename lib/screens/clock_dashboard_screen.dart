@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/uaisentinela_ui.dart';
+import '../core/uaisentinela_design.dart';
 import 'package:flutter/services.dart';
 
 import '../models/map_weather.dart';
@@ -158,12 +161,12 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
   Widget _section(String title, List<Widget> children, {
     Widget? trailing, VoidCallback? onTap,
   }) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
+    margin: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
@@ -243,8 +246,8 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
     final confirmed = DateTime.tryParse(_sync?['confirmedAt']?.toString() ?? '');
     final time = _time(_now);
     return Scaffold(
-      appBar: AppBar(title: const Text('Relógio')),
-      body: ListView(padding: const EdgeInsets.all(12), children: [
+      appBar: const UaiSentinelaModuleHeader(title: 'Relógio'),
+      body: ListView(padding: const EdgeInsets.all(UaiSentinelaSpacing.md), children: [
         Center(child: Text('$time:${_now.second.toString().padLeft(2, '0')}',
           style: Theme.of(context).textTheme.displayMedium)),
         Center(child: Text(_fullDate(_now))),
@@ -267,7 +270,7 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
           if (_sync?['pending'] == true) const Text('Envio pendente'),
           const Text('Estado local; não confirma uma conexão ativa ao servidor.'),
         ], onTap: _openSync),
-      ]),
+      ])),
     );
   }
 }

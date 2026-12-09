@@ -23,15 +23,27 @@ internal object LauncherDrawerFolders {
         }
     }
 
+    private fun compactLabel(app: LauncherApp): String = when (app.module?.id) {
+        "settings" -> "Ajustes gerais"
+        "backup" -> "Backup"
+        "updates" -> "Atualizações"
+        "trips" -> "Viagens"
+        "energy" -> "Energia"
+        "appearance" -> "Tema e cores"
+        "diagnostics" -> "Diagnóstico"
+        "health" -> "Saúde do sistema"
+        else -> if (app.component.className == LauncherActivity::class.java.name) "Launcher" else app.label
+    }
+
     fun open(activity: Activity, design: LauncherDesign, folder: LauncherFolder,
              apps: Map<ComponentName, LauncherApp>, opacity: Int,
              preferences: LauncherFolderPreferences, manage: (() -> Unit)?, reopen: () -> Unit, onLaunch: (LauncherApp) -> Unit, onActions: (LauncherApp) -> Unit) {
         val rows = folder.members.mapNotNull { key ->
             val component = ComponentName.unflattenFromString(key) ?: return@mapNotNull null
             val app = apps[component] ?: return@mapNotNull null
-            LauncherAppNamesDialog.Item(key, app.label, component)
+            LauncherAppNamesDialog.Item(key, if (folder.id == LauncherDrawerFolderPolicy.SENTINELA_ID) compactLabel(app) else app.label, component, accessibleLabel = app.label)
         }
-        LauncherAppNamesDialog.showItems(activity, design.copy(dark = false), preferences.rows(folder, rows), folder.name,
+        LauncherAppNamesDialog.showItems(activity, design, preferences.rows(folder, rows), folder.name,
             extraLabel = "Preferências", extraAction = { preferences.show(activity, design, folder, manage, reopen) },
             onLongPress = { row -> row.component?.let { apps[it] }?.let(onActions) },
             backgroundOpacity = opacity, folderGrid = true, expandedFolder = !preferences.popup(folder.id), folderSurface = true) { row ->

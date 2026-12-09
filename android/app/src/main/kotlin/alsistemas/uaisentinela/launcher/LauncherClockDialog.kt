@@ -25,16 +25,16 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
     private fun icon(kind: LauncherHeaderIcons.Kind, description: String, callback: () -> Unit) =
         LauncherHeaderIcons.button(activity, design, kind, description, callback)
     private fun LinearLayout.openCard(description: String, callback: () -> Unit) {
-        background = design.interactive(activity, design.surface, 24, false)
+        background = design.interactive(activity, design.surface, LauncherDesign.CARD_RADIUS_DP, true)
         isFocusable = true; contentDescription = description
         setOnClickListener { callback() }
     }
-    private val root = column().apply { setPadding(dp(16), dp(12), dp(16), dp(20)); setBackgroundColor(design.background) }
+    private val root = column().apply { setPadding(dp(LauncherDesign.SCREEN_MARGIN_DP), 0, dp(LauncherDesign.SCREEN_MARGIN_DP), dp(LauncherDesign.SCREEN_MARGIN_DP)); setBackgroundColor(design.background) }
     private fun card(title: String): LinearLayout = column().apply {
-        background = design.shape(activity, radius = 24, outlined = false)
+        background = design.shape(activity, radius = LauncherDesign.CARD_RADIUS_DP)
         setPadding(dp(16), dp(14), dp(16), dp(14))
         if (title.isNotEmpty()) addView(text(title, 15f, design.muted))
-        root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        root.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(LauncherDesign.CARD_GAP_DP) })
     }
     private lateinit var weatherRefresh: ImageButton
     private lateinit var weatherState: TextView
@@ -52,10 +52,11 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
     private var lastWeather: LauncherWeatherSnapshot? = null
     private var weatherRendered = false
     init {
-        root.addView(row().apply {
+        val header = row().apply {
+            setPadding(dp(LauncherDesign.SCREEN_MARGIN_DP), dp(8), dp(8), dp(4))
             addView(text("Relógio", 20f), LinearLayout.LayoutParams(0, -2, 1f))
             addView(icon(LauncherHeaderIcons.Kind.CLOSE, "Fechar relógio") { dialog.dismiss() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        })
+        }
         root.addView(TextClock(activity).apply {
             format12Hour = "h:mm:ss a"; format24Hour = "HH:mm:ss"; textSize = 48f
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); gravity = Gravity.CENTER
@@ -108,7 +109,11 @@ internal class LauncherClockDialog(private val activity: Activity, private val d
             addView(text("Estado local, sem confirmar conexão ativa.", 11f, design.muted))
             openCard("Abrir central de sincronização AL Sistemas") { dialog.dismiss(); openSync() }
         }
-        dialog.setContentView(ScrollView(activity).apply { isFillViewport = true; addView(root) })
+        dialog.setContentView(column().apply {
+            setBackgroundColor(design.background)
+            addView(header, LinearLayout.LayoutParams(-1, -2))
+            addView(ScrollView(activity).apply { isFillViewport = true; addView(root) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        })
     }
     fun show() {
         dialog.show()

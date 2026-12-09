@@ -27,5 +27,8 @@ fun main() {
         verify(columns in 2..4)
         verify(columns == (width.coerceAtLeast(0) / 88).coerceIn(2,4))
     }
+    for (width in -20..1200) {
+        verify(LauncherFolderPolicy.compactColumns(width) == (width.coerceAtLeast(0) / 80).coerceIn(2,4))
+    }
     println("$checks verificações de pastas 497 aprovadas")
 }

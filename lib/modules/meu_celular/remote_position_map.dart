@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/uaisentinela_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -46,7 +48,7 @@ class _RemotePositionMapState extends State<RemotePositionMap> {
     final point = _point;
     final provider = _provider;
     final timestamp = DateTime.fromMillisecondsSinceEpoch((widget.position['updatedMs'] as num).toInt()).toLocal();
-    return Scaffold(appBar: AppBar(title: const Text('Posição enviada')), body: SafeArea(child: Column(children: [
+    return Scaffold(appBar: const UaiSentinelaModuleHeader(title: 'Posição enviada'), body: SafeArea(child: Column(children: [
       Padding(padding: const EdgeInsets.all(12), child: Text('Posição pontual, não ao vivo. $timestamp\n${point.latitude.toStringAsFixed(5)}, ${point.longitude.toStringAsFixed(5)} · precisão ${(widget.position['accuracyM'] as num).toStringAsFixed(0)} m')),
       if (_loading) const LinearProgressIndicator() else if (provider == null)
         const Padding(padding: EdgeInsets.all(16), child: Text('Não há pacote offline ativo com cobertura confirmada. Baixe ou selecione a região no gerenciador de mapas. Nenhuma consulta à internet será feita.')),

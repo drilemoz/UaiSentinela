@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/uaisentinela_design.dart';
+
 /// Shared compact settings rows and collapsible sections.
 class UaiSentinelaSettingsSection extends StatelessWidget {
   const UaiSentinelaSettingsSection({
@@ -19,7 +21,7 @@ class UaiSentinelaSettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Card(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         key: PageStorageKey<String>(title),
@@ -29,13 +31,13 @@ class UaiSentinelaSettingsSection extends StatelessWidget {
           height: 42,
           decoration: BoxDecoration(
             color: scheme.primary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(UaiSentinelaRadii.control),
           ),
           child: Icon(icon, color: scheme.primary),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
         subtitle: Text(subtitle),
-        childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        childrenPadding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.sm, 0, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.sm),
         children: children,
       ),
     );
@@ -66,7 +68,7 @@ class UaiSentinelaSettingsTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
         onTap: onTap,
         selected: selected,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+        contentPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 0),
         leading: leading ?? Icon(icon, color: Theme.of(context).colorScheme.primary),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: subtitle == null ? null : Text(subtitle!),

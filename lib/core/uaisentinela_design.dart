@@ -25,6 +25,7 @@ class UaiSentinelaRadii {
   static const double medium = 18;
   static const double large = 24;
   static const double pill = 999;
+  static const double control = small;
 }
 
 class UaiSentinelaSpacing {
@@ -35,6 +36,8 @@ class UaiSentinelaSpacing {
   static const double md = 16;
   static const double lg = 22;
   static const double xl = 28;
+  static const double touch = 48;
+  static const double headerIcon = 24;
 }
 
 class UaiSentinelaTheme {
@@ -89,12 +92,13 @@ class UaiSentinelaTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        iconTheme: const IconThemeData(size: UaiSentinelaSpacing.headerIcon),
       ),
       cardTheme: CardThemeData(
         color: surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        margin: EdgeInsets.zero,
+        margin: const EdgeInsets.symmetric(vertical: UaiSentinelaSpacing.sm / 2),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
           side: BorderSide(color: borderColor),
@@ -119,7 +123,7 @@ class UaiSentinelaTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, UaiSentinelaSpacing.touch)),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           ),
@@ -135,7 +139,7 @@ class UaiSentinelaTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, UaiSentinelaSpacing.touch)),
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           ),
@@ -151,10 +155,10 @@ class UaiSentinelaTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: TextButton.styleFrom(minimumSize: const Size(UaiSentinelaSpacing.touch, UaiSentinelaSpacing.touch)),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: IconButton.styleFrom(minimumSize: const Size(UaiSentinelaSpacing.touch, UaiSentinelaSpacing.touch)),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
@@ -243,7 +247,7 @@ class UaiSentinelaTheme {
         contentTextStyle: TextStyle(color: scheme.onSurface, fontSize: 14),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(UaiSentinelaRadii.large),
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(

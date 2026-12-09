@@ -9,8 +9,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.Button
 import android.widget.TextView
+import android.widget.Button
 import alsistemas.uaisentinela.launcher.LauncherWidgetGridPolicy as Policy
 
 /** Explicit editing overlay: preview only; the host and journal remain unchanged until Save. */
@@ -72,11 +72,21 @@ internal class LauncherWidgetGridEditor(context: Context, design: LauncherDesign
         addView(surface, LayoutParams(-1,-1))
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = design.shape(context, design.surface, radius = 12)
+            background = design.shape(context, design.surface, radius = LauncherDesign.CARD_RADIUS_DP)
+            val pad = LauncherDesign.dp(context, LauncherDesign.CARD_GAP_DP)
+            setPadding(pad, pad, pad, pad)
             addView(status, LinearLayout.LayoutParams(-1,-2))
             addView(LinearLayout(context).apply {
-                addView(Button(context).apply { text = "Cancelar"; isAllCaps = false; setOnClickListener { onCancel() } }, LinearLayout.LayoutParams(0,-2,1f))
-                addView(Button(context).apply { text = "Salvar"; isAllCaps = false; setOnClickListener { onSave(selected) } }, LinearLayout.LayoutParams(0,-2,1f))
+                fun control(title: String, primary: Boolean, action: () -> Unit) = Button(context).apply {
+                    text = title; textSize = 14f; gravity = Gravity.CENTER; isAllCaps = false
+                    backgroundTintList = null; elevation = 0f; stateListAnimator = null
+                    minimumHeight = LauncherDesign.dp(context, LauncherDesign.TOUCH_DP)
+                    setTextColor(if (primary) (if (design.dark) design.background else Color.WHITE) else design.text)
+                    background = design.interactive(context, if (primary) design.primary else design.raised)
+                    isFocusable = true; setOnClickListener { action() }
+                }
+                addView(control("Cancelar", false) { onCancel() }, LinearLayout.LayoutParams(0,-2,1f))
+                addView(control("Salvar", true) { onSave(selected) }, LinearLayout.LayoutParams(0,-2,1f).apply { marginStart = pad })
             })
         }
         // Keep controls away from the initial widget where possible.

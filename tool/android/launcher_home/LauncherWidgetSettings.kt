@@ -27,7 +27,7 @@ internal object LauncherWidgetSettings {
 
     fun show(activity: Activity, current: LauncherWidgetConfig, onSave: (LauncherWidgetConfig) -> Unit) {
         val ui = LauncherSettingsUi(activity, LauncherDesign.read(activity))
-        val form = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val form = ui.column().apply { setPadding(ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8), ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8)) }
         form.addView(ui.heading("Widget interno"))
         val choices = HomeWidget.values().toList()
         val widget = ui.selector(form, "Conteúdo", choices.map { it.label }, choices.indexOf(current.widget))
@@ -78,7 +78,8 @@ internal object LauncherWidgetSettings {
         ui.append(form, ui.helpRow("Sobre os atalhos") {
             ui.help("Widgets e atalhos", "Escolha um widget interno e até quatro atalhos. O relógio e o widget externo têm ajustes próprios. Energia e autonomia usa a leitura compartilhada da bateria; toque no widget para abrir o painel. Memória e armazenamento abre Meu celular; Tempo ligado abre Saúde do sistema. Mapas e localização abre o mapa existente, sem consultar GPS na HOME. Planejamento de viagem abre o editor e a biblioteca de viagens já existentes, sem carregar rotas na HOME. Câmeras abre a central de câmeras; Monitoramento abre a configuração de conexão e análise por IA. Nenhum deles consulta câmeras enquanto estiver na HOME. Histórico, Galeria e Estatísticas abrem as telas existentes, sem consultar registros ou câmeras na HOME. Use as setas para ordenar os atalhos selecionados. As escolhas só são aplicadas ao salvar.")
         })
-        val dialog = AlertDialog.Builder(ui.context).setTitle("Widgets e atalhos")
+        lateinit var dialog: AlertDialog
+        dialog = AlertDialog.Builder(ui.context).setCustomTitle(ui.dialogHeader("Widgets e atalhos") { dialog.dismiss() })
             .setView(ScrollView(ui.context).apply { addView(form) })
             .setPositiveButton("Salvar", null)
             .setNeutralButton("Limpar", null)

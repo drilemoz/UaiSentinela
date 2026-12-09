@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/app_metadata.dart';
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 import '../services/github_release_update_service.dart';
 
 /// Tela acessível em Sobre. Atualizações são verificadas online, mas o app
@@ -98,64 +100,83 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> with WidgetsB
     if (mounted) setState(() => _installMessage = response);
   }
 
+  static String _formatDate(DateTime value) {
+    final local = value.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}';
+  }
+
+  Widget _version(String label, String value) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 4),
+      Text(value, style: Theme.of(context).textTheme.titleMedium),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Atualizações'), actions: [IconButton(tooltip: 'Verificar atualizações', onPressed: () => unawaited(_updates.check()), icon: const Icon(Icons.refresh))]),
-      body: SafeArea(
-        child: AnimatedBuilder(
-          animation: _updates,
-          builder: (context, _) {
-            final release = _updates.latest;
-            final checking = _updates.status == UaiSentinelaUpdateStatus.checking;
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
-              children: [
-                Card(child: Column(children: [
-                  const ListTile(leading: Icon(Icons.verified_outlined), title: Text('Instalada'), subtitle: Text('${AppMetadata.version}+${AppMetadata.build}')),
-                  if (release != null && _updates.status != UaiSentinelaUpdateStatus.error) ListTile(leading: const Icon(Icons.system_update_alt), title: const Text('Disponível'), subtitle: Text('${release.version}+${release.build} · ${release.size > 0 ? _size(release.size) : 'APK indisponível'}')),
-                  ListTile(leading: const Icon(Icons.info_outline), title: const Text('Estado'), subtitle: Text(_updates.readyToInstall ? 'APK verificado' : _updates.downloading ? 'Download em andamento' : switch (_updates.status) {
-                    UaiSentinelaUpdateStatus.idle => 'Ainda não consultado',
-                    UaiSentinelaUpdateStatus.checking => 'Consultando',
-                    UaiSentinelaUpdateStatus.upToDate => 'Atualizado',
-                    UaiSentinelaUpdateStatus.available => 'Atualização encontrada',
-                    UaiSentinelaUpdateStatus.error => 'Falha na consulta',
-                  })),
-                ])),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: checking || _updates.downloading || _updates.readyToInstall || _updates.changingDownload
-                      ? null
-                      : () => unawaited(_updates.check()),
-                  icon: const Icon(Icons.system_update_outlined),
-                  label: const Text('Verificar atualizações'),
-                ),
+    return AnimatedBuilder(
+      animation: _updates,
+      builder: (context, _) {
+        final release = _updates.latest;
+        final checking = _updates.status == UaiSentinelaUpdateStatus.checking;
+        final canCheck = !checking && !_updates.downloading && !_updates.readyToInstall && !_updates.changingDownload;
+        final published = release ?? (_updates.history.isEmpty ? null : _updates.history.first);
+        final verified = _updates.status == UaiSentinelaUpdateStatus.upToDate || _updates.status == UaiSentinelaUpdateStatus.available;
+        final status = _updates.readyToInstall ? 'APK verificado' : _updates.downloading ? 'Download em andamento' : switch (_updates.status) {
+          UaiSentinelaUpdateStatus.idle => 'Ainda não consultado',
+          UaiSentinelaUpdateStatus.checking => 'Consultando GitHub…',
+          UaiSentinelaUpdateStatus.upToDate => published == null ? 'Nenhuma release encontrada' : 'Nenhuma atualização mais recente',
+          UaiSentinelaUpdateStatus.available => 'Atualização encontrada',
+          UaiSentinelaUpdateStatus.error => 'Falha na consulta',
+        };
+        return Scaffold(
+          appBar: UaiSentinelaModuleHeader(title: 'Atualizações', actions: [
+            IconButton(tooltip: 'Verificar atualizações', onPressed: canCheck ? () => unawaited(_updates.check()) : null, icon: const Icon(Icons.refresh)),
+          ]),
+          body: SafeArea(child: ListView(
+            padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 8, UaiSentinelaSpacing.md, 28),
+            children: [
+                Card(child: Padding(
+                  padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    LayoutBuilder(builder: (context, constraints) {
+                      final installed = _version('Instalada', '${AppMetadata.version}+${AppMetadata.build}');
+                      final remote = _version(verified ? 'Última publicada' : 'Última conhecida', published == null ? '—' : '${published.version}+${published.build}');
+                      if (constraints.maxWidth < 260 || MediaQuery.textScalerOf(context).scale(14) > 18) {
+                        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [installed, const SizedBox(height: 8), remote]);
+                      }
+                      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: installed), const SizedBox(width: 10), Expanded(child: remote)]);
+                    }),
+                    const Divider(height: 22),
+                    Row(children: [Icon(_updates.status == UaiSentinelaUpdateStatus.upToDate && published != null ? Icons.check_circle_outline : Icons.info_outline), const SizedBox(width: 10), Expanded(child: Text(status))]),
+                    if (_updates.checkedAt != null) ...[
+                      const SizedBox(height: 6),
+                      Text('Última consulta: ${_formatDate(_updates.checkedAt!)} · cache de até 1 min', style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ]),
+                )),
                 Card(child: Column(children: [
                   SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 4),
                     title: const Text('Download automático'),
-                    subtitle: const Text('Verifica em segundo plano, sem instalar. O Android define o horário. Cancelar um download impede a repetição automática do mesmo build.'),
+                    subtitle: const Text('Baixar em segundo plano; instalação manual.'),
                     value: _updates.autoDownload,
                     onChanged: !_updates.preferencesLoaded || _updates.changingDownload ? null : (value) => unawaited(_updates.setAutomatic(value)),
                   ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Baixar somente por Wi-Fi'),
-                  subtitle: const Text('Desative para permitir dados móveis. Roaming bloqueado.'),
-                  value: _updates.wifiOnly,
-                  onChanged: !_updates.preferencesLoaded || _updates.downloading || _updates.readyToInstall || _updates.changingDownload
-                      ? null : _updates.setWifiOnly,
-                ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 4),
+                    title: const Text('Baixar somente por Wi-Fi'),
+                    subtitle: const Text('Sem roaming; Wi-Fi não tarifado.'),
+                    value: _updates.wifiOnly,
+                    onChanged: !_updates.preferencesLoaded || _updates.downloading || _updates.readyToInstall || _updates.changingDownload ? null : _updates.setWifiOnly,
+                  ),
                 ])),
-                const SizedBox(height: 16),
                 if (checking) ...[
                   const LinearProgressIndicator(),
-                  const SizedBox(height: 10),
-                  const Text('Consultando GitHub Releases…'),
-                ] else if (_updates.status == UaiSentinelaUpdateStatus.upToDate) ...[
-                  const ListTile(
-                    leading: Icon(Icons.check_circle_outline),
-                    title: Text('O Uai Sentinela está atualizado'),
-                  ),
                 ] else if (_updates.status == UaiSentinelaUpdateStatus.error) ...[
                   Text(
                     _updates.message ?? 'Não foi possível consultar o GitHub.',
@@ -170,17 +191,12 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> with WidgetsB
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Versão disponível: ${release.version}+${release.build}',
+                          Text('Detalhes do APK',
                               style: Theme.of(context).textTheme.titleMedium),
                           const SizedBox(height: 6),
                           if (release.size > 0)
                             Text('APK ${release.architectureLabel} · ${_size(release.size)}'),
-                          if (release.notes.trim().isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Text('Novidades', style: Theme.of(context).textTheme.titleSmall),
-                            const SizedBox(height: 6),
-                            SelectableText(release.notesDisplay),
-                          ] else const Text('Release sem descrição publicada.'),
+                          Text(release.notesSummary, maxLines: 3, overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),
@@ -200,8 +216,9 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> with WidgetsB
                       label: Text(_updates.downloadState == 'failed' ? 'Tentar novamente' : 'Baixar atualização'),
                     ),
                 ],
-                if (_updates.downloading) ...[
-                  const SizedBox(height: 14),
+                if (_updates.downloading) Card(child: Padding(
+                  padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(switch (_updates.downloadState) {
                     'queued' => 'Download na fila',
                     'paused' => 'Download aguardando rede ou nova tentativa',
@@ -228,15 +245,17 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> with WidgetsB
                     icon: const Icon(Icons.cancel_outlined),
                     label: const Text('Cancelar download'),
                   ),
-                ],
+                  ]),
+                )),
                 if (_updates.downloadError != null) ...[
                   const SizedBox(height: 8),
                   Text(_updates.downloadError!,
                       style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ],
                 if (_updates.readyToInstall &&
-                    _updates.status == UaiSentinelaUpdateStatus.available) ...[
-                  const SizedBox(height: 14),
+                    _updates.status == UaiSentinelaUpdateStatus.available) Card(child: Padding(
+                  padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   const Text('APK baixado. SHA-256, pacote, versão, ABI e assinatura conferidos.'),
                   FilledButton.icon(
                     onPressed: _updates.changingDownload ? null : () => unawaited(_install()),
@@ -248,22 +267,23 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> with WidgetsB
                     icon: const Icon(Icons.delete_outline),
                     label: const Text('Descartar APK baixado'),
                   ),
-                ],
+                  ]),
+                )),
                 if (_installMessage != null) ...[
                   const SizedBox(height: 8),
                   Text(_installMessage!),
                 ],
                 const SizedBox(height: 20),
-                Text('Histórico de novidades', style: Theme.of(context).textTheme.titleLarge),
-                const Text('Releases publicadas consultadas (até 40). Descrições publicadas, com formatação de leitura. Links podem ser copiados; abra a release oficial para consultar o texto completo.'),
-                if (_updates.checkedAt != null) Text('Última consulta: ${_updates.checkedAt!.toLocal().toString().split('.').first} (pode usar cache de 1 min)'),
+                const UaiSentinelaSectionHeading(title: 'Histórico de versões', subtitle: 'Até 40 releases publicadas no GitHub.'),
                 if (_updates.historyError != null) Text(_updates.historyError!),
                 if (_updates.history.isEmpty) const Text('Histórico ainda indisponível.'),
                 for (final item in _updates.history)
                   Card(child: ExpansionTile(
+                    key: ValueKey(item.tag),
+                    tilePadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 4),
                     title: Text('${item.version}+${item.build}'),
                     subtitle: Text(item.notesSummary, maxLines: 3, overflow: TextOverflow.ellipsis),
-                    children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(item.notes.trim().isEmpty ? 'Sem descrição publicada.' : item.notesDisplay)),
+                    children: [Padding(padding: const EdgeInsets.all(12), child: SelectableText(item.notesForReading.isEmpty ? 'Sem notas descritivas nesta release.' : item.notesForReading)),
                       TextButton(onPressed: () => unawaited(_updates.openRelease(item.tag)), child: const Text('Consultar esta release no GitHub'))],
                   )),
                 const SizedBox(height: 12),
@@ -273,15 +293,11 @@ class _GitHubUpdatesScreenState extends State<GitHubUpdatesScreen> with WidgetsB
                   label: const Text('Abrir Releases no GitHub'),
                 ),
                 const SizedBox(height: 12),
-                const Text('A verificação é feita ao abrir e ao retomar o aplicativo, '
-                    'com intervalo mínimo de um minuto. O download continua em segundo plano. O download automático é opcional e desativado inicialmente; a instalação é sempre manual. '
-                    'A atualização exige a mesma assinatura '
-                    'da versão instalada para preservar seus dados.'),
+                const Text('Instalação sempre manual e com a mesma assinatura. Cancelar bloqueia o download automático do mesmo build.'),
               ],
-            );
-          },
-        ),
-      ),
+            )),
+        );
+      },
     );
   }
 }

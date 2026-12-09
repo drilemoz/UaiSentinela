@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/uaisentinela_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:geolocator/geolocator.dart';
@@ -314,7 +316,7 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
     final sample = _sample;
     final received = _received;
     return Scaffold(
-      appBar: AppBar(title: const Text('Outros aparelhos'), actions: [IconButton(tooltip: 'Histórico remoto', icon: const Icon(Icons.history), onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const RemoteEnergyHistoryScreen())))]),
+      appBar: UaiSentinelaModuleHeader(title: 'Outros aparelhos', actions: [IconButton(tooltip: 'Histórico remoto', icon: const Icon(Icons.history), onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const RemoteEnergyHistoryScreen())))]),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('Use o Sentinela nos dois aparelhos, na mesma rede privada. O aparelho que compartilha pode apagar a tela. A consulta remota funciona com esta tela aberta. Sem acesso pela internet.'),
         const SizedBox(height: 16),

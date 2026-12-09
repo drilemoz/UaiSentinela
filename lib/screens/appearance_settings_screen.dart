@@ -16,7 +16,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
     return AnimatedBuilder(
       animation: appearance,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text('Aparência')),
+        appBar: const UaiSentinelaModuleHeader(title: 'Aparência'),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
@@ -97,7 +97,7 @@ class _AccentTile extends StatelessWidget {
       AppAccentColor.orange => 'Laranja',
     };
     return Card(
-      margin: const EdgeInsets.only(bottom: 4),
+      margin: const EdgeInsets.symmetric(vertical: 5),
       child: UaiSentinelaSettingsTile(
         icon: Icons.palette_outlined,
         onTap: onTap,

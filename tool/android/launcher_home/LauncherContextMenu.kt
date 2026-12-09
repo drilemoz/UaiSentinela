@@ -22,34 +22,37 @@ internal class LauncherContextMenu(private val activity: Activity, private val d
     private fun dp(n: Int) = ui.dp(n)
 
     private fun panel(actions: List<Action>, close: () -> Unit): ScrollView {
-        val body = ui.column().apply { setPadding(dp(4), dp(4), dp(4), dp(4)) }
+        val body = ui.column().apply { setPadding(dp(6), dp(6), dp(6), dp(6)) }
         actions.forEach { action ->
             val row = LinearLayout(ui.context).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(48)
+                minimumHeight = dp(LauncherDesign.TOUCH_DP)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
-                background = design.interactive(ui.context, Color.TRANSPARENT, 10, false)
+                background = design.interactive(ui.context, Color.TRANSPARENT, LauncherDesign.CONTROL_RADIUS_DP, false)
                 isFocusable = true
                 contentDescription = action.title
-                addView(symbol(action.icon), LinearLayout.LayoutParams(dp(22), dp(22)))
+                addView(symbol(action.icon), LinearLayout.LayoutParams(dp(LauncherDesign.HEADER_ICON_DP), dp(LauncherDesign.HEADER_ICON_DP)))
                 addView(ui.label(action.title, 14f).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    if (action.icon == Icon.DELETE) setTextColor(design.danger)
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
                 setOnClickListener { close(); action.run() }
             }
             body.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
         return ScrollView(ui.context).apply {
-            background = design.shape(ui.context, design.surface, 16, true)
+            background = design.shape(ui.context, design.surface, LauncherDesign.POPUP_RADIUS_DP, true)
             isFillViewport = false
-            isVerticalScrollBarEnabled = false
+            isVerticalScrollBarEnabled = true
+            scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
+            clipToOutline = true
             addView(body)
         }
     }
 
     private fun symbol(icon: Icon) = object : View(ui.context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = design.text; style = Paint.Style.STROKE; strokeWidth = 1.8f
+            color = if (icon == Icon.DELETE) design.danger else design.text; style = Paint.Style.STROKE; strokeWidth = 1.8f
             strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         }
         init { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -68,7 +71,7 @@ internal class LauncherContextMenu(private val activity: Activity, private val d
 
     fun show(popup: PopupWindow, root: View, anchor: View?, actions: List<Action>, preview: Boolean) {
         val frame = Rect().also { root.getWindowVisibleDisplayFrame(it) }
-        val width = minOf(dp(244), (frame.width() - dp(16)).coerceAtLeast(1))
+        val width = minOf(dp(256), (frame.width() - dp(16)).coerceAtLeast(1))
         val body = panel(actions) { popup.dismiss() }
         body.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))

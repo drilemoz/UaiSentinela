@@ -18,7 +18,7 @@ internal class LauncherClockEditors(
 ) {
     fun showClockStyleEditor() {
         val ui = LauncherSettingsUi(activity, design)
-        val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val content = ui.column().apply { setPadding(ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8), ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8)) }
         val original = names.clockStyle()
         val preview = LauncherClockPreview(ui.context, design, surfaceWidth, surfaceHeight, names.clockConfig(), original, editable = false) { }
         content.addView(preview, LinearLayout.LayoutParams(-1, ui.dp(200)))
@@ -43,7 +43,8 @@ internal class LauncherClockEditors(
             preview.configureStyle(LauncherClockStyle())
         })
         ui.append(content, ui.label("A prévia usa o fundo do tema. As cores personalizadas têm sombra de contraste. Os segundos aumentam a frequência de atualização do relógio.", 12f, true))
-        val dialog = AlertDialog.Builder(ui.context).setTitle("Aparência do relógio")
+        lateinit var dialog: AlertDialog
+        dialog = AlertDialog.Builder(ui.context).setCustomTitle(ui.dialogHeader("Aparência do relógio") { dialog.dismiss() })
             .setView(android.widget.ScrollView(ui.context).apply { addView(content) })
             .setPositiveButton("Salvar") { _, _ -> names.setClockStyle(draft()); renderDesktopClock() }
             .setNegativeButton("Cancelar", null).create()
@@ -53,7 +54,7 @@ internal class LauncherClockEditors(
     fun showClockEditor() {
         val config = names.clockConfig()
         val ui = LauncherSettingsUi(activity, design)
-        val content = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val content = ui.column().apply { setPadding(ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8), ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8)) }
         var draft = config
         var onPreviewChanged: (LauncherClockConfig) -> Unit = {}
         val preview = LauncherClockPreview(ui.context, design, surfaceWidth, surfaceHeight, config, names.clockStyle()) { next ->
@@ -62,6 +63,7 @@ internal class LauncherClockEditors(
             onPreviewChanged(next)
         }
         content.addView(preview, LinearLayout.LayoutParams(-1, ui.dp(240)))
+        content.addView(ui.status("A grade permanece fixa. Posicione o relógio em uma área livre."))
         content.addView(ui.label("Arraste o relógio ou use dois dedos para mudar o tamanho. A prévia não altera a HOME até salvar.", 12f, true))
         fun slider(title: String, min: Int, max: Int, value: Int, change: (Int) -> LauncherClockConfig): android.widget.SeekBar {
             val label = ui.label("$title: $value", 14f)
@@ -90,8 +92,8 @@ internal class LauncherClockEditors(
             x.progress = next.x / 10; y.progress = next.y / 10
             size.progress = next.size - LauncherClockPolicy.MIN_SIZE
         }
-        val dialog = AlertDialog.Builder(ui.context).setTitle("Ajustar relógio").setView(android.widget.ScrollView(ui.context).apply { addView(content) })
-            .setMessage("A grade permanece fixa. Posicione o relógio em uma área livre.")
+        lateinit var dialog: AlertDialog
+        dialog = AlertDialog.Builder(ui.context).setCustomTitle(ui.dialogHeader("Ajustar relógio") { dialog.dismiss() }).setView(android.widget.ScrollView(ui.context).apply { addView(content) })
             .setPositiveButton("Salvar") { _, _ ->
                 if (!saveClockPlacement(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))) return@setPositiveButton
                 names.setClockVisible(true)

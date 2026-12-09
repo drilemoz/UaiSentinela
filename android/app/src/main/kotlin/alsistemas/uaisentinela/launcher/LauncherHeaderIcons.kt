@@ -11,7 +11,7 @@ internal object LauncherHeaderIcons {
     enum class Kind { BACK, SEARCH, HELP, CLOSE, SETTINGS, REFRESH }
     fun drawable(context: Context, kind: Kind, ink: Int): Drawable = object : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = ink; style = Paint.Style.STROKE; strokeWidth = 1.8f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-        override fun getIntrinsicWidth() = LauncherDesign.dp(context, 24)
+        override fun getIntrinsicWidth() = LauncherDesign.dp(context, LauncherDesign.HEADER_ICON_DP)
         override fun getIntrinsicHeight() = getIntrinsicWidth()
         override fun draw(canvas: Canvas) {
             val size = minOf(bounds.width(), bounds.height()).toFloat()
@@ -34,7 +34,7 @@ internal object LauncherHeaderIcons {
     fun button(context: Context, design: LauncherDesign, kind: Kind, description: String, action: () -> Unit) = ImageButton(context).apply {
         setImageDrawable(drawable(context, kind, design.text)); scaleType = ImageView.ScaleType.CENTER_INSIDE
         val pad = LauncherDesign.dp(context, 12); setPadding(pad,pad,pad,pad)
-        minimumWidth = LauncherDesign.dp(context, 48); minimumHeight = minimumWidth
+        minimumWidth = LauncherDesign.dp(context, LauncherDesign.TOUCH_DP); minimumHeight = minimumWidth
         background = design.interactive(context, Color.TRANSPARENT, 12, false)
         contentDescription = description; setOnClickListener { action() }
     }

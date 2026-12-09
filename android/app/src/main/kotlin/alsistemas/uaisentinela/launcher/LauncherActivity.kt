@@ -64,6 +64,7 @@ class LauncherActivity : Activity() {
     private lateinit var controls: LinearLayout
     private lateinit var heading: LinearLayout
     private lateinit var sectionRow: LinearLayout
+    private lateinit var drawerTools: LinearLayout
     private lateinit var clock: TextView
     private lateinit var date: TextView
     private lateinit var homeWeather: TextView
@@ -837,7 +838,9 @@ class LauncherActivity : Activity() {
         drawerBack = LauncherHeaderIcons.button(this, design, LauncherHeaderIcons.Kind.BACK, "Voltar à tela inicial") { showDrawer(false) }
         organizeButton = button("Organizar") { setOrganizing(!organizing) }
         sectionRow.addView(organizeButton, LinearLayout.LayoutParams(-2, -2))
-        sectionRow.addView(drawerBack, LinearLayout.LayoutParams(dp(48), dp(48)))
+        drawerTools = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        sectionRow.addView(drawerTools, LinearLayout.LayoutParams(-2, -2))
+        drawerTools.addView(drawerBack, LinearLayout.LayoutParams(dp(48), dp(48)))
         drawerSearchButton = android.widget.ImageButton(this).apply {
             setImageDrawable(LauncherHeaderIcons.drawable(this@LauncherActivity, LauncherHeaderIcons.Kind.SEARCH, design.text))
             setColorFilter(design.text)
@@ -847,13 +850,13 @@ class LauncherActivity : Activity() {
             contentDescription = "Buscar aplicativos"
             setOnClickListener { setDrawerSearch(!searchExpanded) }
         }
-        sectionRow.addView(drawerSearchButton, LinearLayout.LayoutParams(dp(48), dp(48)))
+        drawerTools.addView(drawerSearchButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         drawerIndex = desktopButton("A–Z", "Índice alfabético de aplicativos") { showDrawerIndex() }.apply { textSize = 13f }
-        sectionRow.addView(drawerIndex, LinearLayout.LayoutParams(dp(56), dp(48)))
+        drawerTools.addView(drawerIndex, LinearLayout.LayoutParams(dp(56), dp(48)))
         drawerSettingsButton = LauncherHeaderIcons.button(this, design, LauncherHeaderIcons.Kind.SETTINGS, "Configurações da gaveta") { showDrawerSettings() }.apply {
             setOnLongClickListener { folderPreferences.showDrawer(this@LauncherActivity, design) { filterApps() }; true }
         }
-        sectionRow.addView(drawerSettingsButton, LinearLayout.LayoutParams(dp(48), dp(48)))
+        drawerTools.addView(drawerSettingsButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         add(sectionRow, 2)
         add(searchRow)
         empty = label("Carregando aplicativos…", 14f, design.muted)
@@ -1195,7 +1198,12 @@ class LauncherActivity : Activity() {
         drawerIndex.visibility = if (drawer) View.VISIBLE else View.GONE
         drawerSettingsButton.visibility = if (drawer) View.VISIBLE else View.GONE
         modeButton.text = if (drawer) "← Início" else "Aplicativos"
-        sectionTitle.maxLines = if (drawer) 1 else Int.MAX_VALUE
+        val stackedDrawer = drawer && (resources.configuration.screenWidthDp < 440 || resources.configuration.fontScale > 1.15f)
+        drawerTools.visibility = if (drawer) View.VISIBLE else View.GONE
+        sectionRow.orientation = if (stackedDrawer) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        sectionTitle.layoutParams = if (stackedDrawer) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(0, -2, 1f)
+        drawerTools.layoutParams = LinearLayout.LayoutParams(if (stackedDrawer) -1 else -2, -2)
+        sectionTitle.maxLines = if (drawer) (if (stackedDrawer) 2 else 1) else Int.MAX_VALUE
         sectionTitle.ellipsize = if (drawer) android.text.TextUtils.TruncateAt.END else null
         sectionTitle.text = if (drawer) "Todos os aplicativos" else if (organizing) "Segure e arraste" else "Favoritos"
         organizeButton.visibility = if (drawer) View.GONE else View.VISIBLE

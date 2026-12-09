@@ -207,4 +207,16 @@ void main() {
     expect(() => UaiSentinelaGitHubReleasePolicy.newest('{"message":"rate limited"}'), throwsFormatException);
   });
 
+  test('resumo de release antiga não exibe URL de comparação e preserva notas brutas', () {
+    const raw = 'Full Changelog: https://github.com/drilemoz/UaiSentinela/compare/v1...v2';
+    final items = UaiSentinelaGitHubReleasePolicy.history(jsonEncode([
+      {...release(tag: 'v1.0.575+575'), 'body': raw},
+      {...release(tag: 'v1.0.581+581'), 'body': 'Correção real\n$raw'},
+    ]));
+    expect(items.first.notesSummary, 'Correção real');
+    expect(items.last.notes, raw);
+    expect(items.last.notesForReading, isEmpty);
+    expect(items.last.notesSummary, 'Consultar alterações no GitHub.');
+  });
+
 }

@@ -89,7 +89,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
         view.tag = token
         pruneQueue()
         if (component.className == LauncherActivity::class.java.name && (!individual || overrides.get(component) == null)) {
-            view.setImageResource(R.drawable.ic_module_settings)
+            view.setImageResource(R.drawable.ic_module_launcher_settings)
             token.ready = true
             return
         }
@@ -157,7 +157,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
         fun original(target: ComponentName): android.graphics.drawable.Drawable =
             LauncherModuleTiles.resolve(appContext.packageName, target)?.let { checkNotNull(appContext.getDrawable(LauncherModuleTiles.icon(it))) } ?:
             if (target.className == LauncherActivity::class.java.name && target.packageName == appContext.packageName)
-                checkNotNull(appContext.getDrawable(R.drawable.ic_module_settings)) else runCatching { pm.getActivityIcon(target) }.getOrElse { pm.getApplicationIcon(target.packageName) }
+                checkNotNull(appContext.getDrawable(R.drawable.ic_module_launcher_settings)) else runCatching { pm.getActivityIcon(target) }.getOrElse { pm.getApplicationIcon(target.packageName) }
         val choice = if (individual) overrides.get(component) else null
         val pack = if (individual) currentPack() else null
         val parts = choice?.split(':').orEmpty()

@@ -26,7 +26,7 @@ class Dialogs476(unittest.TestCase):
         self.assertIn('input.error = "Nome inválido', a)
     def test_flutter_theme(self):
         s=(R/'lib/core/uaisentinela_design.dart').read_text()
-        for t in ('dialogTheme: DialogThemeData(', 'actionsPadding:', 'popupMenuTheme: PopupMenuThemeData(', 'BorderRadius.circular(20)'):
+        for t in ('dialogTheme: DialogThemeData(', 'actionsPadding:', 'popupMenuTheme: PopupMenuThemeData(', 'BorderRadius.circular(UaiSentinelaRadii.large)'):
             self.assertIn(t,s)
     def test_mirrors(self):
         for f in ['LauncherSettingsUi.kt','LauncherActivity.kt','LauncherDiagnostics.kt']:

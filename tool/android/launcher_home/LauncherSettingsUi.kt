@@ -34,6 +34,13 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
     fun label(value: String, size: Float = 14f, muted: Boolean = false) = TextView(context).apply {
         text = value; textSize = size; setTextColor(stateColors(if (muted) design.muted else design.text))
     }
+    fun dialogHeader(title: String, close: () -> Unit) = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(LauncherDesign.SCREEN_MARGIN_DP), dp(8), dp(8), dp(4))
+        addView(label(title, 20f).apply { setTypeface(null, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(LauncherHeaderIcons.button(context, design, LauncherHeaderIcons.Kind.CLOSE, "Fechar $title", close),
+            LinearLayout.LayoutParams(dp(LauncherDesign.TOUCH_DP), dp(LauncherDesign.TOUCH_DP)))
+    }
     fun button(value: String, description: String = value, style: ActionStyle = ActionStyle.SECONDARY, action: () -> Unit) = Button(context).apply {
         text = value; contentDescription = description; textSize = 14f; isAllCaps = false
         minimumHeight = dp(48); minimumWidth = dp(48); minWidth = dp(48); elevation = 0f
@@ -43,7 +50,7 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
             ActionStyle.SECONDARY -> design.raised
             ActionStyle.TERTIARY -> android.graphics.Color.TRANSPARENT
         }
-        background = design.interactive(context, fill, 12, style == ActionStyle.SECONDARY)
+        background = design.interactive(context, fill, LauncherDesign.CONTROL_RADIUS_DP, style == ActionStyle.SECONDARY)
         val foreground = when (style) {
             ActionStyle.PRIMARY -> if (design.dark) design.background else android.graphics.Color.WHITE
             ActionStyle.SECONDARY -> design.text
@@ -136,14 +143,15 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
     fun navigationRow(symbol: String, title: String, subtitle: String? = null, action: () -> Unit): View =
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(52); setPadding(dp(10), dp(7), dp(10), dp(7))
-            background = design.interactive(context, design.raised, 12, false)
+            minimumHeight = dp(LauncherDesign.TOUCH_DP); setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = design.interactive(context, design.raised, LauncherDesign.CONTROL_RADIUS_DP, false)
             isFocusable = true; contentDescription = listOfNotNull(title, subtitle).joinToString(", ")
             val icon = label(symbol, 20f).apply {
                 gravity = Gravity.CENTER; setTextColor(design.primary)
+                background = design.shape(context, design.surface, LauncherDesign.CONTROL_RADIUS_DP, false)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
-            addView(icon, LinearLayout.LayoutParams(dp(36), -2))
+            addView(icon, LinearLayout.LayoutParams(dp(36), dp(36)))
             val labels = column().apply {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 addView(label(title, 15f))
@@ -160,7 +168,7 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
     }
     fun style(dialog: AlertDialog) = style(dialog, 100)
     fun style(dialog: AlertDialog, backgroundOpacity: Int) {
-        dialog.window?.setBackgroundDrawable(design.shape(context, LauncherOpacityPolicy.folderColor(design.surface, backgroundOpacity), 20, false))
+        dialog.window?.setBackgroundDrawable(design.shape(context, LauncherOpacityPolicy.folderColor(design.surface, backgroundOpacity), LauncherDesign.POPUP_RADIUS_DP, false))
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         for (which in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL)) {

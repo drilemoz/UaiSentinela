@@ -1,4 +1,28 @@
-# Arquitetura — Uai Sentinela 1.0.584+584
+# Arquitetura — Uai Sentinela 1.0.590+590
+
+## 1.0.590+590 — Widgets, relógio, gestos, energia e sincronização (589–590)
+
+- Widgets, relógio e gestos com cabeçalhos e margens padronizados, preservando edição e preferências.
+- Centrais nativas de relógio, energia e AL Sistemas com controles fixos e cartões alinhados ao tema.
+- Meu celular e telas relacionadas com cabeçalho comum e métricas adaptáveis ao tamanho da fonte.
+
+[Notas](RELEASE-1.0.590.md) · [Validação](VALIDATION-1.0.590.md)
+
+## 1.0.588+588 — Central de atualizações e configurações (587–588)
+
+- Central de atualizações compacta com versões instalada e publicada, consulta única, preferências alinhadas e histórico sem URLs automáticas de comparação.
+- Configurações do launcher com cabeçalhos fixos, categorias e controles padronizados, sem alterações nas rotas ou preferências.
+- Telas Flutter de configurações e aparência adotam o cabeçalho compartilhado.
+
+[Notas](RELEASE-1.0.588.md) · [Validação](VALIDATION-1.0.588.md)
+
+## 1.0.586+586 — Padrão visual e pastas/gaveta (585–586)
+
+- Base visual compartilhada com espaçamento de cartões, raios, controles e cabeçalho de módulos padronizados.
+- Pastas com cantos arredondados, tema claro e escuro, grade compacta de 64 dp, nomes curtos nos atalhos Sentinela e rolagem por fileiras inteiras.
+- Gaveta com cabeçalho adaptável e menus de contexto alinhados ao padrão visual, preservando gestos e preferências.
+
+[Notas](RELEASE-1.0.586.md) · [Validação](VALIDATION-1.0.586.md)
 
 ## 1.0.584+584 — Correção do build 88
 

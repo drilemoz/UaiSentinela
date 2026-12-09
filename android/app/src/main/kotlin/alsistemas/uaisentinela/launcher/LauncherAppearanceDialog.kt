@@ -13,19 +13,22 @@ internal object LauncherAppearanceDialog {
 
     fun show(activity: Activity, current: LauncherAppearance, scope: Scope, previewApps: List<LauncherApp> = emptyList(), drawerInfo: String? = null, onSave: (LauncherAppearance) -> Unit) {
         val ui = LauncherSettingsUi(activity, LauncherDesign.read(activity))
-        val form = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
+        val root = ui.column().apply { setPadding(ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8), ui.dp(LauncherDesign.SCREEN_MARGIN_DP), ui.dp(8)) }
+        val form = ui.column().apply { setPadding(0, ui.dp(4), 0, ui.dp(4)) }
         val header = LinearLayout(ui.context).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
         header.addView(ui.label(scope.title, 20f).apply { setTypeface(null, android.graphics.Typeface.BOLD) },
             LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(ui.helpButton("Ajuda: ${scope.title}") {
+        header.addView(LauncherHeaderIcons.button(ui.context, ui.design, LauncherHeaderIcons.Kind.HELP, "Ajuda: ${scope.title}") {
             ui.help(scope.title, when (scope) {
                 Scope.HOME -> "As linhas e colunas são limites ajustados ao espaço disponível. As margens ajustam o espaço externo da área de trabalho limpa, incluindo relógio e dock, sem remover as áreas reservadas pelo Android. Espaçamentos independentes: Automático usa a distância do layout, 0 dp elimina o intervalo entre células. Distribuição compacta mantém ícones e nomes em altura mínima segura; Ajustar à altura distribui as linhas visíveis. Padrão conserva a geometria anterior. Os atalhos continuam nas posições salvas. Use Organizar área de trabalho para movê-los. O cartão de bateria aparece no painel; o papel de parede aparece na área de trabalho limpa."
                 Scope.DRAWER -> "Escolha como navegar pelos aplicativos. Na lista, linhas e colunas não se aplicam. Nas grades, Automático calcula as fileiras pela tela. Ao escolher um número, a gaveta tenta encaixá-lo compactando os nomes e, se necessário, os ícones, sem reduzir a fonte. O espaço físico e a acessibilidade podem limitar a quantidade. A busca local aceita nomes, nomes de pacote e termos sem acentos; o índice A–Z usa os nomes exibidos."
                 Scope.DOCK -> "Personalize apenas a barra inferior. Os atalhos são preservados ao restaurar esta seção."
                 Scope.ICONS -> "O pacote vale para todo o launcher. Aplicativos sem ícone correspondente usam o original. Tema e cores ficam nos ajustes gerais."
             })
-        }, LinearLayout.LayoutParams(ui.dp(48), -2))
-        form.addView(header)
+        }, LinearLayout.LayoutParams(ui.dp(LauncherDesign.TOUCH_DP), ui.dp(LauncherDesign.TOUCH_DP)))
+        val close = LauncherHeaderIcons.button(ui.context, ui.design, LauncherHeaderIcons.Kind.CLOSE, "Cancelar edição") { }
+        header.addView(close, LinearLayout.LayoutParams(ui.dp(LauncherDesign.TOUCH_DP), ui.dp(LauncherDesign.TOUCH_DP)))
+        root.addView(header)
         var preview: LauncherIcons? = null
         var editorClosed = false
         val read = when (scope) {
@@ -37,10 +40,12 @@ internal object LauncherAppearanceDialog {
             }
         }
         val scroll = ScrollView(ui.context).apply { addView(form) }
-        val dialog = AlertDialog.Builder(ui.context).setView(scroll)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
+        val dialog = AlertDialog.Builder(ui.context).setView(root)
             .setPositiveButton("Salvar") { _, _ -> onSave(read()) }
             .setNeutralButton("Restaurar", null)
             .setNegativeButton("Cancelar", null).create()
+        close.setOnClickListener { dialog.dismiss() }
         dialog.setOnDismissListener { editorClosed = true; preview?.destroy(); preview = null }
         dialog.show(); ui.style(dialog)
         // Keep the staged editor open if the user cancels the reset confirmation.

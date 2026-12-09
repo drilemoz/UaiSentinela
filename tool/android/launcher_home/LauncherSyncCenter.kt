@@ -213,7 +213,7 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
         val configurePeriodic = action("Configurar")
         val stopPeriodic = action("Desativar")
         val forget = action("Esquecer vínculo local")
-        val help = action("?").apply { contentDescription = "Como conectar e compartilhar" }
+        val help = LauncherHeaderIcons.button(ui, design, LauncherHeaderIcons.Kind.HELP, "Como conectar e compartilhar") { }
         val advanced = action("Avançado ▾")
         val technical = label("", 13f, design.muted).apply { setTextIsSelectable(true) }
         val closeButton = LauncherHeaderIcons.button(ui, design, LauncherHeaderIcons.Kind.CLOSE, "Fechar sincronização") { dialog?.dismiss() }
@@ -243,22 +243,26 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
             addView(serverInput); addView(row(save, clear)); addView(technical); addView(forget)
             visibility = View.GONE
         }
+        val header = LinearLayout(ui).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(LauncherDesign.SCREEN_MARGIN_DP), dp(8), dp(8), dp(4))
+            addView(label("AL Sistemas", 20f).apply { setTypeface(null, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(help, LinearLayout.LayoutParams(dp(48), dp(48)))
+            addView(closeButton, LinearLayout.LayoutParams(dp(48), dp(48)))
+        }
         val layout = column().apply {
-            background = design.shape(ui, design.background, 20, false)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            addView(LinearLayout(ui).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(label("AL Sistemas", 20f).apply { setTypeface(null, Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(help, LinearLayout.LayoutParams(dp(48), dp(48)))
-                addView(closeButton, LinearLayout.LayoutParams(dp(48), dp(48)))
-            })
+            setPadding(dp(LauncherDesign.SCREEN_MARGIN_DP), 0, dp(LauncherDesign.SCREEN_MARGIN_DP), dp(LauncherDesign.SCREEN_MARGIN_DP))
             addView(label("Central de sincronização", 13f, design.muted))
             addCard(this, card().apply { addView(connection); addView(content) })
             addCard(this, setup); addCard(this, reports)
             addCard(this, card().apply { addView(advanced); addView(advancedContent) })
         }
         val scroll = ScrollView(ui).apply { addView(layout); isFillViewport = true }
-        val sheet = AlertDialog.Builder(ui).setView(scroll).create()
+        val shell = column().apply {
+            addView(header, LinearLayout.LayoutParams(-1, -2))
+            addView(scroll, LinearLayout.LayoutParams(-1, -2, 1f))
+        }
+        val sheet = AlertDialog.Builder(ui).setView(shell).create()
         fun render() {
             val result = runCatching { readId()?.let(::descriptor) }
             val data = result.getOrNull()
@@ -317,7 +321,7 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
         sheet.setOnDismissListener { if (dialog === sheet) { dialog = null; periodic.changed = null; onClosed() }; invite.text.clear() }
         periodic.changed = { if (dialog === sheet && sheet.isShowing) render() }
         sheet.show()
-        sheet.window?.setBackgroundDrawable(design.shape(ui, design.background, 20, false))
+        sheet.window?.setBackgroundDrawable(design.shape(ui, design.background, LauncherDesign.POPUP_RADIUS_DP, false))
         sheet.window?.setLayout((activity.resources.displayMetrics.widthPixels - dp(24)).coerceAtMost(dp(560)), -2)
         closeButton.setOnClickListener { sheet.dismiss() }
         advanced.setOnClickListener {

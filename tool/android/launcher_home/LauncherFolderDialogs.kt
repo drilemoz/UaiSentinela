@@ -75,7 +75,7 @@ internal class LauncherFolderDialogs(
 
     fun openFolder(id: String, asGrid: Boolean = true) {
         val folder = folders.all().firstOrNull { it.id == id } ?: return
-        LauncherAppNamesDialog.showItems(activity, design.copy(dark = false), preferences.rows(folder, folderItems(folder)), folder.name, "Preferências",
+        LauncherAppNamesDialog.showItems(activity, design, preferences.rows(folder, folderItems(folder)), folder.name, "Preferências",
             { preferences.show(activity, design, folder, { manageFolder(id) }, { openFolder(id, asGrid) }) },
             onLongPress = { row -> currentMember(id, row)?.let { onActions(it, id) } }, backgroundOpacity = folderOpacity(), folderGrid = asGrid,
             expandedFolder = !preferences.popup(id), folderSurface = true) { row ->

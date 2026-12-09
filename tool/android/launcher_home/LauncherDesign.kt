@@ -19,16 +19,17 @@ internal data class LauncherDesign(val dark: Boolean, val accent: String = "turq
     val text = if (dark) 0xFFF0F5FA.toInt() else 0xFF182A3A.toInt()
     val muted = if (dark) 0xFFB4C5D5.toInt() else 0xFF485D70.toInt()
     val border = if (dark) 0xFF304357.toInt() else 0xFFD2DFEA.toInt()
+    val danger = if (dark) 0xFFFF687A.toInt() else 0xFFB3261E.toInt()
     val green = if (dark) 0xFF38D982.toInt() else 0xFF176B40.toInt()
 
-    fun shape(context: Context, color: Int = surface, radius: Int = 18, outlined: Boolean = true) =
+    fun shape(context: Context, color: Int = surface, radius: Int = CARD_RADIUS_DP, outlined: Boolean = true) =
         GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(context, radius).toFloat()
             if (outlined) setStroke(dp(context, 1), border)
         }
 
-    fun interactive(context: Context, color: Int = raised, radius: Int = 14, outlined: Boolean = true) =
+    fun interactive(context: Context, color: Int = raised, radius: Int = CONTROL_RADIUS_DP, outlined: Boolean = true) =
         RippleDrawable(ColorStateList.valueOf((primary and 0x00FFFFFF) or 0x26000000),
             shape(context, color, radius, outlined), shape(context, Color.WHITE, radius, false))
 
@@ -36,6 +37,13 @@ internal data class LauncherDesign(val dark: Boolean, val accent: String = "turq
         intArrayOf(raised, background, background))
 
     companion object {
+        const val SCREEN_MARGIN_DP = 16
+        const val CARD_GAP_DP = 10
+        const val CARD_RADIUS_DP = 18
+        const val POPUP_RADIUS_DP = 24
+        const val CONTROL_RADIUS_DP = 12
+        const val HEADER_ICON_DP = 24
+        const val TOUCH_DP = 48
         fun read(context: Context): LauncherDesign {
             val systemDark = context.resources.configuration.uiMode and
                 Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES

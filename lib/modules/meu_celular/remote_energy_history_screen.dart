@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/uaisentinela_ui.dart';
 import 'energy_export.dart';
 import 'remote_energy_history.dart';
 
@@ -31,7 +33,7 @@ class _RemoteEnergyHistoryScreenState extends State<RemoteEnergyHistoryScreen> {
     catch (_) { if (mounted) setState(() => _error = 'Não foi possível apagar'); }
   }
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Histórico remoto'),actions: [IconButton(onPressed: _busy ? null : _load,icon: const Icon(Icons.refresh))]),body: SafeArea(child: Column(children: [
+  Widget build(BuildContext context) => Scaffold(appBar: UaiSentinelaModuleHeader(title: 'Histórico remoto',actions: [IconButton(onPressed: _busy ? null : _load,icon: const Icon(Icons.refresh))]),body: SafeArea(child: Column(children: [
     const Padding(padding: EdgeInsets.all(12),child: Text('Até 500 leituras de bateria autorizadas. Sem códigos de pareamento ou coordenadas.')),
     if (_busy) const LinearProgressIndicator(), if (_error != null) Text(_error!),
     Wrap(spacing: 8,children: [TextButton(onPressed: _busy || _rows.isEmpty ? null : () => _export('csv'),child: const Text('Exportar CSV')),TextButton(onPressed: _busy || _rows.isEmpty ? null : () => _export('json'),child: const Text('Exportar JSON')),TextButton(onPressed: _busy || _rows.isEmpty ? null : _clear,child: const Text('Apagar'))]),

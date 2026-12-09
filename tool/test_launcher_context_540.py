@@ -11,7 +11,7 @@ class Context540(unittest.TestCase):
         for token in ['include("Desinstalar", "Desinstalar"','"Informações do app"','"Ocultar", LauncherContextMenu.Icon.VISIBILITY','Action("Editar"','edit(organization)','if (removeHome)','if (removeDock)']:
             self.assertIn(token,s)
         m=(L/'LauncherContextMenu.kt').read_text()
-        for token in ['minimumHeight = dp(48)','LauncherContextMenuPolicy.place','popup.isTouchable = !preview','close(); action.run()']:
+        for token in ['minimumHeight = dp(LauncherDesign.TOUCH_DP)','LauncherContextMenuPolicy.place','popup.isTouchable = !preview','close(); action.run()']:
             self.assertIn(token,m)
         for token in ['Opções do aplicativo','Versão indisponível','Fechar menu','quickActions']:
             self.assertNotIn(token,m)
