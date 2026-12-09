@@ -139,7 +139,7 @@ internal class LauncherFolderDialogs(
         if (index < values.lastIndex) actions.add("Mover pasta para depois" to { folders.move(id, 1); onRefresh() })
         actions.add("Excluir pasta" to {
             AlertDialog.Builder(ui.context).setTitle("Excluir ${folder.name}?")
-                .setMessage("Somente a pasta e seus atalhos serão removidos. Aplicativos, favoritos e dock serão preservados.")
+                .setMessage("A pasta e os atalhos dentro dela serão removidos da tela inicial. Nenhum aplicativo será desinstalado; os demais atalhos e o dock serão preservados.")
                 .setPositiveButton("Excluir") { _, _ -> folders.delete(id); onRefresh() }
                 .setNegativeButton("Cancelar", null).show().also(ui::style)
         })

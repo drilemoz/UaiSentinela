@@ -91,12 +91,23 @@ internal class LauncherBackupStore(private val context: Context) {
             }
         }
         val home = sections.getJSONObject("launcher_home")
+        val folderRecords = JSONArray(home.optString("folders", "[]"))
+        val folderTokens = (0 until folderRecords.length()).map { index ->
+            LauncherWorkspaceFolderPolicy.token(folderRecords.getJSONObject(index).getString("id"))
+        }.toSet()
+        val occupiedFolderTokens = mutableSetOf<String>()
         val count = home.optInt("page_count", 1)
         require(home.optInt("selected_page", 0) in 0 until count)
         for (i in 0 until LauncherPagePolicy.MAX_PAGES) {
             val key = LauncherPagePolicy.key(i)
             val cells = "${key}_cells_v1"
             if (i >= count) require(!home.has(key) && !home.has(cells))
+            if (home.has(key)) {
+                components(JSONArray(home.getString(key)), LauncherFavorites.MAX_FAVORITES).forEach { member ->
+                    if (member.startsWith(LauncherWorkspaceFolderPolicy.PACKAGE + "/"))
+                        require(member in folderTokens && occupiedFolderTokens.add(member))
+                }
+            }
             if (home.has(cells)) {
                 require(home.has(key))
                 require(components(JSONArray(home.getString(cells)), LauncherFavorites.MAX_FAVORITES, true) == components(JSONArray(home.getString(key)), LauncherFavorites.MAX_FAVORITES))

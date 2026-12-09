@@ -30,6 +30,8 @@ internal object LauncherSettingsMenu {
         val header = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL }
         val title = ui.label("Configurações do launcher", 20f).apply { setTypeface(null, android.graphics.Typeface.BOLD) }
         header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        val back = ui.button("‹", "Voltar às categorias", LauncherSettingsUi.ActionStyle.TERTIARY) { /* listener assigned below */ }
+        header.addView(back, LinearLayout.LayoutParams(ui.dp(48), -2))
         header.addView(ui.helpButton("Ajuda sobre configurações") {
             ui.help("Configurações do launcher", "Escolha uma categoria ou pesquise pelo nome da opção. Cada ajuste mantém sua forma de salvar. As autorizações de sincronização ficam na central AL Sistemas.")
         }, LinearLayout.LayoutParams(ui.dp(48), -2))
@@ -45,8 +47,6 @@ internal object LauncherSettingsMenu {
         val clear = ui.button("×", "Limpar pesquisa", LauncherSettingsUi.ActionStyle.TERTIARY) { search.text.clear() }
         searchRow.addView(clear, LinearLayout.LayoutParams(ui.dp(48), -2).apply { marginStart = ui.dp(4) })
         root.addView(searchRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6); bottomMargin = ui.dp(4) })
-        val back = ui.button("‹ Categorias", "Voltar às categorias") { /* listener assigned below */ }
-        root.addView(back, LinearLayout.LayoutParams(-1, -2))
         val content = ui.column()
         root.addView(content, LinearLayout.LayoutParams(-1, -2))
         val scroll = ScrollView(ui.context).apply { addView(root); isFillViewport = false }

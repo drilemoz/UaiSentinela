@@ -22,7 +22,7 @@ internal class LauncherFavorites(context: Context) {
         return LauncherCellPolicy.restore(components(index), stored, MAX_FAVORITES)
     }
 
-    private fun writeSlots(edit: SharedPreferences.Editor, index: Int, next: List<ComponentName?>) {
+    internal fun writeSlots(edit: SharedPreferences.Editor, index: Int, next: List<ComponentName?>) {
         val raw = JSONArray().apply { next.forEach { put(it?.flattenToString() ?: org.json.JSONObject.NULL) } }
         edit.putString(cellsKey(index), raw.toString())
             .putString(LauncherPagePolicy.key(index), encode(next.filterNotNull()))

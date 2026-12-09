@@ -7,7 +7,7 @@ class Launcher427(unittest.TestCase):
     def setUp(self):
         self.s=(L/'LauncherActivity.kt').read_text()
     def test_folder_targets_visible_only_in_home(self):
-        for x in ('folderStrip.visibility = if (drawer || (values.isEmpty() && !organizing))', 'if (!drawer && organizing && values.size < LauncherFolderPolicy.MAX_FOLDERS)', 'handleFolderDrop(view, event, folder.id)', 'handleFolderDrop(view, event, null)'):
+        for x in ('folderStrip.visibility = if (drawer || (values.isEmpty() && !organizing))', 'if (!drawer && organizing && folders.all().size < LauncherFolderPolicy.MAX_FOLDERS)', 'handleFolderDrop(view, event, folder.id)', 'handleFolderDrop(view, event, null)'):
             self.assertIn(x,self.s)
     def test_drag_validates_local_source_and_copies(self):
         t=self.s.split('private fun handleFolderDrop(')[1].split('private fun folderNameDialog(')[0]

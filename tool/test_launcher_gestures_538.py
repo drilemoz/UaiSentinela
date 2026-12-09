@@ -11,11 +11,11 @@ class Gestures538(unittest.TestCase):
         self.assertIn('iconGesture.begin(PendingAppPress',self.s)
         self.assertIn('iconGesture.markHeld()',self.s)
     def test_release_identity(self):
-        self.assertIn('hit?.first?.component == candidate.app.component && hit?.second === candidate.tile',self.s)
+        self.assertIn('refreshAppPress(candidate, event.rawX, event.rawY)',self.s)
         self.assertIn('if (owned && ::grid.isInitialized) cancelGridTouch()',self.s)
-        self.assertIn('activateGridApp(candidate.app, candidate.tile)',self.s)
+        self.assertIn('activateGridApp(resolved.app, resolved.tile)',self.s)
     def test_overlays_and_accessibility(self):
-        for token in ['hit(desktopClock) || hit(desktopEmpty)','hit(widgets.getChildAt(it))','SCROLL_STATE_FLING','isTouchExplorationEnabled != true','iconGesture.wasInterrupted']:
+        for token in ['point.hits(desktopClock) || (includeEmpty && point.hits(desktopEmpty))','point.hits(widgets.getChildAt(it))','SCROLL_STATE_FLING','isTouchExplorationEnabled != true','iconGesture.wasInterrupted']:
             self.assertIn(token,self.s)
     def test_open_gate_and_recovery(self):
         self.assertIn('externalLaunchGate.reset()',self.s)

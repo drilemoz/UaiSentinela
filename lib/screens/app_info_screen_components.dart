@@ -78,9 +78,27 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release549 = _ReleaseCard(
+          version: '1.0.549',
+          current: true,
+          changes: [
+            'Criação de pasta na grade da HOME ao arrastar um atalho sobre outro e aguardar a sobreposição; o destino mantém a célula e os demais atalhos são preservados.',
+            'Adição de atalhos a pastas da grade, miniaturas com ícones, armazenamento conjunto de membros e posição e diagnóstico de agrupamento.',
+          ],
+        );
+
+const _release547 = _ReleaseCard(
+          version: '1.0.547',
+          current: false,
+          changes: [
+            'Correção do listener compartilhado de rolagem e validação do alvo pelo componente vinculado ao ícone visível, preservando a identidade durante reciclagem de células.',
+            'Botão Voltar no cabeçalho das configurações, junto à ajuda; gesto de abrir gaveta também iniciado sobre ícones da HOME antes do pressionamento prolongado.',
+          ],
+        );
+
 const _release545 = _ReleaseCard(
           version: '1.0.545',
-          current: true,
+          current: false,
           changes: [
             'Consolidação dos gestos: coordenadas compartilhadas para toques e arrastes, cancelamento seguro de soltura deslocada e diagnóstico consistente da área.',
             'Refatoração do estado visual pressionado e conferência das posições salvas da HOME e dock em memória após arrastar.',

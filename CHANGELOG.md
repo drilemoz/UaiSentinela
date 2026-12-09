@@ -1,3 +1,17 @@
+## 1.0.549+549 — Pastas na grade (etapas 548–549)
+
+- Criação de pasta na grade da HOME ao arrastar um atalho sobre outro e aguardar a sobreposição; o destino mantém a célula e os demais atalhos são preservados.
+- Adição de atalhos a pastas da grade, miniaturas com ícones, armazenamento conjunto de membros e posição e diagnóstico de agrupamento.
+
+[Notas](RELEASE-1.0.549.md) · [Validação](VALIDATION-1.0.549.md)
+
+## 1.0.547+547 — Alvos da HOME e navegação (etapas 546–547)
+
+- Correção do listener compartilhado de rolagem e validação do alvo pelo componente vinculado ao ícone visível, preservando a identidade durante reciclagem de células.
+- Botão Voltar no cabeçalho das configurações, junto à ajuda; gesto de abrir gaveta também iniciado sobre ícones da HOME antes do pressionamento prolongado.
+
+[Notas](RELEASE-1.0.547.md) · [Validação](VALIDATION-1.0.547.md)
+
 ## 1.0.545+545 — Consolidação de gestos (etapa 545)
 
 - Consolidação dos gestos: coordenadas compartilhadas para toques e arrastes, cancelamento seguro de soltura deslocada e diagnóstico consistente da área.

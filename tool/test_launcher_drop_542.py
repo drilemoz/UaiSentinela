@@ -12,7 +12,7 @@ class Drop542(unittest.TestCase):
         for method in ('handleOrganizationDrop','handleFolderDrop'):
             self.assertIn('if (drag.directPage != null) return false',self.s.split('private fun '+method)[1].split('when (event.action)')[0])
     def test_dock_owned_tap_and_hold(self):
-        for t in ('dockIconAt(x, y) ?: gridIconAt(x, y)','press.tile.parent === dockRow','candidate.area == Area.DOCK','beginDirectWorkspaceDrag(tile, it, Area.DOCK)','trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)'):
+        for t in ('dockIconAt(x, y) ?: gridIconAt(x, y)','press.tile.parent === dockRow','resolved.area == Area.DOCK','beginDirectWorkspaceDrag(tile, it, Area.DOCK)','trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)'):
             self.assertIn(t,self.s)
         dock=self.s.split('private fun renderDock()')[1].split('private fun dockCaption')[0]
         self.assertEqual(dock.count('if (!iconGesture.ownsStream)'),2)

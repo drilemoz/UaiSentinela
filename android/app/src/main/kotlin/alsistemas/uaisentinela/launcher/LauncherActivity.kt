@@ -210,6 +210,7 @@ class LauncherActivity : Activity() {
     private data class LocalDrag(val component: ComponentName, val area: Area, val source: View,
         val directPage: Int? = null, var changed: Boolean = false)
     private var localDrag: LocalDrag? = null
+    private val workspaceFolderHover = LauncherWorkspaceFolderHover()
     private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float, val area: Area = if (drawer) Area.DRAWER else Area.FAVORITES)
     private var gridPressPoint: Pair<Float, Float>? = null
     private var gridPressMoved = false
@@ -221,7 +222,7 @@ class LauncherActivity : Activity() {
     private val iconGesture = LauncherIconGesture<PendingAppPress>()
     private val fallbackPress: PendingAppPress? get() = iconGesture.holdTarget
     private val fallbackHold = Runnable {
-        val press = fallbackPress
+        val press = fallbackPress?.let { refreshAppPress(it, it.x, it.y) }
         if (press != null && pendingAppPress == null && validAppPress(press)) {
             trace(TraceEvent.FALLBACK_HOLD)
             queueAppPress(press.tile, press.app)
@@ -944,10 +945,15 @@ class LauncherActivity : Activity() {
             adapter = this@LauncherActivity.adapter
             setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
                 override fun onScrollStateChanged(view: android.widget.AbsListView?, state: Int) { gridScrollState = state }
-                override fun onScroll(view: android.widget.AbsListView?, first: Int, visible: Int, total: Int) = Unit
+                override fun onScroll(view: android.widget.AbsListView?, first: Int, visible: Int, total: Int) { externalWidget.onGridScrolled() }
             })
-            setOnItemClickListener { _, _, position, _ ->
-                val app = this@LauncherActivity.adapter.getItem(position)
+            setOnItemClickListener { _, tile, position, _ ->
+                val folder = this@LauncherActivity.adapter.boundFolder(tile, position)
+                if (folder != null && !iconGesture.ownsStream) {
+                    if (organizing) manageFolder(folder.id) else openFolder(folder.id)
+                    return@setOnItemClickListener
+                }
+                val app = LauncherGridHit.boundApp(grid, tile, this@LauncherActivity.adapter::getItem)
                 trace(if (app != null) TraceEvent.GRID_CLICK_APP else TraceEvent.GRID_CLICK_EMPTY, gridTraceSurface())
                 if (app != null) {
                     // Physical icon taps are owned by routeTouchEvent; native callbacks remain for accessibility/keyboard.
@@ -957,7 +963,11 @@ class LauncherActivity : Activity() {
             setOnItemLongClickListener { _, tile, position, _ ->
                 if (iconGesture.ownsStream) return@setOnItemLongClickListener true
                 trace(TraceEvent.GRID_LONG_CLICK, gridTraceSurface())
-                this@LauncherActivity.adapter.getItem(position)?.let {
+                this@LauncherActivity.adapter.boundFolder(tile, position)?.let {
+                    manageFolder(it.id)
+                    return@setOnItemLongClickListener true
+                }
+                LauncherGridHit.boundApp(grid, tile, this@LauncherActivity.adapter::getItem)?.let {
                     if (drawer && appearance.desktop && getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) queueAppPress(tile, it)
                     else if (appearance.desktop && !drawer && loaded &&
                         getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
@@ -1444,6 +1454,8 @@ class LauncherActivity : Activity() {
             adapter.items = favorites.components().mapNotNull { key -> appsByComponent[key] }
             adapter.cellComponents = if (appearance.desktop) favorites.slots() else emptyList()
             adapter.cells = adapter.cellComponents.map { key -> key?.let { appsByComponent[it] } }
+            val folderMarkers = folders.all().associateBy { folders.marker(it.id) }
+            adapter.cellFolders = adapter.cellComponents.map { key -> key?.let { folderMarkers[it] } }
             adapter.notifyDataSetChanged()
         }
         renderPages()
@@ -1721,7 +1733,7 @@ class LauncherActivity : Activity() {
     }
 
     private fun renderDesktopEmpty() {
-        val show = appearance.desktop && !drawer && !organizing && adapter.items.isEmpty() && !externalWidget.hasVisibleWidgets()
+        val show = appearance.desktop && !drawer && !organizing && adapter.items.isEmpty() && adapter.cellFolders.none { it != null } && !externalWidget.hasVisibleWidgets()
         desktopEmpty.visibility = if (show) View.VISIBLE else View.GONE
         desktopEmptyLabel.text = if (loaded) "Área de trabalho vazia" else "Carregando aplicativos…"
         desktopEmptyLabel.text = if (loaded) "Deslize para cima para abrir aplicativos" else "Carregando aplicativos…"
@@ -2006,18 +2018,14 @@ class LauncherActivity : Activity() {
         val point = LauncherDropGeometry.fromScreen(x.toFloat(), y.toFloat())
         fun hit(view: View) = point.hits(view)
         if (!hit(grid)) return null
-        if (!drawer) {
-            if (hit(desktopClock) || hit(desktopEmpty)) return null
-            val widgets = clockSurface.widgets as? android.view.ViewGroup
-            if (widgets != null && (0 until widgets.childCount).any { hit(widgets.getChildAt(it)) }) return null
-        }
-        val (gx, gy) = point.relativeTo(grid)
-        val position = grid.pointToPosition(gx.toInt(), gy.toInt())
-        val index = position - grid.firstVisiblePosition
-        if (index !in 0 until grid.childCount) return null
-        val tile = grid.getChildAt(index)
-        val app = adapter.getItem(position) ?: return null
-        return if (hit(tile)) app to tile else null
+        if (!drawer && workspaceOverlayAt(point, includeEmpty = true)) return null
+        return LauncherGridHit.find(grid, point, adapter::getItem)
+    }
+
+    private fun workspaceOverlayAt(point: LauncherDropGeometry, includeEmpty: Boolean = false): Boolean {
+        if (point.hits(desktopClock) || (includeEmpty && point.hits(desktopEmpty))) return true
+        val widgets = clockSurface.widgets as? android.view.ViewGroup ?: return false
+        return (0 until widgets.childCount).any { point.hits(widgets.getChildAt(it)) }
     }
 
     private fun dockIconAt(x: Int, y: Int): Pair<LauncherApp, View>? {
@@ -2041,7 +2049,16 @@ class LauncherActivity : Activity() {
             (if (press.area == Area.DOCK) {
                 !drawer && press.tile.parent === dockRow && press.tile.tag == press.app.component && press.app.component in dock.components()
             } else grid.indexOfChild(press.tile) >= 0 &&
-                adapter.getItem(grid.firstVisiblePosition + grid.indexOfChild(press.tile))?.component == press.app.component)
+                LauncherGridHit.boundApp(grid, press.tile, adapter::getItem)?.component == press.app.component)
+
+    /** A layout pass may replace the tile, but must never change the app selected at DOWN. */
+    private fun refreshAppPress(press: PendingAppPress, x: Float, y: Float): PendingAppPress? {
+        if (press.drawer != drawer || press.page != favorites.page()) return null
+        val hit = iconAt(x.toInt(), y.toInt()) ?: return null
+        val area = if (hit.second.parent === dockRow) Area.DOCK else if (drawer) Area.DRAWER else Area.FAVORITES
+        if (area != press.area || hit.first.component != press.app.component) return null
+        return press.copy(app = hit.first, tile = hit.second).takeIf(::validAppPress)
+    }
 
     private fun cancelGridTouch() {
         val now = SystemClock.uptimeMillis()
@@ -2129,9 +2146,10 @@ class LauncherActivity : Activity() {
                 LauncherGridPolicy.verticalLoopEdge(appearance.drawerLoop && loaded,
                     grid.canScrollVertically(-1), grid.canScrollVertically(1)) else 0
             if (::grid.isInitialized && (horizontalDrawer() || (appearance.desktop && !drawer) || verticalLoopEdge != 0) &&
-                (drawer || fallbackPress == null) && !organizing && localDrag == null &&
+                !organizing && localDrag == null &&
                 getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
-                if (LauncherDropGeometry.fromScreen(event.rawX, event.rawY).hits(grid)) {
+                if (LauncherDropGeometry.fromScreen(event.rawX, event.rawY).hits(grid) &&
+                    (drawer || !workspaceOverlayAt(LauncherDropGeometry.fromScreen(event.rawX, event.rawY)))) {
                     gestureStart = event.rawX to event.rawY
                     gestureStartedAt = event.eventTime
                 }
@@ -2152,23 +2170,23 @@ class LauncherActivity : Activity() {
                 MotionEvent.ACTION_UP -> {
                     handler.removeCallbacks(fallbackHold)
                     if (candidate != null) {
-                        val hit = iconAt(event.rawX.toInt(), event.rawY.toInt())
-                        val valid = validAppPress(candidate) && hit?.first?.component == candidate.app.component && hit?.second === candidate.tile
+                        val current = refreshAppPress(candidate, event.rawX, event.rawY)
                         when (iconGesture.release(event.rawX, event.rawY, event.eventTime, slop,
-                            ViewConfiguration.getLongPressTimeout().toLong(), valid)) {
+                            ViewConfiguration.getLongPressTimeout().toLong(), current != null)) {
                             LauncherIconGesture.Release.TAP -> {
+                                val resolved = requireNotNull(current)
                                 clearAppPress(); gestureStart = null
                                 trace(TraceEvent.TAP_ROUTED)
-                                if (candidate.area == Area.DOCK) {
+                                if (resolved.area == Area.DOCK) {
                                     trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
-                                    if (organizing) showAppActions(candidate.app, candidate.tile) else launchApp(candidate.app)
+                                    if (organizing) showAppActions(resolved.app, resolved.tile) else launchApp(resolved.app)
                                 } else {
                                     trace(TraceEvent.GRID_CLICK_APP, gridTraceSurface())
-                                    activateGridApp(candidate.app, candidate.tile)
+                                    activateGridApp(resolved.app, resolved.tile)
                                 }
                                 return true
                             }
-                            LauncherIconGesture.Release.HOLD -> queueAppPress(candidate.tile, candidate.app)
+                            LauncherIconGesture.Release.HOLD -> current?.let { queueAppPress(it.tile, it.app) }
                             LauncherIconGesture.Release.REJECT -> {
                                 clearAppPress(); gestureStart = null
                                 trace(TraceEvent.TAP_REJECTED_TARGET)
@@ -2289,6 +2307,7 @@ class LauncherActivity : Activity() {
                     }
                     if (!scroll && action != HomeAction.NONE) {
                         trace(TraceEvent.SWIPE)
+                        if (!drawer) clearAppPress()
                         val cancel = MotionEvent.obtain(event)
                         cancel.action = MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(cancel)
@@ -2480,6 +2499,7 @@ class LauncherActivity : Activity() {
     private fun cancelOrganizationDrag() {
         val drag = localDrag ?: return
         localDrag = null
+        workspaceFolderHover.clear()
         trace(TraceEvent.DRAG_CANCELLED, TraceSurface.NONE)
         runCatching { drag.source.cancelDragAndDrop() }.onFailure { AppDiagnostics.launcherFailure("cancelDrag", it) }
         grid.alpha = 1f
@@ -2545,13 +2565,37 @@ class LauncherActivity : Activity() {
         startDirectDrag(tile, app, Area.DRAWER)
     }
 
+    private fun workspaceFolderTarget(drag: LocalDrag, point: LauncherDropGeometry): LauncherWorkspaceFolderHover.Target? {
+        if (drag.area != Area.FAVORITES || !appearance.desktop || drawer || organizing ||
+            drag.directPage != favorites.page() || workspaceOverlayAt(point) || !point.hits(grid)) return null
+        for (index in 0 until grid.childCount) {
+            val tile = grid.getChildAt(index) as? LauncherGridTile ?: continue
+            val frame = tile.getChildAt(0)
+            if (!point.hits(frame)) continue
+            val position = grid.firstVisiblePosition + index
+            val logical = adapter.logicalPosition(position)
+            val folder = adapter.boundFolder(tile, position)
+            val component = folder?.let { folders.marker(it.id) }
+                ?: LauncherGridHit.boundApp(grid, tile, adapter::getItem)?.component ?: return null
+            if (component == drag.component) return null
+            return LauncherWorkspaceFolderHover.Target(logical, component, folder?.id, tile)
+        }
+        return null
+    }
+
     /** Stable root receives direct drops even when the drawer hides the dock at drag start. */
     private fun handleDirectDrop(event: DragEvent): Boolean {
         val drag = event.localState as? LocalDrag ?: return false
         if (drag.directPage == null || drag !== localDrag) return false
         when (event.action) {
             DragEvent.ACTION_DRAG_STARTED -> return true
+            DragEvent.ACTION_DRAG_LOCATION -> {
+                val point = LauncherDropGeometry.fromRoot(root, event.x, event.y)
+                workspaceFolderHover.update(workspaceFolderTarget(drag, point), SystemClock.uptimeMillis())
+            }
+            DragEvent.ACTION_DRAG_EXITED -> workspaceFolderHover.clear()
             DragEvent.ACTION_DRAG_ENDED -> {
+                workspaceFolderHover.clear()
                 localDrag = null
                 clearGridPressedState()
                 drag.source.isPressed = false
@@ -2581,8 +2625,17 @@ class LauncherActivity : Activity() {
                         val (gx, gy) = point.relativeTo(grid)
                         if (appearance.desktop) {
                             val position = workspaceDropPosition(gx, gy)
-                            if (!LauncherDropPolicy.validCell(favorites.slots(), drag.component, position)) return false
-                            favorites.placeAt(drag.component, position)
+                            val grouping = workspaceFolderHover.confirmed(workspaceFolderTarget(drag, point), SystemClock.uptimeMillis())
+                            if (grouping != null && grouping.position == position) {
+                                val grouped = if (grouping.folderId == null)
+                                    folders.createOnWorkspace(drag.directPage, drag.component, grouping.component, position)
+                                else folders.addFromWorkspace(drag.directPage, drag.component, grouping.folderId, position)
+                                trace(if (grouped) TraceEvent.FOLDER_GROUPED else TraceEvent.FOLDER_GROUP_REJECTED, TraceSurface.HOME)
+                                grouped
+                            } else {
+                                if (!LauncherDropPolicy.validCell(favorites.slots(), drag.component, position)) return false
+                                favorites.placeAt(drag.component, position)
+                            }
                         } else {
                             val anchor = adapter.getItem(grid.pointToPosition(gx.toInt(), gy.toInt()))?.component
                             favorites.place(drag.component, anchor)
@@ -2655,7 +2708,8 @@ class LauncherActivity : Activity() {
     }
 
     private fun renderFolders() {
-        val values = if (drawer) emptyList() else folders.all()
+        val placed = if (appearance.desktop) folders.placedIds() else emptySet()
+        val values = if (drawer) emptyList() else folders.all().filterNot { it.id in placed }
         folderStrip.visibility = if (drawer || (values.isEmpty() && !organizing)) View.GONE else View.VISIBLE
         folderRow.removeAllViews()
         values.forEach { folder ->
@@ -2699,7 +2753,7 @@ class LauncherActivity : Activity() {
             }
             folderRow.addView(tile, LinearLayout.LayoutParams(dp(80), -2).apply { marginEnd = dp(6); bottomMargin = dp(6) })
         }
-        if (!drawer && organizing && values.size < LauncherFolderPolicy.MAX_FOLDERS) {
+        if (!drawer && organizing && folders.all().size < LauncherFolderPolicy.MAX_FOLDERS) {
             val create = desktopButton("+ Pasta", "Criar pasta ou soltar aplicativo para criar") { folderNameDialog() }
             create.setOnDragListener { view, event -> handleFolderDrop(view, event, null) }
             folderRow.addView(create, LinearLayout.LayoutParams(-2, dp(56)))
@@ -3410,22 +3464,31 @@ class LauncherActivity : Activity() {
         var drawerResults = emptyList<LauncherApp>()
         var cells = emptyList<LauncherApp?>()
         var cellComponents = emptyList<ComponentName?>()
+        var cellFolders = emptyList<LauncherFolder?>()
+        fun boundFolder(tile: View, position: Int): LauncherFolder? {
+            if (!sparse || grid.indexOfChild(tile) != position - grid.firstVisiblePosition) return null
+            val id = (tile as? LauncherGridTile)?.boundFolderId ?: return null
+            return cellFolders.getOrNull(logicalPosition(position))?.takeIf { it.id == id }
+        }
         private val sparse: Boolean get() = appearance.desktop && !drawer
         fun logicalPosition(position: Int) = if (sparse) LauncherGridPolicy.logical(position, cells.size, gridColumns) else position
         override fun getCount() = if (sparse) LauncherGridPolicy.paddedCount(cells.size, gridColumns) else items.size
         override fun getItem(position: Int) = if (sparse) cells.getOrNull(logicalPosition(position)) else items.getOrNull(position)
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val tile = (convertView as? LinearLayout) ?: vertical().apply {
+            val tile = (convertView as? LauncherGridTile) ?: LauncherGridTile(this@LauncherActivity).apply {
                 gravity = Gravity.CENTER
                 background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, radius = 14, outlined = false)
                 tag = Color.TRANSPARENT
                 minimumHeight = dp(48)
                 setPadding(dp(4), dp(if (compact || sparse) 3 else 6), dp(4), dp(if (compact || sparse) 3 else 6))
-                addView(ImageView(this@LauncherActivity), LinearLayout.LayoutParams(dp(tileIconSize()), dp(tileIconSize())))
+                addView(android.widget.FrameLayout(this@LauncherActivity).apply {
+                    addView(ImageView(this@LauncherActivity), android.widget.FrameLayout.LayoutParams(-1, -1))
+                }, LinearLayout.LayoutParams(dp(tileIconSize()), dp(tileIconSize())))
                 addView(label("", 12f).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
             }
             // GridView can recycle a pressed view into a different logical cell.
+            workspaceFolderHover.resetRecycled(tile)
             tile.isPressed = false
             tile.isSelected = false
             tile.isActivated = false
@@ -3438,21 +3501,38 @@ class LauncherActivity : Activity() {
             val verticalPad = plan?.padding ?: dp(if (compact || sparse) 3 else 6)
             tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)
             val app = getItem(position)
-            val tileColor = LauncherOpacityPolicy.homeColor(appearance.homeTileOpacity, wallpaperVisible, design.raised, app != null, drawer)
+            tile.boundComponent = app?.component
+            val folder = if (sparse) cellFolders.getOrNull(logicalPosition(position)) else null
+            tile.boundFolderId = folder?.id
+            val tileColor = LauncherOpacityPolicy.homeColor(appearance.homeTileOpacity, wallpaperVisible, design.raised, app != null || folder != null, drawer)
             if (tile.tag != tileColor) {
                 tile.background = design.interactive(this@LauncherActivity, tileColor, radius = 14, outlined = false)
                 tile.tag = tileColor
             }
-            val image = tile.getChildAt(0) as ImageView
+            val frame = tile.getChildAt(0) as android.widget.FrameLayout
+            val image = frame.getChildAt(0) as ImageView
+            LauncherWorkspaceFolderPreview.clear(frame, icons)
             val caption = tile.getChildAt(1) as TextView
             val renderedIcon = plan?.icon ?: dp(tileIconSize())
-            image.layoutParams = LinearLayout.LayoutParams(renderedIcon, renderedIcon).apply { if (isList) marginEnd = dp(12) }
+            frame.layoutParams = LinearLayout.LayoutParams(renderedIcon, renderedIcon).apply { if (isList) marginEnd = dp(12) }
             caption.layoutParams = if (isList) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2)
             caption.gravity = if (isList) Gravity.CENTER_VERTICAL else Gravity.CENTER
             caption.textSize = tileLabelSize().toFloat()
             caption.includeFontPadding = plan == null
             caption.minLines = if (isList) 1 else plan?.lines ?: 2
             caption.maxLines = plan?.lines ?: 2
+            if (folder != null) {
+                icons.unbind(image)
+                image.setImageDrawable(null)
+                image.visibility = View.INVISIBLE
+                LauncherWorkspaceFolderPreview.show(frame, folder, renderedIcon, design, icons, appsByComponent)
+                caption.text = folder.name
+                wallpaperLabel(caption, design.text)
+                caption.visibility = if (appearance.showLabels) View.VISIBLE else View.GONE
+                tile.contentDescription = "Pasta ${folder.name}, ${folder.members.size} atalhos"
+                tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                return tile
+            }
             if (app == null) {
                 tile.isPressed = false
                 if (!organizing) { tile.background = null; tile.tag = null }

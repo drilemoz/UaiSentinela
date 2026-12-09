@@ -155,13 +155,11 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         this.grid = grid; gridLayer = layer; gridColumns = columns; occupiedSlots = occupied
         desktopMode = desktop; refreshEmpty = emptyChanged
         grid.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> scheduleGrid() }
-        grid.setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
-            override fun onScrollStateChanged(view: android.widget.AbsListView?, scrollState: Int) = Unit
-            override fun onScroll(view: android.widget.AbsListView?, firstVisibleItem: Int, visibleItemCount: Int, totalItemCount: Int) {
-                // Before a new frame, prevent a stale overlay from covering another cell.
-                scheduleGrid()
-            }
-        })
+    }
+    /** The Activity owns GridView's single listener; widgets observe through it. */
+    fun onGridScrolled() {
+        // Before a new frame, prevent a stale overlay from covering another cell.
+        scheduleGrid()
     }
     fun hasVisibleWidgets() = !drawer && state.widgets.any { Policy.visible(it, page, pageCount) }
     fun refreshGrid() { cancelGridEdit(); gridRejected.clear(); applyPageVisibility() }

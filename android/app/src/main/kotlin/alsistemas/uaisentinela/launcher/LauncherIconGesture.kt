@@ -25,9 +25,10 @@ internal class LauncherIconGesture<T : Any> {
     fun markHeld() { held = true }
     fun release(x: Float, y: Float, time: Long, slop: Float, timeout: Long, valid: Boolean): Release {
         move(x, y, slop)
-        if (!ownsStream || interrupted || !valid || time < started) return Release.REJECT
-        if (held) return Release.HOLD
+        if (!ownsStream || interrupted || time < started) return Release.REJECT
+        if (held) return if (valid) Release.HOLD else Release.REJECT
         if (moved) return Release.SCROLL
+        if (!valid) return Release.REJECT
         return if (time - started >= timeout) Release.HOLD else Release.TAP
     }
     fun clear() { target = null; moved = false; interrupted = false; held = false; started = 0L; x = 0f; y = 0f }

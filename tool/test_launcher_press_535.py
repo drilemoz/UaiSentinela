@@ -27,7 +27,7 @@ class Press535(unittest.TestCase):
         pre = self.s.split("private val drawerGeometryPreDraw")[1].split("private var drawerPageSize")[0]
         self.assertIn("gridPressPoint != null || pendingAppPress != null || localDrag != null || appActionsPopup != null", pre)
         self.assertIn("grid.indexOfChild(press.tile) >= 0", self.s)
-        self.assertIn("(drawer || fallbackPress == null) && !organizing", self.s)
+        self.assertIn("!organizing && localDrag == null", self.s)
 
     def test_menu_stays_in_window(self):
         menu = (L/"LauncherContextMenu.kt").read_text()

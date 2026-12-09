@@ -51,7 +51,7 @@ internal object LauncherGestureSettings {
         render()
         form.addView(ui.heading("Comportamento"))
         ui.append(form, ui.helpRow("Onde os gestos funcionam", "Área de trabalho, rolagem e acessibilidade") {
-            ui.help("Gestos da área de trabalho", "Deslize um dedo sobre a grade da área de trabalho limpa. A rolagem vertical tem prioridade quando há conteúdo para rolar. Os gestos não são reconhecidos durante organização, arraste, toque prolongado ou exploração por toque. A gaveta horizontal mantém sua própria navegação entre páginas; o botão da gaveta mantém seu comportamento original.")
+            ui.help("Gestos da área de trabalho", "Deslize um dedo sobre a grade da área de trabalho limpa, inclusive começando sobre um ícone antes de segurá-lo. A rolagem vertical tem prioridade quando há conteúdo para rolar. Os gestos não são reconhecidos durante organização, arraste, toque prolongado ou exploração por toque. A gaveta horizontal mantém sua própria navegação entre páginas; o botão da gaveta mantém seu comportamento original.")
         })
         ui.append(form, ui.navigationRow("↻", "Restaurar padrões", "Aplica somente ao salvar") {
             draft.putAll(LauncherGesturePolicy.defaults())
