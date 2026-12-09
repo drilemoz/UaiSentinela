@@ -1,0 +1,28 @@
+package alsistemas.uaisentinela.launcher
+
+fun main() {
+    check(LauncherDropPolicy.dockIndex(0) == 0)
+    check(LauncherDropPolicy.dockIndex(1) == 1)
+    check(LauncherDropPolicy.dockIndex(2) == null)
+    check(LauncherDropPolicy.dockIndex(3) == 2)
+    check(LauncherDropPolicy.dockIndex(4) == 3)
+    check(LauncherDropPolicy.dockIndex(-1) == null)
+    check(LauncherDropPolicy.dockIndex(5) == null)
+    check(LauncherDropPolicy.contains(1f, 2f, 1, 2, 10, 20))
+    check(!LauncherDropPolicy.contains(10f, 2f, 1, 2, 10, 20))
+    check(!LauncherDropPolicy.contains(1f, 20f, 1, 2, 10, 20))
+    check(!LauncherDropPolicy.contains(Float.NaN, 2f, 1, 2, 10, 20))
+    val cells = listOf("a", null, "b", null)
+    check(LauncherDropPolicy.validCell(cells, "a", 1))
+    check(LauncherDropPolicy.validCell(cells, "a", 2))
+    check(LauncherDropPolicy.validCell(cells, "c", 3))
+    check(!LauncherDropPolicy.validCell(cells, "c", 2))
+    check(!LauncherDropPolicy.validCell(cells, "c", -1))
+    check(!LauncherDropPolicy.validCell(cells, "c", 4))
+    check(LauncherCellPolicy.drop(cells, "a", 1) == listOf(null, "a", "b", null))
+    check(LauncherCellPolicy.drop(cells, "a", 2) == listOf("b", null, "a", null))
+    check(LauncherCellPolicy.drop(cells, "c", 3) == listOf("a", null, "b", "c"))
+    check(LauncherOrder.place(listOf("a", "b", "c", "d"), "e", null, 4) == null)
+    check(LauncherOrder.place(listOf("a", "b", "c", "d"), "a", "d", 4) == listOf("b", "c", "d", "a"))
+    println("22 verificações de destino e persistência lógica aprovadas")
+}

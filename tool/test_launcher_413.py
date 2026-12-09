@@ -6,7 +6,7 @@ NATIVE = ROOT / 'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Launcher413(unittest.TestCase):
     def test_explicit_mode_and_accessible_menu(self):
         s = (NATIVE/'LauncherActivity.kt').read_text()
-        for marker in ('button("Organizar")', '"Concluir"', 'if (organizing) showAppActions(app)', 'if (organizing && !drawer && !appearance.desktop) beginOrganizationDrag', 'else showAppActions(it, tile)', 'if (open && organizing) setOrganizing(false)'):
+        for marker in ('button("Organizar")', '"Concluir"', 'if (organizing) showAppActions(app, this)', 'if (organizing && !drawer && !appearance.desktop) beginOrganizationDrag', 'else showAppActions(it, tile)', 'if (open && organizing) setOrganizing(false)'):
             self.assertIn(marker,s)
     def test_local_and_validated(self):
         s = (NATIVE/'LauncherActivity.kt').read_text()

@@ -12,8 +12,8 @@ class Press535(unittest.TestCase):
         self.assertIn("preview = true", timer)
         self.assertNotIn("gestureConsumed = true", timer)
         self.assertNotIn("clearAppPress()\n            gestureStart", timer)
-        self.assertIn("popup.isFocusable = !preview; popup.isTouchable = !preview", self.s)
-        self.assertIn("if (preview) return // Never open a focus-stealing dialog", self.s)
+        self.assertIn("popup.isFocusable = !preview; popup.isTouchable = !preview", (L/"LauncherContextMenu.kt").read_text())
+        self.assertIn("if (!preview) menu.showDialog(compactActions)", self.s)
 
     def test_release_or_drag_closes_preview_first(self):
         clear = self.s.split("private fun clearAppPress()")[1].split("private fun queueAppPress")[0]
@@ -30,8 +30,10 @@ class Press535(unittest.TestCase):
         self.assertIn("(drawer || fallbackPress == null) && !organizing", self.s)
 
     def test_menu_stays_in_window(self):
-        self.assertIn("grid.indexOfChild(anchor) < 0", self.s)
-        self.assertIn("popup.showAtLocation(root, Gravity.CENTER, 0, 0)", self.s)
+        menu = (L/"LauncherContextMenu.kt").read_text()
+        self.assertIn("anchor.isAttachedToWindow && anchor.isShown", menu)
+        self.assertIn("popup.showAsDropDown(anchor, placement.xOffset, placement.yOffset", menu)
+        self.assertIn("popup.showAtLocation(root, Gravity.CENTER, 0, 0)", menu)
         self.assertIn("if (preview) heldAppMenu = popup", self.s)
         self.assertIn("if (heldAppMenu === popup) heldAppMenu = null", self.s)
 

@@ -11,7 +11,9 @@ class Drawer425(unittest.TestCase):
     def test_cached_local_search(self):
         s=(L/'LauncherActivity.kt').read_text()
         self.assertIn('if (changed) refreshAppNames()',s)
-        self.assertIn('if (drawer && searchExpanded) { drawerPage = 0; filterDrawer(); renderPages(); grid.setSelection(0) }',s)
+        self.assertIn('if (drawer && searchExpanded) {',s)
+        self.assertIn('else { filterDrawer(); renderPages(); grid.setSelection(0) }',s)
+        self.assertIn('drawerGeometryDirty = true',s)
         part=s.split('private fun filterDrawer()')[1].split('private fun showDrawerIndex()')[0]
         self.assertIn('LauncherDrawerPolicy.filter(drawerEntries, query)',part)
         for marker in ('renderDock()', 'renderFolders()', 'renderPages()', 'loadApps('):

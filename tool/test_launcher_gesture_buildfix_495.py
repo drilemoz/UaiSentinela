@@ -18,5 +18,5 @@ class GestureBuildfix495(unittest.TestCase):
         d=s.split('private fun installDrawerGesture')[1].split('private fun renderDock')[0]
         self.assertIn('moved = moved || LauncherGesturePolicy.movedBeyondSlop',d)
         self.assertIn('!moved && !LauncherGesturePolicy.movedBeyondSlop',d)
-        for marker in ('launcherFailure("drawerDrag", it)', 'launcherFailure("organizationDrag", it)', 'launcherFailure("workspaceDrag", it)'):
+        for marker in ('launcherFailure(if (area == Area.DRAWER) "drawerDrag" else "workspaceDrag", it)', 'launcherFailure("organizationDrag", it)'):
             self.assertIn(marker,s)

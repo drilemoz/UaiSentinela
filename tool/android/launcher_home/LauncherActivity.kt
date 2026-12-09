@@ -203,9 +203,9 @@ class LauncherActivity : Activity() {
     private var organizing = false
     private enum class Area { FAVORITES, DOCK, DRAWER }
     private data class LocalDrag(val component: ComponentName, val area: Area, val source: View,
-        val directPage: Int? = null, var openActions: Boolean = false, var changed: Boolean = false)
+        val directPage: Int? = null, var changed: Boolean = false)
     private var localDrag: LocalDrag? = null
-    private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float)
+    private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float, val area: Area = if (drawer) Area.DRAWER else Area.FAVORITES)
     private var gridPressPoint: Pair<Float, Float>? = null
     private var gridPressMoved = false
     private var gridScrollState = android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE
@@ -281,7 +281,7 @@ class LauncherActivity : Activity() {
             updateGridColumns(refresh = false)
             filterDrawer()
             renderPages()
-            if (horizontalDrawer()) grid.setSelection(0)
+            if (horizontalDrawer() || searchExpanded) grid.setSelection(0)
             // Force recycled cells to use the final plan, outside GridView.onLayout.
             grid.invalidateViews()
             restoreDrawerPosition()
@@ -756,6 +756,7 @@ class LauncherActivity : Activity() {
         root = vertical().apply {
             background = design.backdrop()
             isFocusableInTouchMode = true
+            setOnDragListener { _, event -> handleDirectDrop(event) }
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -1105,7 +1106,13 @@ class LauncherActivity : Activity() {
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                if (drawer && searchExpanded) { drawerPage = 0; filterDrawer(); renderPages(); grid.setSelection(0) }
+                if (drawer && searchExpanded) {
+                    drawerPage = 0
+                    if (gridPressPoint != null || pendingAppPress != null || appActionsPopup != null || localDrag != null) {
+                        drawerGeometryDirty = true
+                        grid.requestLayout()
+                    } else { filterDrawer(); renderPages(); grid.setSelection(0) }
+                }
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
@@ -1974,7 +1981,8 @@ class LauncherActivity : Activity() {
         if (gridPressMoved) return
         gestureStart = null
         if (point == null || !loaded) { showAppActions(app, tile); return }
-        pendingAppPress = PendingAppPress(app, tile, drawer, favorites.page(), point.first, point.second)
+        pendingAppPress = PendingAppPress(app, tile, drawer, favorites.page(), point.first, point.second,
+            if (tile.parent === dockRow) Area.DOCK else if (drawer) Area.DRAWER else Area.FAVORITES)
         handler.removeCallbacks(appPressMenu)
         handler.postDelayed(appPressMenu, LauncherWorkspaceInteraction.MENU_GRACE_MS)
     }
@@ -2005,11 +2013,28 @@ class LauncherActivity : Activity() {
         return if (hit(tile)) app to tile else null
     }
 
+    private fun dockIconAt(x: Int, y: Int): Pair<LauncherApp, View>? {
+        if (!::dockRow.isInitialized || !dockRow.isShown || drawer || !loaded) return null
+        val bounds = android.graphics.Rect()
+        for (i in 0 until dockRow.childCount) {
+            val tile = dockRow.getChildAt(i)
+            val component = tile.tag as? ComponentName ?: continue
+            if (tile.isShown && tile.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
+                return appsByComponent[component]?.let { it to tile }
+            }
+        }
+        return null
+    }
+
+    private fun iconAt(x: Int, y: Int) = dockIconAt(x, y) ?: gridIconAt(x, y)
+
     private fun validAppPress(press: PendingAppPress): Boolean =
         active && !isDestroyed && press.drawer == drawer && press.page == favorites.page() &&
             press.tile.isAttachedToWindow && press.app.component in appsByComponent && localDrag == null &&
-            grid.indexOfChild(press.tile) >= 0 &&
-            adapter.getItem(grid.firstVisiblePosition + grid.indexOfChild(press.tile))?.component == press.app.component
+            (if (press.area == Area.DOCK) {
+                !drawer && press.tile.parent === dockRow && press.tile.tag == press.app.component && press.app.component in dock.components()
+            } else grid.indexOfChild(press.tile) >= 0 &&
+                adapter.getItem(grid.firstVisiblePosition + grid.indexOfChild(press.tile))?.component == press.app.component)
 
     private fun cancelGridTouch() {
         val now = SystemClock.uptimeMillis()
@@ -2028,6 +2053,10 @@ class LauncherActivity : Activity() {
             grid.getChildAt(i).jumpDrawablesToCurrentState()
         }
         grid.jumpDrawablesToCurrentState()
+        if (::dockRow.isInitialized) for (i in 0 until dockRow.childCount) {
+            val tile = dockRow.getChildAt(i)
+            tile.isPressed = false; tile.cancelLongPress(); tile.jumpDrawablesToCurrentState()
+        }
     }
 
     private fun gridTraceSurface() = if (drawer) TraceSurface.DRAWER else TraceSurface.HOME
@@ -2053,7 +2082,7 @@ class LauncherActivity : Activity() {
                     trace(if (hit) TraceEvent.DOWN_APP else TraceEvent.DOWN_OTHER)
                 } else if (::dockRow.isInitialized && dockRow.isShown && dockRow.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
                     traceTouchSurface = TraceSurface.DOCK
-                    trace(TraceEvent.DOWN_OTHER)
+                    trace(if (dockIconAt(x, y) != null) TraceEvent.DOWN_APP else TraceEvent.DOWN_OTHER)
                 }
             }
             MotionEvent.ACTION_UP -> traceTouchSurface?.let { trace(TraceEvent.UP, it) }
@@ -2089,11 +2118,12 @@ class LauncherActivity : Activity() {
                 if ((grid.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) ||
                     (::dockRow.isInitialized && dockRow.getGlobalVisibleRect(bounds) && bounds.contains(x, y))) {
                     gridPressPoint = event.rawX to event.rawY
-                    if (appearance.desktop && loaded && active && gridScrollState != android.widget.AbsListView.OnScrollListener.SCROLL_STATE_FLING &&
-                        grid.getGlobalVisibleRect(bounds) && bounds.contains(x, y) &&
+                    if (loaded && active && (dockIconAt(x, y) != null ||
+                        gridScrollState != android.widget.AbsListView.OnScrollListener.SCROLL_STATE_FLING) &&
                         getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
-                        gridIconAt(x, y)?.let { (app, tile) ->
-                            iconGesture.begin(PendingAppPress(app, tile, drawer, favorites.page(), event.rawX, event.rawY),
+                        iconAt(x, y)?.let { (app, tile) ->
+                            val area = if (tile.parent === dockRow) Area.DOCK else if (drawer) Area.DRAWER else Area.FAVORITES
+                            iconGesture.begin(PendingAppPress(app, tile, drawer, favorites.page(), event.rawX, event.rawY, area),
                                 event.rawX, event.rawY, event.eventTime)
                             handler.postDelayed(fallbackHold, ViewConfiguration.getLongPressTimeout().toLong())
                         }
@@ -2130,14 +2160,20 @@ class LauncherActivity : Activity() {
                 MotionEvent.ACTION_UP -> {
                     handler.removeCallbacks(fallbackHold)
                     if (candidate != null) {
-                        val hit = gridIconAt(event.rawX.toInt(), event.rawY.toInt())
+                        val hit = iconAt(event.rawX.toInt(), event.rawY.toInt())
                         val valid = validAppPress(candidate) && hit?.first?.component == candidate.app.component && hit?.second === candidate.tile
                         when (iconGesture.release(event.rawX, event.rawY, event.eventTime, slop,
                             ViewConfiguration.getLongPressTimeout().toLong(), valid)) {
                             LauncherIconGesture.Release.TAP -> {
                                 clearAppPress(); gestureStart = null
-                                trace(TraceEvent.TAP_ROUTED); trace(TraceEvent.GRID_CLICK_APP, gridTraceSurface())
-                                activateGridApp(candidate.app, candidate.tile)
+                                trace(TraceEvent.TAP_ROUTED)
+                                if (candidate.area == Area.DOCK) {
+                                    trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
+                                    if (organizing) showAppActions(candidate.app, candidate.tile) else launchApp(candidate.app)
+                                } else {
+                                    trace(TraceEvent.GRID_CLICK_APP, gridTraceSurface())
+                                    activateGridApp(candidate.app, candidate.tile)
+                                }
                                 return true
                             }
                             LauncherIconGesture.Release.HOLD -> queueAppPress(candidate.tile, candidate.app)
@@ -2176,7 +2212,8 @@ class LauncherActivity : Activity() {
                     val it = press.app
                     val tile = press.tile
                     if (press.drawer) beginDrawerDrag(tile, it)
-                    else if (organizing) beginOrganizationDrag(tile, it, Area.FAVORITES)
+                    else if (organizing) beginOrganizationDrag(tile, it, press.area)
+                    else if (press.area == Area.DOCK) beginDirectWorkspaceDrag(tile, it, Area.DOCK)
                     else beginDirectWorkspaceDrag(tile, it)
                 }
                 // Clear GridView's pressed state, without dispatching a normal click.
@@ -2278,7 +2315,7 @@ class LauncherActivity : Activity() {
             }
         }
         if (event.actionMasked == MotionEvent.ACTION_UP && iconGesture.ownsStream &&
-            gridScrollState == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE) {
+            (traceTouchSurface == TraceSurface.DOCK || gridScrollState == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE)) {
             clearAppPress()
             trace(TraceEvent.TAP_REJECTED)
             return true
@@ -2377,11 +2414,15 @@ class LauncherActivity : Activity() {
                     if (appearance.dockLabels) addView(dockCaption(app.label), LinearLayout.LayoutParams(-1, -2))
                     tag = app.component
                     setOnClickListener {
-                        trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
-                        if (organizing) showAppActions(app) else launchApp(app)
+                        if (!iconGesture.ownsStream) {
+                            trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
+                            if (organizing) showAppActions(app, this) else launchApp(app)
+                        }
                     }
                     setOnLongClickListener {
-                        if (organizing) beginOrganizationDrag(this, app, Area.DOCK) else showAppActions(app, this)
+                        if (!iconGesture.ownsStream) {
+                            if (organizing) beginOrganizationDrag(this, app, Area.DOCK) else showAppActions(app, this)
+                        }
                         true
                     }
                 } else if (key == null && canAdd && !addShown) {
@@ -2442,6 +2483,7 @@ class LauncherActivity : Activity() {
     private fun cancelOrganizationDrag() {
         val drag = localDrag ?: return
         localDrag = null
+        trace(TraceEvent.DRAG_CANCELLED, TraceSurface.NONE)
         runCatching { drag.source.cancelDragAndDrop() }.onFailure { AppDiagnostics.launcherFailure("cancelDrag", it) }
         grid.alpha = 1f
         dockRow.alpha = 1f
@@ -2462,15 +2504,21 @@ class LauncherActivity : Activity() {
         if (!started) { localDrag = null; showAppActions(app, tile) }
     }
 
-    private fun beginDirectWorkspaceDrag(tile: View, app: LauncherApp) {
+    private fun beginDirectWorkspaceDrag(tile: View, app: LauncherApp, area: Area = Area.FAVORITES) {
         if (!active || drawer || organizing || !loaded || localDrag != null || clockDrag != null || !tile.isAttachedToWindow) return
-        val drag = LocalDrag(app.component, Area.FAVORITES, root, directPage = favorites.page())
+        startDirectDrag(tile, app, area)
+    }
+
+    private fun startDirectDrag(tile: View, app: LauncherApp, area: Area) {
+        val drag = LocalDrag(app.component, area, root, directPage = favorites.page())
         localDrag = drag
         gestureStart = null
         val started = runCatching {
             root.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
-        }.onFailure { AppDiagnostics.launcherFailure("workspaceDrag", it) }.getOrDefault(false)
+        }.onFailure { AppDiagnostics.launcherFailure(if (area == Area.DRAWER) "drawerDrag" else "workspaceDrag", it) }.getOrDefault(false)
+        trace(if (started) TraceEvent.DRAG_STARTED else TraceEvent.DRAG_START_FAILED)
         if (!started) { localDrag = null; showAppActions(app, tile) }
+        else if (area == Area.DRAWER) showDrawer(false)
     }
 
     /** Hit visible logical cells, accepting narrow gaps without guessing off-screen slots. */
@@ -2488,24 +2536,70 @@ class LauncherActivity : Activity() {
     }
 
     private fun finishDirectWorkspaceDrag(drag: LocalDrag, accepted: Boolean) {
+        trace(if (accepted) TraceEvent.DRAG_ACCEPTED else TraceEvent.DRAG_REJECTED, TraceSurface.NONE)
         handler.post {
             if (!active || isDestroyed || drawer || organizing || localDrag != null || drag.directPage != favorites.page()) return@post
             if (drag.changed) filterApps()
-            if (accepted && drag.openActions) appsByComponent[drag.component]?.let { showAppActions(it) }
         }
     }
 
     private fun beginDrawerDrag(tile: View, app: LauncherApp) {
-        if (!drawer || localDrag != null || !loaded) return
-        // Root stays attached while the GridView switches from catalog to workspace.
-        val drag = LocalDrag(app.component, Area.DRAWER, root)
-        localDrag = drag
-        val started = runCatching {
-            root.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
-        }.onFailure { AppDiagnostics.launcherFailure("drawerDrag", it) }.getOrDefault(false)
-        if (!started) { localDrag = null; showAppActions(app, tile); return }
-        organizing = true
-        showDrawer(false)
+        if (!drawer || localDrag != null || !loaded || !tile.isAttachedToWindow) return
+        startDirectDrag(tile, app, Area.DRAWER)
+    }
+
+    /** Stable root receives direct drops even when the drawer hides the dock at drag start. */
+    private fun handleDirectDrop(event: DragEvent): Boolean {
+        val drag = event.localState as? LocalDrag ?: return false
+        if (drag.directPage == null || drag !== localDrag) return false
+        when (event.action) {
+            DragEvent.ACTION_DRAG_STARTED -> return true
+            DragEvent.ACTION_DRAG_ENDED -> {
+                localDrag = null
+                clearGridPressedState()
+                drag.source.isPressed = false
+                grid.alpha = 1f; dockRow.alpha = 1f
+                finishDirectWorkspaceDrag(drag, event.result)
+            }
+            DragEvent.ACTION_DROP -> {
+                if (!active || drawer || organizing || drag.directPage != favorites.page() || drag.component !in appsByComponent) return false
+                val origin = when (drag.area) {
+                    Area.FAVORITES -> favorites.components()
+                    Area.DOCK -> dock.components()
+                    Area.DRAWER -> appsByComponent.keys
+                }
+                if (drag.component !in origin) return false
+                val point = LauncherDropGeometry.fromRoot(root, event.x, event.y)
+                fun hit(view: View) = point.hits(view)
+                val accepted = when {
+                    appearance.showDock && hit(dockRow) -> {
+                        val index = (0 until dockRow.childCount).firstOrNull { hit(dockRow.getChildAt(it)) } ?: return false
+                        val slot = LauncherDropPolicy.dockIndex(index) ?: return false
+                        val anchor = dock.components().getOrNull(slot)
+                        dock.place(drag.component, anchor)
+                    }
+                    hit(grid) && !hit(desktopClock) && ((clockSurface.widgets as? android.view.ViewGroup)?.let { widgets ->
+                        (0 until widgets.childCount).none { hit(widgets.getChildAt(it)) }
+                    } != false) -> {
+                        val (gx, gy) = point.relativeTo(grid)
+                        if (appearance.desktop) {
+                            val position = workspaceDropPosition(gx, gy)
+                            if (!LauncherDropPolicy.validCell(favorites.slots(), drag.component, position)) return false
+                            favorites.placeAt(drag.component, position)
+                        } else {
+                            val anchor = adapter.getItem(grid.pointToPosition(gx.toInt(), gy.toInt()))?.component
+                            favorites.place(drag.component, anchor)
+                        }
+                    }
+                    else -> false
+                }
+                drag.changed = accepted
+                if (accepted) workspaceRefreshPending = true
+                else Toast.makeText(this, "Destino cheio ou indisponível", Toast.LENGTH_SHORT).show()
+                return accepted
+            }
+        }
+        return true
     }
 
     private fun finishDrawerDrag(drag: LocalDrag) {
@@ -2516,6 +2610,7 @@ class LauncherActivity : Activity() {
 
     private fun handleOrganizationDrop(event: DragEvent, area: Area): Boolean {
         val drag = event.localState as? LocalDrag ?: return false
+        if (drag.directPage != null) return false
         val target = if (area == Area.FAVORITES) grid else dockRow
         if (event.action == DragEvent.ACTION_DRAG_ENDED) {
             clearGridPressedState()
@@ -2523,14 +2618,12 @@ class LauncherActivity : Activity() {
             target.alpha = 1f
             if (localDrag === drag) {
                 localDrag = null
-                if (drag.directPage != null) finishDirectWorkspaceDrag(drag, event.result) else finishDrawerDrag(drag)
+                finishDrawerDrag(drag)
             }
             return true
         }
         if (drag !== localDrag || drawer || (area == Area.DOCK && !appearance.showDock)) return false
-        if (drag.directPage != null) {
-            if (area != Area.FAVORITES || organizing || drag.directPage != favorites.page()) return false
-        } else if (!organizing) return false
+        if (!organizing) return false
         when (event.action) {
             DragEvent.ACTION_DRAG_STARTED -> return true
             DragEvent.ACTION_DRAG_ENTERED -> target.alpha = 0.78f
@@ -2544,19 +2637,6 @@ class LauncherActivity : Activity() {
                     Area.DRAWER -> appsByComponent.keys
                 }
                 if (drag.component !in origin) return false
-                if (drag.directPage != null) {
-                    val position = workspaceDropPosition(event.x, event.y)
-                    val slots = favorites.slots()
-                    if (position !in slots.indices) return false
-                    if (slots[position] == drag.component) {
-                        // Holding and releasing in place retains access to shortcut actions.
-                        drag.openActions = true
-                        return true
-                    }
-                    drag.changed = favorites.placeAt(drag.component, position)
-                    if (drag.changed) workspaceRefreshPending = true
-                    return drag.changed
-                }
                 val anchor = if (area == Area.FAVORITES) {
                     adapter.getItem(grid.pointToPosition(event.x.toInt(), event.y.toInt()))?.component
                 } else {
@@ -2632,6 +2712,7 @@ class LauncherActivity : Activity() {
     /** Cross-area drops copy shortcuts; the source and its position remain untouched. */
     private fun handleFolderDrop(target: View, event: DragEvent, folderId: String?): Boolean {
         val drag = event.localState as? LocalDrag ?: return false
+        if (drag.directPage != null) return false
         if (event.action == DragEvent.ACTION_DRAG_ENDED) {
             target.alpha = 1f
             if (localDrag === drag) { localDrag = null; finishDrawerDrag(drag) }
@@ -2821,7 +2902,9 @@ class LauncherActivity : Activity() {
         }
     }
 
-    private fun renameApp(app: LauncherApp) {
+    private fun renameApp(app: LauncherApp) = showShortcutEditor(app, null)
+
+    private fun showShortcutEditor(app: LauncherApp, organization: List<Pair<String, () -> Unit>>?) {
         if (app.component !in appsByComponent) return
         val ui = LauncherSettingsUi(this, design)
         val input = ui.textField("Nome do atalho").apply {
@@ -2829,15 +2912,28 @@ class LauncherActivity : Activity() {
             filters = arrayOf(android.text.InputFilter.LengthFilter(LauncherNamePolicy.MAX_LENGTH))
         }
         fun save(value: String?) {
+            if (app.component !in appsByComponent) return
             names.set(app.component, value)
             refreshAppNames(); filterApps()
         }
-        val form = ui.column().apply { setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8)); addView(input) }
-        val dialog = AlertDialog.Builder(ui.context).setTitle("Nome do atalho").setView(form)
-            .setMessage("Altera apenas o nome exibido no launcher.")
+        val form = ui.column().apply {
+            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8)); addView(input)
+        }
+        val dialog = AlertDialog.Builder(ui.context)
+            .setTitle(if (organization == null) "Nome do atalho" else "Editar atalho").setView(form)
+            .setMessage(if (organization == null) "Altera apenas o nome exibido no launcher." else "O ícone é aplicado pelo seletor; salve o nome separadamente.")
             .setPositiveButton("Salvar") { _, _ -> save(input.text.toString()) }
             .setNeutralButton("Restaurar") { _, _ -> save(null) }
             .setNegativeButton("Cancelar", null).create()
+        if (organization != null) {
+            form.addView(ui.button("Personalizar ícone") { customizeIcon(app) })
+            if (organization.isNotEmpty()) form.addView(ui.button("Organização do atalho") {
+                ui.choices("Organização do atalho", organization.map { it.first }) { index ->
+                    dialog.dismiss()
+                    if (app.component in appsByComponent) { organization[index].second(); filterApps() }
+                }
+            })
+        }
         dialog.show(); ui.style(dialog)
     }
 
@@ -3026,116 +3122,56 @@ class LauncherActivity : Activity() {
             if (canRequestUninstall(app)) actions.add("Desinstalar aplicativo" to { requestUninstall(app) })
         }
         if (isFinishing || isDestroyed) return
-        val ui = LauncherSettingsUi(this, design)
-        appActionsPopup?.dismiss()
-        val quickActions = listOf("Informações" to "Info", "Renomear" to "Editar", "Ocultar" to "Ocultar", "Mostrar" to "Mostrar")
-            .mapNotNull { (prefix, title) -> actions.firstOrNull { it.first.startsWith(prefix) }?.let { title to it } }
-        val quickLabels = quickActions.map { it.second.first }.toSet()
-        val remaining = actions.filterNot { it.first in quickLabels }
-        val width = minOf(dp(320), (root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels) - dp(16)).coerceAtLeast(dp(120))
-        val version = runCatching {
-            val info = packageManager.getPackageInfo(packageName, 0)
-            "${info.versionName} · build ${info.longVersionCode}"
-        }.getOrDefault("Versão indisponível")
-        fun buildPanel(close: () -> Unit): LinearLayout {
-            val panel = ui.column().apply {
-                background = design.shape(this@LauncherActivity, design.surface, 24, true)
-                setPadding(dp(12), dp(12), dp(12), dp(8))
+        val inDock = anchor?.parent === dockRow
+        val inHome = !drawer && anchor != null && grid.indexOfChild(anchor) >= 0
+        val compactActions = mutableListOf<LauncherContextMenu.Action>()
+        fun include(prefix: String, title: String, icon: LauncherContextMenu.Icon, refresh: Boolean = false) {
+            actions.firstOrNull { it.first.startsWith(prefix) }?.let { item ->
+                compactActions.add(LauncherContextMenu.Action(title, icon) {
+                    item.second(); if (refresh) filterApps()
+                })
             }
-            val header = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(4), 0, dp(4), dp(12))
-                val image = ImageView(this@LauncherActivity)
-                icons.bind(image, app.component, dp(42))
-                addView(image, LinearLayout.LayoutParams(dp(42), dp(42)))
-                addView(ui.column().apply {
-                    addView(ui.label(app.label, 17f).apply { setTypeface(null, Typeface.BOLD); maxLines = 2 })
-                    addView(ui.label("Opções do aplicativo", 12f, true))
-                }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
-                addView(ui.button("×", "Fechar menu", LauncherSettingsUi.ActionStyle.TERTIARY, close), LinearLayout.LayoutParams(dp(48), dp(48)))
-            }
-            panel.addView(header)
-            fun runAction(action: () -> Unit) { close(); action(); filterApps() }
-            if (quickActions.isNotEmpty()) {
-                val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                quickActions.forEach { (title, item) ->
-                    val tile = ui.column().apply {
-                        gravity = Gravity.CENTER; minimumHeight = dp(64); isFocusable = true
-                        background = design.interactive(this@LauncherActivity, design.raised, 14, false)
-                        contentDescription = item.first
-                        addView(object : View(this@LauncherActivity) {
-                            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                color = design.primary; style = android.graphics.Paint.Style.STROKE
-                                strokeWidth = 1.8f; strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND
-                            }
-                            override fun onDraw(canvas: android.graphics.Canvas) {
-                                super.onDraw(canvas); canvas.save(); canvas.scale(this.width / 24f, this.height / 24f)
-                                when (title) {
-                                    "Info" -> { canvas.drawCircle(12f, 12f, 9f, paint); canvas.drawLine(12f, 11f, 12f, 16f, paint); canvas.drawPoint(12f, 7.5f, paint) }
-                                    "Editar" -> { val path = android.graphics.Path().apply { moveTo(4f, 20f); lineTo(5f, 14f); lineTo(16f, 3f); lineTo(21f, 8f); lineTo(10f, 19f); close() }; canvas.drawPath(path, paint); canvas.drawLine(14f, 5f, 19f, 10f, paint) }
-                                    else -> { val path = android.graphics.Path().apply { moveTo(2f, 12f); quadTo(12f, -1f, 22f, 12f); quadTo(12f, 25f, 2f, 12f); close() }; canvas.drawPath(path, paint); canvas.drawCircle(12f, 12f, 3f, paint); if (title == "Ocultar") canvas.drawLine(3f, 3f, 21f, 21f, paint) }
-                                }
-                                canvas.restore()
-                            }
-                        }.apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(dp(24), dp(24)))
-                        addView(ui.label(title, 12f).apply { gravity = Gravity.CENTER; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
-                        setOnClickListener { runAction(item.second) }
-                    }
-                    row.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(2); marginEnd = dp(2) })
-                }
-                panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-            }
-            val body = ui.column()
-            remaining.forEach { (label, action) ->
-                val destructive = label.startsWith("Desinstalar")
-                body.addView(ui.label(label, 14f).apply {
-                    gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48); isFocusable = true
-                    setPadding(dp(12), dp(6), dp(12), dp(6))
-                    background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, 12, false)
-                    if (destructive) { setTextColor(if (design.dark) 0xFFFFA5A5.toInt() else 0xFFB3261E.toInt()); contentDescription = "$label; confirmação do Android" }
-                    setOnClickListener { runAction(action) }
-                }, LinearLayout.LayoutParams(-1, -2))
-            }
-            val availableHeight = root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
-            panel.addView(ScrollView(this).apply { addView(body); isFillViewport = false },
-                LinearLayout.LayoutParams(-1, minOf(dp(remaining.size * 52), (availableHeight * 0.40f).toInt().coerceAtLeast(dp(48)))))
-            panel.addView(ui.label("Uai Sentinela · $version", 11f, true).apply {
-                gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(2))
-            })
-            return panel
         }
+        include("Desinstalar", "Desinstalar", LauncherContextMenu.Icon.DELETE)
+        include("Informações", if (module == null) "Informações do app" else "Informações do módulo", LauncherContextMenu.Icon.INFO)
+        if (app.component != ComponentName(this, LauncherActivity::class.java)) {
+            val hidden = app.component.flattenToString() in hiddenApps()
+            include(if (hidden) "Mostrar na gaveta" else "Ocultar da gaveta", if (hidden) "Mostrar" else "Ocultar", LauncherContextMenu.Icon.VISIBILITY, true)
+        }
+        val organization = actions.filterNot { (title, _) ->
+            title.startsWith("Desinstalar") || title.startsWith("Informações") ||
+                title.startsWith("Ocultar") || title.startsWith("Mostrar na gaveta") ||
+                title == "Renomear atalho" || title == "Personalizar ícone"
+        }
+        compactActions.add(LauncherContextMenu.Action("Editar", LauncherContextMenu.Icon.EDIT) {
+            editApp(app, organization)
+        })
+        if (inHome && pinned) include("Remover da tela inicial", "Remover atalho", LauncherContextMenu.Icon.REMOVE, true)
+        if (inDock && docked) include("Remover do dock", "Remover atalho", LauncherContextMenu.Icon.REMOVE, true)
+        appActionsPopup?.dismiss()
         fun releasePopup() {
             val publish = catalogAfterPopup
             catalogAfterPopup = null
             if (publish != null) handler.post { publish() }
         }
+        val menu = LauncherContextMenu(this, design)
         val popup = android.widget.PopupWindow(this)
-        val panel = buildPanel { popup.dismiss() }
-        popup.contentView = panel; popup.width = width; popup.height = -2
-        popup.isFocusable = !preview; popup.isTouchable = !preview
-        popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        popup.isOutsideTouchable = !preview; popup.elevation = dp(12).toFloat()
-        popup.inputMethodMode = android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED
         appActionsPopup = popup
         if (preview) heldAppMenu = popup
         popup.setOnDismissListener {
             if (heldAppMenu === popup) heldAppMenu = null
             if (appActionsPopup === popup) { appActionsPopup = null; releasePopup() }
         }
-        if (runCatching {
-                if (!preview && anchor != null && anchor.isAttachedToWindow && grid.indexOfChild(anchor) < 0)
-                    popup.showAsDropDown(anchor, 0, -dp(4))
-                else popup.showAtLocation(root, Gravity.CENTER, 0, 0)
-            }.onFailure { AppDiagnostics.launcherFailure("appActionsPopup", it) }.isSuccess) return
+        if (runCatching { menu.show(popup, root, anchor, compactActions, preview) }
+                .onFailure { AppDiagnostics.launcherFailure("appActionsPopup", it) }.isSuccess) return
         if (heldAppMenu === popup) heldAppMenu = null
         appActionsPopup = null
         releasePopup()
-        if (preview) return // Never open a focus-stealing dialog while a finger is down.
-        // Same design, including quick actions and actual installed version, even if popup attachment fails.
-        val dialog = AlertDialog.Builder(ui.context).create()
-        dialog.setView(buildPanel { dialog.dismiss() })
-        dialog.show(); ui.style(dialog)
+        if (!preview) menu.showDialog(compactActions)
     }
+
+    private fun editApp(app: LauncherApp, organization: List<Pair<String, () -> Unit>>) =
+        showShortcutEditor(app, organization)
 
     private fun hiddenApps(): Set<String> = runCatching {
         homeExtras.getStringSet("hidden_apps", emptySet())?.toSet().orEmpty()

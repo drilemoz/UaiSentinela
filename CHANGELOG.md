@@ -1,3 +1,17 @@
+## 1.0.542+542 — Movimentação da HOME e dock (etapas 541–542)
+
+- Arraste direto da tela inicial, gaveta e dock sem ativar o modo de organização; posições da HOME preservam células livres.
+- Toque e pressão prolongada do dock usam o controlador compartilhado; diagnóstico distingue início, resultado e cancelamento do arraste.
+
+[Notas](RELEASE-1.0.542.md) · [Validação](VALIDATION-1.0.542.md)
+
+## 1.0.540+540 — Menu contextual e gaveta (etapas 539–540)
+
+- Menu contextual compacto junto ao ícone, com edição de nome e ícone e organização em opções secundárias.
+- Controlador de toques aplicado a todos os estilos da gaveta; atualização da pesquisa adiada durante gestos e menus.
+
+[Notas](RELEASE-1.0.540.md) · [Validação](VALIDATION-1.0.540.md)
+
 ## 1.0.538+538 — Abertura e controlador de gestos (etapas 537–538)
 
 - Toques físicos nos ícones da HOME desktop e gaveta passam por um controlador único, com proteção contra clique duplicado e alvo alterado.

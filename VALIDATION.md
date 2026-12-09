@@ -1,3 +1,11 @@
+# Validação Uai Sentinela 1.0.542+542
+
+[Relatório desta versão](VALIDATION-1.0.542.md)
+
+# Validação Uai Sentinela 1.0.540+540
+
+[Relatório desta versão](VALIDATION-1.0.540.md)
+
 # Validação Uai Sentinela 1.0.538+538
 
 [Relatório desta versão](VALIDATION-1.0.538.md)

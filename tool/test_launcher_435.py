@@ -10,10 +10,10 @@ class Launcher435(unittest.TestCase):
         for marker in ['beginDirectWorkspaceDrag(tile, it)', 'directPage = favorites.page()', 'gestureStart = null', 'root.startDragAndDrop', 'View.DragShadowBuilder(tile), drag, 0', 'isTouchExplorationEnabled != true']:
             self.assertIn(marker,self.s)
     def test_scope_and_cancel(self):
-        for marker in ['area != Area.FAVORITES || organizing || drag.directPage != favorites.page()', 'localDrag?.directPage != null -> cancelOrganizationDrag()', 'if (open && localDrag?.directPage != null) cancelOrganizationDrag()']:
+        for marker in ['drawer || organizing || drag.directPage != favorites.page()', 'localDrag?.directPage != null -> cancelOrganizationDrag()', 'if (open && localDrag?.directPage != null) cancelOrganizationDrag()']:
             self.assertIn(marker,self.s)
     def test_drop_and_deferred_refresh(self):
-        for marker in ['position !in slots.indices', 'slots[position] == drag.component', 'drag.openActions = true', 'drag.changed = favorites.placeAt(drag.component, position)', 'finishDirectWorkspaceDrag(drag, event.result)', 'if (workspaceRefreshPending) filterApps()']:
+        for marker in ['LauncherDropPolicy.validCell(favorites.slots(), drag.component, position)', 'favorites.placeAt(drag.component, position)', 'drag.changed = accepted', 'finishDirectWorkspaceDrag(drag, event.result)', 'if (workspaceRefreshPending) filterApps()']:
             self.assertIn(marker,self.s)
     def test_gap_hit(self):
         for marker in ['grid.firstVisiblePosition + index','LauncherCellPolicy.nearestCell(bounds, x, y, grid.horizontalSpacing, grid.verticalSpacing)', 'x < grid.paddingLeft']:

@@ -13,8 +13,9 @@ class Dialogs476(unittest.TestCase):
     def test_anchored_popup(self):
         s=(L/'LauncherActivity.kt').read_text()
         self.assertIn('android.widget.PopupWindow(this)', s)
-        self.assertIn('popup.showAsDropDown(anchor', s)
-        self.assertIn('close(); action(); filterApps()', s)
+        menu=(L/'LauncherContextMenu.kt').read_text()
+        self.assertIn('popup.showAsDropDown(anchor', menu)
+        self.assertIn('close(); action.run()', menu)
     def test_diagnostics_and_folder(self):
         s=(L/'LauncherDiagnostics.kt').read_text()
         self.assertIn('it.show(); ui.style(it)', s)

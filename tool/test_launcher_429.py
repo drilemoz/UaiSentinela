@@ -15,9 +15,10 @@ class Launcher429(unittest.TestCase):
         self.assertIn('"Configurações do launcher"',(L/'LauncherApps.kt').read_text())
         self.assertIn('prefs.edit().putBoolean("clock_visible", visible)',(L/'LauncherNames.kt').read_text())
     def test_drawer_drag_local(self):
-        t=self.s.split('private fun beginDrawerDrag')[1].split('private fun finishDrawerDrag')[0]
-        for marker in ('LocalDrag(app.component, Area.DRAWER, root)','root.startDragAndDrop','drag, 0)','organizing = true','showDrawer(false)'):
+        t=self.s.split('private fun startDirectDrag')[1].split('private fun finishDrawerDrag')[0]
+        for marker in ('LocalDrag(app.component, area, root, directPage = favorites.page())','root.startDragAndDrop','drag, 0)','startDirectDrag(tile, app, Area.DRAWER)','showDrawer(false)'):
             self.assertIn(marker,t)
+        self.assertNotIn('organizing = true',t)
         self.assertIn('Area.DRAWER -> appsByComponent.keys',self.s)
         self.assertIn('isTouchExplorationEnabled != true',self.s)
         self.assertIn('finishDrawerDrag(drag)',self.s)

@@ -78,9 +78,27 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release542 = _ReleaseCard(
+          version: '1.0.542',
+          current: true,
+          changes: [
+            'Arraste direto da tela inicial, gaveta e dock sem ativar o modo de organização; posições da HOME preservam células livres.',
+            'Toque e pressão prolongada do dock usam o controlador compartilhado; diagnóstico distingue início, resultado e cancelamento do arraste.',
+          ],
+        );
+
+const _release540 = _ReleaseCard(
+          version: '1.0.540',
+          current: false,
+          changes: [
+            'Menu contextual compacto junto ao ícone, com edição de nome e ícone e organização em opções secundárias.',
+            'Controlador de toques aplicado a todos os estilos da gaveta; atualização da pesquisa adiada durante gestos e menus.',
+          ],
+        );
+
 const _release538 = _ReleaseCard(
           version: '1.0.538',
-          current: true,
+          current: false,
           changes: [
             'Toques físicos nos ícones da HOME desktop e gaveta passam por um controlador único, com proteção contra clique duplicado e alvo alterado.',
             'Abertura de aplicativos com controle de solicitações e atualização do catálogo após falha; gestos e abertura modularizados.',

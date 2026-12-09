@@ -12,14 +12,14 @@ class Menu528(unittest.TestCase):
         for x in ('showHiddenApps()', 'putStringSet("hidden_apps"', 'setNeutralButton("Mostrar todos")', '31 -> showHiddenApps()'):
             self.assertIn(x,self.s)
     def test_new_menu_and_removal(self):
-        for x in ('android.widget.PopupWindow(this)','popup.showAsDropDown(anchor','close(); action(); filterApps()','favorites.remove(app.component)','favorites.page() == actionPage','Ocultar da gaveta'):
+        for x in ('android.widget.PopupWindow(this)','menu.show(popup, root, anchor, compactActions, preview)','favorites.remove(app.component)','favorites.page() == actionPage','Ocultar da gaveta'):
             self.assertIn(x,self.s)
         self.assertNotIn('android.widget.PopupMenu(ui.popupContext, anchor)',self.s)
         f=(L/'LauncherFavorites.kt').read_text().split('fun remove(component: ComponentName)')[1].split('fun toggle(')[0]
         self.assertIn('filterNot { it == component }',f)
         self.assertNotIn('toggle(',f)
     def test_hold_fallback(self):
-        for x in ('handler.postDelayed(fallbackHold, ViewConfiguration.getLongPressTimeout().toLong())','pendingAppPress == null && validAppPress(press)','handler.removeCallbacks(fallbackHold)','else if (organizing) beginOrganizationDrag(tile, it, Area.FAVORITES)','iconGesture.ownsStream || pendingAppPress != null'):
+        for x in ('handler.postDelayed(fallbackHold, ViewConfiguration.getLongPressTimeout().toLong())','pendingAppPress == null && validAppPress(press)','handler.removeCallbacks(fallbackHold)','else if (organizing) beginOrganizationDrag(tile, it, press.area)','iconGesture.ownsStream || pendingAppPress != null'):
             self.assertIn(x,self.s)
     def test_mirrors(self):
         for n in ('LauncherActivity.kt','LauncherFavorites.kt'):

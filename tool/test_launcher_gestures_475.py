@@ -20,7 +20,7 @@ class Gesture475(unittest.TestCase):
         for token in ['if (desktop)', 'área de trabalho limpa', 'rolagem vertical tem prioridade', 'exploração por toque', 'gaveta horizontal']:
             self.assertIn(token,s)
     def test_fallback(self):
-        s=(L/'LauncherActivity.kt').read_text().split('private fun showAppActions(')[1].split('private fun showDrawerSettings')[0]
-        for token in ['android.widget.PopupWindow', 'buildPanel { dialog.dismiss() }', 'close(); action(); filterApps()', 'ui.style(dialog)']:
+        s=(L/'LauncherContextMenu.kt').read_text()
+        for token in ['android.widget.PopupWindow', 'panel(actions) { dialog.dismiss() }', 'close(); action.run()', 'ui.style(dialog)']:
             self.assertIn(token,s)
         self.assertNotIn('.setItems(',s)
