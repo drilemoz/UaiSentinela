@@ -3,4 +3,5 @@
     <exclude domain="sharedpref" path="uaisentinela_gemini_private.xml"/>
     <exclude domain="sharedpref" path="uaisentinela_partner_api_private.xml"/>
     <exclude domain="sharedpref" path="uaisentinela_google_maps.xml"/>
+    <exclude domain="sharedpref" path="sentinela_update_preferences.xml"/>
 </full-backup-content>

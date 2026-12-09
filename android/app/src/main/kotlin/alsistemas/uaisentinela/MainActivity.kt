@@ -186,6 +186,9 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        LauncherModuleRequest.peek(SystemClock.elapsedRealtime())?.let {
+            AppDiagnostics.event("launcher-module", "mainNewIntent id=${it["token"]} instance=${System.identityHashCode(this)}")
+        }
         if (intent.getBooleanExtra("resume_monitor", false)) resumeMonitorRequested = true
         launcherModulesChannel?.invokeMethod("available", null)
     }
@@ -334,10 +337,22 @@ class MainActivity : FlutterActivity() {
         launcherModulesChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LauncherModuleRequest.CHANNEL)
         launcherModulesChannel?.setMethodCallHandler { call, result ->
             when (call.method) {
-                "peek" -> result.success(LauncherModuleRequest.peek(SystemClock.elapsedRealtime()))
-                "acknowledge" -> result.success(call.argument<String>("token")?.let {
-                    LauncherModuleRequest.acknowledge(it, SystemClock.elapsedRealtime())
-                } ?: false)
+                "peek" -> {
+                    val request = LauncherModuleRequest.peek(SystemClock.elapsedRealtime())
+                    request?.let { AppDiagnostics.event("launcher-module", "received id=${it["token"]} origin=${it["origin"]} target=${it["id"]}") }
+                    result.success(request)
+                }
+                "isCurrent" -> result.success(LauncherModuleRequest.peek(SystemClock.elapsedRealtime())?.get("token") == call.argument<String>("token") && call.argument<String>("token") != null)
+                "acknowledge" -> {
+                    val token = call.argument<String>("token")
+                    val outcome = call.argument<String>("outcome")
+                    val request = LauncherModuleRequest.peek(SystemClock.elapsedRealtime())
+                    val accepted = token != null && LauncherModuleRequest.validOutcome(outcome) &&
+                        LauncherModuleRequest.acknowledge(token, SystemClock.elapsedRealtime())
+                    if (accepted && request != null) AppDiagnostics.event("launcher-module",
+                        "handled id=$token origin=${request["origin"]} target=${request["id"]} outcome=$outcome")
+                    result.success(accepted)
+                }
                 else -> result.notImplemented()
             }
         }

@@ -703,5 +703,6 @@ internal class LauncherSyncCenter(private val activity: Activity, private val on
         }
     }
 
+    fun isShowing() = dialog?.isShowing == true
     fun close() { dialog?.dismiss(); dialog = null }
 }

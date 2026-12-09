@@ -84,7 +84,7 @@ internal object AppDiagnostics {
         if (state == "destroyed") activityStates.remove(activity) else activityStates[activity] = state
         activitySnapshot = activityStates.entries.map { "${it.key.javaClass.simpleName}=${it.value}" }
             .sorted().joinToString(", ").ifEmpty { "none" }
-        event("launcher-lifecycle", "$name:$state root=${activity.isTaskRoot} changingConfig=${activity.isChangingConfigurations} finishing=${activity.isFinishing}")
+        event("launcher-lifecycle", "$name:$state instance=${System.identityHashCode(activity)} root=${activity.isTaskRoot} changingConfig=${activity.isChangingConfigurations} finishing=${activity.isFinishing}")
     }
     private val prefs get() = app.getSharedPreferences("automatic_diagnostics_v314", Context.MODE_PRIVATE)
     private val incidentPrefs get() = app.getSharedPreferences("automatic_incidents_v314", Context.MODE_PRIVATE)

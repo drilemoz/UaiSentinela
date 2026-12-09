@@ -18,7 +18,7 @@ class Launcher454(unittest.TestCase):
     def test_loop_backup_and_drawer_isolation(self):
         s=(L/'LauncherActivity.kt').read_text(); p=(L/'LauncherBackupPolicy.kt').read_text()
         self.assertIn('selectPage(LauncherPagePolicy.step(before, favorites.pageCount(), delta, favorites.loopPages()))',s)
-        self.assertIn('"loop_pages" -> value is Boolean',p)
+        self.assertIn('"loop_pages", LauncherDrawerFolderPolicy.HOME_MIGRATION, "drawer_folders_first" -> value is Boolean',p)
         self.assertIn('prefs.getBoolean("loop_pages", false)',(L/'LauncherFavorites.kt').read_text())
     def test_menu_and_mirror(self):
         s=(L/'LauncherActivity.kt').read_text() + (L/'LauncherPageDialogs.kt').read_text()

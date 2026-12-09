@@ -135,9 +135,9 @@ class LauncherActivity : Activity() {
     private lateinit var role: Button
     private lateinit var search: EditText
     private lateinit var searchRow: LinearLayout
-    private lateinit var drawerSettingsButton: Button
-    private lateinit var clearSearch: Button
-    private lateinit var drawerBack: Button
+    private lateinit var drawerSettingsButton: android.widget.ImageButton
+    private lateinit var clearSearch: android.widget.ImageButton
+    private lateinit var drawerBack: android.widget.ImageButton
     private lateinit var drawerSearchButton: android.widget.ImageButton
     private var searchExpanded = false
     private lateinit var drawerIndex: Button
@@ -178,10 +178,11 @@ class LauncherActivity : Activity() {
     private lateinit var widgetStrip: LauncherWidgetStrip
     private lateinit var widgetConfig: LauncherWidgetConfig
     private lateinit var folders: LauncherFolders
+    private val folderPreferences by lazy { LauncherFolderPreferences(this) }
     private val folderDialogs by lazy {
         LauncherFolderDialogs(this, folders, { design }, { appsByComponent }, { appearance.folderOpacity },
             { localDrag == null && loaded }, { names.label(it) }, { filterApps() },
-            { launchApp(it) }, { app, id -> showAppActions(app, folderId = id) })
+            { launchApp(it, "home_folder") }, { app, id -> showAppActions(app, folderId = id) })
     }
     private lateinit var folderStrip: android.widget.HorizontalScrollView
     private lateinit var folderRow: LinearLayout
@@ -248,7 +249,7 @@ class LauncherActivity : Activity() {
                 trace(TraceEvent.TAP_ROUTED)
                 if (resolved.area == Area.DOCK) {
                     trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
-                    if (organizing) showAppActions(resolved.app, resolved.tile) else launchApp(resolved.app)
+                    if (organizing) showAppActions(resolved.app, resolved.tile) else launchApp(resolved.app, "dock")
                 } else {
                     trace(TraceEvent.GRID_CLICK_APP, gridTraceSurface())
                     activateGridApp(resolved.app, resolved.tile)
@@ -530,6 +531,7 @@ class LauncherActivity : Activity() {
         restartTelemetry()
         scheduleHomeWeather()
         loadApps()
+        if (loaded && !drawer && !favorites.sentinelaMigrationDone()) grid.post { migrateSentinelaFolder() }
         updates.onResume()
         syncCenter.resume()
         AppDiagnostics.launcherStage("resumed")
@@ -623,6 +625,11 @@ class LauncherActivity : Activity() {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             homeIntentSeen = true
             AppDiagnostics.launcherStage("homeIntent")
+            LauncherModuleRequest.peek(SystemClock.elapsedRealtime())?.let { request ->
+                request["token"]?.let { token ->
+                    if (LauncherModuleRequest.cancel(token)) AppDiagnostics.event("launcher-module", "abandoned id=$token target=${request["id"]}")
+                }
+            }
             returnToWorkspace()
         } else if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
             AppDiagnostics.launcherStage("launcherIntent")
@@ -726,11 +733,12 @@ class LauncherActivity : Activity() {
         for (i in 0 until searchRow.childCount) {
             val child = searchRow.getChildAt(i)
             if (child is Button) wallpaperLabel(child, design.text)
+            else if (child is android.widget.ImageButton) child.setColorFilter(if (visible) Color.WHITE else design.text)
         }
-        wallpaperLabel(drawerBack, design.text)
+        drawerBack.setColorFilter(if (visible) Color.WHITE else design.text)
         drawerSearchButton.setColorFilter(if (visible) Color.WHITE else design.text)
         wallpaperLabel(drawerIndex, design.text)
-        wallpaperLabel(drawerSettingsButton, design.text)
+        drawerSettingsButton.setColorFilter(if (visible) Color.WHITE else design.text)
         dockPanel.background = if (!appearance.dockBackground) null else if (appearance.dockOpacity == 0) null else if (visible && appearance.dockOpacity == LauncherOpacityPolicy.AUTO)
             design.shape(this, LauncherWallpaperPolicy.dockColor(), radius = 24, outlined = false)
         else design.shape(this, LauncherOpacityPolicy.dockColor(appearance.dockOpacity, visible, design.surface), radius = 24,
@@ -819,17 +827,17 @@ class LauncherActivity : Activity() {
         }
         searchRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         searchRow.addView(search, LinearLayout.LayoutParams(0, dp(48), 1f))
-        clearSearch = desktopButton("×", "Fechar pesquisa e limpar filtro") { setDrawerSearch(false) }
+        clearSearch = LauncherHeaderIcons.button(this, design, LauncherHeaderIcons.Kind.CLOSE, "Fechar pesquisa e limpar filtro") { setDrawerSearch(false) }
         searchRow.addView(clearSearch, LinearLayout.LayoutParams(dp(48), dp(48)))
         sectionTitle = label("Favoritos", 15f, design.muted, true)
         sectionRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        drawerBack = desktopButton("‹", "Voltar à tela inicial") { showDrawer(false) }
-        sectionRow.addView(drawerBack, LinearLayout.LayoutParams(dp(48), dp(48)))
         sectionRow.addView(sectionTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        drawerBack = LauncherHeaderIcons.button(this, design, LauncherHeaderIcons.Kind.BACK, "Voltar à tela inicial") { showDrawer(false) }
         organizeButton = button("Organizar") { setOrganizing(!organizing) }
         sectionRow.addView(organizeButton, LinearLayout.LayoutParams(-2, -2))
+        sectionRow.addView(drawerBack, LinearLayout.LayoutParams(dp(48), dp(48)))
         drawerSearchButton = android.widget.ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_menu_search)
+            setImageDrawable(LauncherHeaderIcons.drawable(this@LauncherActivity, LauncherHeaderIcons.Kind.SEARCH, design.text))
             setColorFilter(design.text)
             background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, outlined = false)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -840,7 +848,9 @@ class LauncherActivity : Activity() {
         sectionRow.addView(drawerSearchButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         drawerIndex = desktopButton("A–Z", "Índice alfabético de aplicativos") { showDrawerIndex() }.apply { textSize = 13f }
         sectionRow.addView(drawerIndex, LinearLayout.LayoutParams(dp(56), dp(48)))
-        drawerSettingsButton = desktopButton("⚙", "Configurações da gaveta") { showDrawerSettings() }
+        drawerSettingsButton = LauncherHeaderIcons.button(this, design, LauncherHeaderIcons.Kind.SETTINGS, "Configurações da gaveta") { showDrawerSettings() }.apply {
+            setOnLongClickListener { folderPreferences.showDrawer(this@LauncherActivity, design) { filterApps() }; true }
+        }
         sectionRow.addView(drawerSettingsButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         add(sectionRow, 2)
         add(searchRow)
@@ -980,6 +990,9 @@ class LauncherActivity : Activity() {
         appSurface.apps = grid
         appSurface.clock = desktopClock
         appSurface.empty = desktopEmpty
+        grid.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (loaded && !drawer && !favorites.sentinelaMigrationDone()) grid.post { migrateSentinelaFolder() }
+        }
         externalWidget.attachGrid(grid, widgetCells, { gridColumns },
             { favorites.slots().mapIndexedNotNull { i, item -> if (item != null) i else null }.toSet() },
             { appearance.desktop }, { renderDesktopEmpty() })
@@ -1302,7 +1315,7 @@ class LauncherActivity : Activity() {
         val query = if (searchExpanded) search.text.toString().trim() else ""
         val results = drawerController.results(query, hiddenApps(), homeRecentSearch && searchExpanded && query.isBlank(),
             horizontalDrawer(), drawerPage, drawerPageSize) { visible ->
-            LauncherDrawerFolders.project(visible, packageName, folders.all())
+            LauncherDrawerFolders.project(visible, packageName, folders.all(), folderPreferences.foldersFirst())
         }
         drawerPage = results.pageIndex
         val filtered = results.filtered
@@ -1321,11 +1334,15 @@ class LauncherActivity : Activity() {
     private fun openDrawerFolder(id: String) {
         val hidden = hiddenApps()
         val visible = appsByComponent.values.filterNot { it.component.flattenToString() in hidden }
-        val folder = LauncherDrawerFolders.project(visible, packageName, folders.all())
-            .firstOrNull { it.folder?.id == id }?.folder ?: return
-        LauncherDrawerFolders.open(this, design, folder, appsByComponent, appearance.folderOpacity,
-            if (id == LauncherDrawerFolderPolicy.SENTINELA_ID) null else ({ manageFolder(id) }),
-            { app -> if (drawer) showDrawer(false); launchApp(app) },
+        val folder = if (id == LauncherDrawerFolderPolicy.SENTINELA_ID) sentinelaHomeFolder()
+            else LauncherDrawerFolders.project(visible, packageName, folders.all()).firstOrNull { it.folder?.id == id }?.folder ?: return
+        LauncherDrawerFolders.open(this, design, folder, appsByComponent, appearance.folderOpacity, folderPreferences,
+            if (id == LauncherDrawerFolderPolicy.SENTINELA_ID) null else ({ manageFolder(id) }), { openDrawerFolder(id) },
+            { app ->
+                val origin = if (drawer) "drawer_folder" else "home_folder"
+                if (drawer) showDrawer(false)
+                launchApp(app, origin)
+            },
             { app -> showAppActions(app, folderId = id.takeUnless { it == LauncherDrawerFolderPolicy.SENTINELA_ID }) })
     }
 
@@ -1352,9 +1369,14 @@ class LauncherActivity : Activity() {
         clearGridPressedState()
         if (!drawer) workspaceRefreshPending = false
         if (drawer) filterDrawer() else {
-            adapter.submitWorkspace(favorites.components().mapNotNull { key -> appsByComponent[key] },
+            val builtIn = sentinelaHomeFolder()
+            val marker = folders.marker(builtIn.id)
+            val homeItems = favorites.components().mapNotNull { key ->
+                if (key == marker) LauncherApp(marker, builtIn.name, folder = builtIn) else appsByComponent[key]
+            }
+            adapter.submitWorkspace(homeItems,
                 if (appearance.desktop) favorites.slots() else emptyList(), appsByComponent,
-                folders.all().associateBy { folders.marker(it.id) })
+                folders.all().associateBy { folders.marker(it.id) } + (marker to builtIn))
         }
         renderPages()
         renderDesktopClock()
@@ -1366,6 +1388,17 @@ class LauncherActivity : Activity() {
         if (!drawer && appearance.desktop) selectGridStart()
         if (!drawer) empty.text = if (!loaded) "Carregando aplicativos…"
             else "Página ${favorites.page() + 1} vazia. Abra Aplicativos, segure um ícone e solte para opções ou arraste para fixá-lo."
+        if (!drawer && loaded && !favorites.sentinelaMigrationDone()) grid.post { migrateSentinelaFolder() }
+    }
+
+    private fun sentinelaHomeFolder() = LauncherSentinelaHome.folder(appsByComponent, packageName, hiddenApps(), folders.all())
+
+    private fun migrateSentinelaFolder() {
+        if (!active || drawer || organizing || localDrag != null || clockEdit != null || clockDrag != null ||
+            gridPressPoint != null || pendingAppPress != null || appActionsPopup != null || !loaded ||
+            grid.width <= 0 || grid.height <= 0 || favorites.sentinelaMigrationDone()) return
+        if (LauncherSentinelaHome.migrate(favorites, folders, externalWidget, appsByComponent,
+            appearance.desktop, names, grid, adapter, clockSurface, gridColumns)) filterApps()
     }
 
     private fun renderDesktopClock() {
@@ -1685,8 +1718,9 @@ class LauncherActivity : Activity() {
 
     private fun activateGridApp(app: LauncherApp, tile: View?) {
         if (organizing) showAppActions(app, tile) else {
+            val origin = if (drawer) "drawer" else "home"
             if (drawer) showDrawer(false)
-            launchApp(app)
+            launchApp(app, origin)
         }
     }
 
@@ -1770,6 +1804,7 @@ class LauncherActivity : Activity() {
         gestureConsumed = false
         verticalLoopEdge = 0
         clockEditTouch = false
+        if (loaded && !drawer && !favorites.sentinelaMigrationDone()) grid.post { migrateSentinelaFolder() }
     }
 
     private fun routeTouchEvent(event: MotionEvent): Boolean {
@@ -1903,7 +1938,7 @@ class LauncherActivity : Activity() {
             { showDrawer(true) }, ::installDrawerGesture,
             { app, tile ->
                 trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
-                if (organizing) showAppActions(app, tile) else launchApp(app)
+                if (organizing) showAppActions(app, tile) else launchApp(app, "dock")
             }, { app, tile ->
                 if (organizing) beginOrganizationDrag(tile, app, Area.DOCK) else showAppActions(app, tile)
             }, ::chooseDockApp)
@@ -2217,8 +2252,19 @@ class LauncherActivity : Activity() {
         folderDialogs.folderNameDialog(existing, app)
 
     private fun addToFolder(app: LauncherApp) = folderDialogs.addToFolder(app)
-    private fun openFolder(id: String, asGrid: Boolean = true) = folderDialogs.openFolder(id, asGrid)
-    private fun manageFolder(id: String) = folderDialogs.manageFolder(id)
+    private fun openFolder(id: String, asGrid: Boolean = true) {
+        if (id == LauncherDrawerFolderPolicy.SENTINELA_ID) openDrawerFolder(id) else folderDialogs.openFolder(id, asGrid)
+    }
+    private fun manageFolder(id: String) {
+        if (id != LauncherDrawerFolderPolicy.SENTINELA_ID) { folderDialogs.manageFolder(id); return }
+        if (drawer) { openDrawerFolder(id); return }
+        val page = favorites.page()
+        val ui = LauncherSettingsUi(this, design)
+        ui.choices("Sentinela", listOf("Abrir pasta", "Remover da tela inicial"), negative = "Fechar") { choice ->
+            if (choice == 0) openDrawerFolder(id)
+            else if (favorites.page() == page && favorites.remove(folders.marker(id))) filterApps()
+        }
+    }
 
     private fun refreshAppNames() {
         // Anchor the old, unfiltered catalog before replacing its entries (install/rename).
@@ -2474,7 +2520,7 @@ class LauncherActivity : Activity() {
         val actions = arrayOf("Grade, margens, espaçamento e visual da HOME", "Escolher tela inicial padrão", "Abrir configurações do Android", "Abrir Sentinela", "Limpar dock", "Energia do celular", "Atualizações", "Criar pasta", "Widgets e atalhos", "Módulos do Sentinela", "AL Sistemas", "Widgets externos", "Páginas da tela inicial", "Organizar área de trabalho", "Diagnóstico do launcher padrão", "Escolher imagem de papel de parede")
         val groups = listOf(
             "Ícones e aparência" to listOf(24, 27, 25, 20), "Tela inicial" to listOf(0, 30, 12, 13, 7, 15),
-            "Gaveta de aplicativos" to listOf(23, 28, 31), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
+            "Gaveta de aplicativos" to listOf(23, 28, 31, 32), "Dock" to listOf(22, 17, 4), "Gestos e comportamento" to listOf(18), "Widgets" to listOf(8, 11, 16),
             "Sistema e diagnóstico" to listOf(1, 2, 14, 21), "Sentinela e integrações" to listOf(26, 3, 9, 5, 10), "Atualizações e backup" to listOf(6, 19, 29))
         fun dispatch(which: Int) {
             when (which) {
@@ -2521,6 +2567,7 @@ class LauncherActivity : Activity() {
                 29 -> restoreLauncherDefaults()
                 30 -> showHomeExtras()
                 31 -> showHiddenApps()
+                32 -> folderPreferences.showDrawer(this, design) { filterApps() }
                 4 -> {
                     val ui = LauncherSettingsUi(this, design)
                     val dialog = AlertDialog.Builder(ui.context).setTitle("Limpar dock?")
@@ -2531,7 +2578,7 @@ class LauncherActivity : Activity() {
                 }
             }
         }
-        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos", "Configurações gerais do Sentinela", "Reaplicar pacote de ícones", "Lembrar última posição da gaveta", "Restaurar configurações do launcher", "Pesquisa, Play Store e previsão na HOME", "Aplicativos ocultos na gaveta")
+        val allActions = actions.toList() + listOf("Relógio", "Adicionar ao dock", "Gestos da área de trabalho e ações ao deslizar", "Backup e restauração geral", "Tema e cores gerais", "Diagnóstico geral", "Ajustes do dock", "Layout, grade, lista, rolagem, ícones, pesquisa e transições da gaveta", "Pacote de ícones e prévia", "Personalizar nomes dos aplicativos", "Configurações gerais do Sentinela", "Reaplicar pacote de ícones", "Lembrar última posição da gaveta", "Restaurar configurações do launcher", "Pesquisa, Play Store e previsão na HOME", "Aplicativos ocultos na gaveta", "Posição das pastas na gaveta")
         LauncherSettingsMenu.show(this, design, groups, allActions, ::dispatch)
     }
 
@@ -2578,7 +2625,7 @@ class LauncherActivity : Activity() {
     private fun openSentinela() {
         AppDiagnostics.launcherStage("openSentinela")
         LauncherModuleRequest.clear()
-        launchSafely(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "Não foi possível abrir o Sentinela")
+        launchSafely(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), "Não foi possível abrir o Sentinela")
     }
 
     private fun showModules() {
@@ -2592,7 +2639,7 @@ class LauncherActivity : Activity() {
             LauncherModuleCatalog.inGroup(group).forEach { entry ->
                 ui.append(content, ui.navigationRow(entry.symbol, entry.label, entry.description) {
                     dialog.dismiss()
-                    openCatalogEntry(entry)
+                    openCatalogEntry(entry, "module_menu")
                 })
             }
         }
@@ -2600,33 +2647,55 @@ class LauncherActivity : Activity() {
         ui.style(dialog)
     }
 
-    private fun openCatalogEntry(entry: ModuleEntry) {
+    private fun openCatalogEntry(entry: ModuleEntry, origin: String = moduleOrigin()) {
         when (entry) {
-            is ModuleEntry.Flutter -> openModule(entry.module)
-            is ModuleEntry.Native -> when (entry.module) {
-                NativeModule.ENERGY -> showEnergy()
-                NativeModule.AL_SYSTEMS -> syncCenter.show()
+            is ModuleEntry.Flutter -> openModule(entry.module, origin)
+            is ModuleEntry.Native -> {
+                val id = LauncherModuleRequest.nextTraceId()
+                when (entry.module) {
+                    NativeModule.ENERGY -> showEnergy()
+                    NativeModule.AL_SYSTEMS -> syncCenter.show()
+                }
+                val shown = when (entry.module) {
+                    NativeModule.ENERGY -> energyDialog?.dialog?.isShowing == true
+                    NativeModule.AL_SYSTEMS -> syncCenter.isShowing()
+                }
+                AppDiagnostics.event("launcher-module", "native id=$id origin=$origin target=${entry.id} shown=$shown")
             }
         }
     }
 
-    private fun openModule(module: LauncherModule) {
-        if (module == LauncherModule.CLOCK) { showClockDashboard(); return }
+    private fun moduleOrigin() = traceTouchSurface?.name?.lowercase(java.util.Locale.ROOT) ?: if (drawer) "drawer" else "home"
+
+    private fun openModule(module: LauncherModule) = openModule(module, moduleOrigin())
+
+    private fun openModule(module: LauncherModule, origin: String) {
+        if (module == LauncherModule.CLOCK) {
+            val id = LauncherModuleRequest.nextTraceId()
+            showClockDashboard()
+            AppDiagnostics.event("launcher-module", "native id=$id origin=$origin target=clock shown=${clockDialog?.dialog?.isShowing == true}")
+            return
+        }
+        if (!active || isFinishing || isDestroyed) { trace(TraceEvent.OPEN_INACTIVE); return }
         AppDiagnostics.launcherStage("openModule")
-        LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime())
+        val token = LauncherModuleRequest.offer(module, SystemClock.elapsedRealtime(), origin)
+        AppDiagnostics.event("launcher-module", "request id=$token origin=$origin target=${module.id}")
         runCatching {
-            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            AppDiagnostics.event("launcher-module", "dispatched id=$token origin=$origin target=${module.id}")
         }.onFailure {
-            LauncherModuleRequest.clear()
+            LauncherModuleRequest.cancel(token)
+            AppDiagnostics.launcherFailure("moduleDispatch:$token:${module.id}", it)
             Toast.makeText(this, "Não foi possível abrir ${module.label}", Toast.LENGTH_SHORT).show()
         }
     }
-    private fun launchApp(app: LauncherApp) {
+    private fun launchApp(app: LauncherApp, origin: String = moduleOrigin()) {
         if (app.folder != null) return
+        if (active && !isFinishing && !isDestroyed) folderPreferences.record(app.component.flattenToString())
         AppDiagnostics.launcherStage("launchApp")
         trace(TraceEvent.OPEN_REQUEST)
         if (app.module != null || app.component.packageName == packageName) trace(TraceEvent.OPEN_INTERNAL)
-        app.module?.let { openCatalogEntry(it); return }
+        app.module?.let { openCatalogEntry(it, origin); return }
         if (app.component == ComponentName(this, LauncherActivity::class.java)) showLauncherSettings()
         else if (app.component == ComponentName(this, MainActivity::class.java)) openSentinela()
         else launchExternalApp(app)

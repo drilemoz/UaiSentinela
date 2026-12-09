@@ -33,5 +33,5 @@ class Clock514(unittest.TestCase):
         self.assertIn('release -> Press.MENU',(L/'LauncherWorkspaceInteraction.kt').read_text())
     def test_catalog_and_launch_guard(self):
         a=(L/'LauncherActivity.kt').read_text()
-        for marker in ('if (gridPressPoint != null || pendingAppPress != null || localDrag != null)','handler.postDelayed({ publish() }, 120L)','if (contextPopup.deferCatalog { publish() }) return','setOnDismissListener {','Organizar e arrastar','externalLaunchGate.begin(app.component, now)','if (drawer) showDrawer(false)\n            launchApp(app)'):
+        for marker in ('if (gridPressPoint != null || pendingAppPress != null || localDrag != null)','handler.postDelayed({ publish() }, 120L)','if (contextPopup.deferCatalog { publish() }) return','setOnDismissListener {','Organizar e arrastar','externalLaunchGate.begin(app.component, now)','if (drawer) showDrawer(false)\n            launchApp(app, origin)'):
             self.assertIn(marker,a)

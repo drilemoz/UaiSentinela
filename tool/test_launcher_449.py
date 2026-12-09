@@ -10,7 +10,7 @@ class Launcher449(unittest.TestCase):
         source=(ROOT/'lib/app/app.dart').read_text().split('Future<void> _checkModuleRequest() async {')[1].split('Future<void> _acknowledgeModule')[0]
         self.assertLess(source.index('onboardingCompleted()'),source.index("('peek')"))
         self.assertIn("('peek');\n      if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)",source)
-        self.assertLess(source.index('navigator.push<void>(route)'),source.rindex('await _acknowledgeModule(token)'))
+        self.assertLess(source.index('navigator.push<void>(route)'),source.rindex("await _acknowledgeModule(token, 'pushed')"))
         self.assertNotIn("('take')",source)
     def test_receipt_native(self):
         source=(ROOT/'tool/android/launcher_home/LauncherModuleRequest.kt').read_text()

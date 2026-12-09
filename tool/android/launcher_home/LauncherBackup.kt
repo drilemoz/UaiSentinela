@@ -82,6 +82,7 @@ internal class LauncherBackupStore(private val context: Context) {
                         }
                     }
                     key == "dock" -> components(JSONArray(value), LauncherDock.MAX_DOCK)
+                    key.startsWith("folder_order:") -> Unit // Scalar validated by the backup policy.
                     else -> components(JSONArray(value), LauncherFavorites.MAX_FAVORITES, key.endsWith("_cells_v1"))
                 }
                 if (section == "launcher_widgets") {
@@ -94,7 +95,7 @@ internal class LauncherBackupStore(private val context: Context) {
         val folderRecords = JSONArray(home.optString("folders", "[]"))
         val folderTokens = (0 until folderRecords.length()).map { index ->
             LauncherWorkspaceFolderPolicy.token(folderRecords.getJSONObject(index).getString("id"))
-        }.toSet()
+        }.toSet() + LauncherWorkspaceFolderPolicy.token(LauncherDrawerFolderPolicy.SENTINELA_ID)
         val occupiedFolderTokens = mutableSetOf<String>()
         val count = home.optInt("page_count", 1)
         require(home.optInt("selected_page", 0) in 0 until count)

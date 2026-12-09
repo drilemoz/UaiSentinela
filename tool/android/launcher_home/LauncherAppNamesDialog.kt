@@ -35,39 +35,38 @@ internal object LauncherAppNamesDialog {
     }
 
     fun showItems(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, folderGrid: Boolean = false, expandedFolder: Boolean = false, onSelect: (Item) -> Unit) {
-        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress, backgroundOpacity, originalIcons, folderGrid, expandedFolder) { selected ->
+                  extraLabel: String? = null, extraAction: (() -> Unit)? = null, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, folderGrid: Boolean = false, expandedFolder: Boolean = false, folderSurface: Boolean = expandedFolder, onSelect: (Item) -> Unit) {
+        showPicker(activity, design, rows, title, null, extraLabel, extraAction, onLongPress, backgroundOpacity, originalIcons, folderGrid, expandedFolder, folderSurface) { selected ->
             selected.firstOrNull()?.let(onSelect)
         }
     }
 
     private fun showPicker(activity: Activity, design: LauncherDesign, rows: List<Item>, title: String,
-                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, folderGrid: Boolean = false, expandedFolder: Boolean = false, onConfirm: (List<Item>) -> Unit) {
-        require(!expandedFolder || (folderGrid && capacity == null))
+                           capacity: Int?, extraLabel: String?, extraAction: (() -> Unit)?, onLongPress: ((Item) -> Unit)? = null, backgroundOpacity: Int = 100, originalIcons: Boolean = false, folderGrid: Boolean = false, expandedFolder: Boolean = false, folderSurface: Boolean = expandedFolder, onConfirm: (List<Item>) -> Unit) {
+        require(!folderSurface || capacity == null)
         val ui = LauncherSettingsUi(activity, design)
         lateinit var dialog: Dialog
         val root = ui.column().apply {
             setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)); isFocusableInTouchMode = true
         }
-        if (expandedFolder) {
+        if (folderSurface) {
             root.setBackgroundColor(android.graphics.Color.WHITE)
             LauncherExpandedFolder.header(ui, root, title, extraAction?.let { action -> { dialog.dismiss(); action() } }) { dialog.dismiss() }
         }
-        val search = ui.searchField("Buscar aplicativo")
-        if (expandedFolder) ui.append(root, search, 12) else root.addView(search)
+        val search = if (folderSurface) null else ui.searchField("Buscar aplicativo").also { root.addView(it) }
         val count = ui.label("", 13f, true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         root.addView(count)
-        val iconSize = if (expandedFolder) 64 else 40
+        val iconSize = if (folderSurface && folderGrid) 64 else 40
         val loader = LauncherIcons(activity, ui.dp(iconSize).coerceIn(1, LauncherIconRasterPolicy.MAX_PIXELS), LauncherAppearance.read(activity).iconPack, individual = !originalIcons, budgetLimit = LauncherMemoryPolicy.PICKER_BUDGET)
         val collator = java.text.Collator.getInstance()
-        val sorted = if (folderGrid) rows else rows.sortedWith { a, b -> collator.compare(a.label, b.label) }
+        val sorted = if (folderGrid || folderSurface) rows else rows.sortedWith { a, b -> collator.compare(a.label, b.label) }
         val indexed = LauncherDrawerPolicy.index(sorted, { it.label }, { "" })
         var items = sorted
         val selected = linkedMapOf<String, Item>()
-        val folderColumns = LauncherFolderPolicy.columns((activity.resources.configuration.screenWidthDp * (if (expandedFolder) 0.92f else 0.82f)).toInt())
+        val folderColumns = LauncherFolderPolicy.columns((activity.resources.configuration.screenWidthDp * (if (folderSurface) 0.88f else 0.82f)).toInt())
         val list: AbsListView = if (folderGrid) GridView(ui.context).apply {
             numColumns = folderColumns
-            horizontalSpacing = ui.dp(4); verticalSpacing = ui.dp(if (expandedFolder) 12 else 4)
+            horizontalSpacing = ui.dp(4); verticalSpacing = ui.dp(if (folderSurface) 12 else 4)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             gravity = Gravity.CENTER
         } else ListView(ui.context).apply { divider = null }
@@ -78,9 +77,9 @@ internal object LauncherAppNamesDialog {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
                 if (folderGrid) {
                     val cell = convertView as? LinearLayout ?: ui.column().apply {
-                        gravity = Gravity.CENTER; minimumHeight = ui.dp(if (expandedFolder) 110 else 80)
+                        gravity = Gravity.CENTER; minimumHeight = ui.dp(if (folderSurface) 110 else 80)
                         setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6))
-                        background = design.interactive(ui.context, if (expandedFolder) design.surface else design.raised, 12, false)
+                        background = design.interactive(ui.context, if (folderSurface) android.graphics.Color.WHITE else design.raised, 12, false)
                         addView(ImageView(ui.context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(ui.dp(iconSize), ui.dp(iconSize)))
                         addView(ui.label("", 12f).apply {
                             gravity = Gravity.CENTER; maxLines = 2; minLines = 2
@@ -119,7 +118,7 @@ internal object LauncherAppNamesDialog {
         }
         list.adapter = adapter
         val limit = (activity.resources.displayMetrics.heightPixels * 0.42f).toInt().coerceAtLeast(ui.dp(120))
-        val height = if (folderGrid) {
+        val height = if (folderSurface && folderGrid) ui.dp(LauncherFolderPreferencesPolicy.popupHeightDp(rows.size, folderColumns, activity.resources.configuration.screenHeightDp)) else if (folderGrid) {
             val columns = folderColumns
             minOf(limit, ui.dp(((rows.size + columns - 1) / columns).coerceAtLeast(1) * 96))
         } else limit
@@ -129,11 +128,11 @@ internal object LauncherAppNamesDialog {
             count.text = if (capacity == null) found else "$found · ${selected.size}/$capacity selecionados"
         }
         fun filter() {
-            val query = LauncherDrawerPolicy.normalize(search.text.toString())
+            val query = LauncherDrawerPolicy.normalize(search?.text?.toString().orEmpty())
             items = LauncherDrawerPolicy.filter(indexed, query)
             refreshCount(); adapter.notifyDataSetChanged(); list.setSelection(0)
         }
-        search.addTextChangedListener(object : TextWatcher {
+        search?.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = filter()
             override fun afterTextChanged(s: Editable?) = Unit
@@ -142,7 +141,7 @@ internal object LauncherAppNamesDialog {
             .setNegativeButton(if (capacity == null) "Fechar" else "Cancelar", null)
         if (capacity != null) builder.setPositiveButton("Adicionar") { _, _ -> onConfirm(selected.values.toList()) }
         if (extraLabel != null && extraAction != null) builder.setNeutralButton(extraLabel) { _, _ -> extraAction() }
-        dialog = if (expandedFolder) LauncherExpandedFolder.dialog(activity, root) else builder.create()
+        dialog = if (folderSurface) LauncherExpandedFolder.dialog(activity, root, expandedFolder) else builder.create()
         list.setOnItemClickListener { _, _, position, _ ->
             val row = items.getOrNull(position) ?: return@setOnItemClickListener
             if (capacity == null) { dialog.dismiss(); onConfirm(listOf(row)) }
@@ -163,7 +162,7 @@ internal object LauncherAppNamesDialog {
         filter(); root.requestFocus()
         try {
             dialog.show()
-            if (expandedFolder) LauncherExpandedFolder.expand(dialog) else ui.style(dialog as AlertDialog, backgroundOpacity)
+            if (expandedFolder) LauncherExpandedFolder.expand(dialog) else if (folderSurface) LauncherExpandedFolder.popup(dialog, activity) else ui.style(dialog as AlertDialog, backgroundOpacity)
             if (folderGrid && android.animation.ValueAnimator.areAnimatorsEnabled()) {
                 // Native dialog remains immediately usable; only its content is animated.
                 root.alpha = 0.8f

@@ -9,7 +9,7 @@ class SharedComponents478(unittest.TestCase):
         ui = (L/'LauncherSettingsUi.kt').read_text()
         for token in ('PRIMARY, SECONDARY, TERTIARY', 'fun helpButton(', 'fun helpRow(', 'fun status(', 'fun radio(', 'state_enabled'):
             self.assertIn(token, ui)
-        self.assertIn('ui.helpButton(', (L/'LauncherSettingsMenu.kt').read_text())
+        self.assertIn('LauncherHeaderIcons.Kind.HELP', (L/'LauncherSettingsMenu.kt').read_text())
         self.assertIn('ui.radio(option.label, index + 1)', (L/'LauncherGestureSettings.kt').read_text())
         self.assertIn('ActionStyle.PRIMARY', (L/'LauncherActivity.kt').read_text())
     def test_field_reuse(self):

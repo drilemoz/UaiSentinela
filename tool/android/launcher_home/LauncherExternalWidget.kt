@@ -122,6 +122,14 @@ internal class LauncherExternalWidget(private val activity: Activity, private va
         // Before a new frame, prevent a stale overlay from covering another cell.
         scheduleGrid()
     }
+    /** Reserve configured widget cells, including providers that are temporarily unavailable. */
+    fun migrationReservedSlots(index: Int, count: Int): Set<Int> {
+        if (!journalReadable) return (0 until LauncherWidgetGridPolicy.SLOTS).toSet()
+        return state.widgets.filter { Policy.visible(it, index, count) }.flatMap { record ->
+            val cell = record.cell ?: return@flatMap emptySet<Int>()
+            LauncherWidgetGridPolicy.slots(cell, cell.columns) ?: (0 until LauncherWidgetGridPolicy.SLOTS).toSet()
+        }.toSet()
+    }
     fun hasVisibleWidgets() = !drawer && state.widgets.any { Policy.visible(it, page, pageCount) }
     fun refreshGrid() { cancelGridEdit(); gridRejected.clear(); applyPageVisibility() }
     fun cancelGridEdit(): Boolean {

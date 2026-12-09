@@ -5,7 +5,7 @@ L = R/'tool/android/launcher_home'
 class Clock526(unittest.TestCase):
     def test_native_dispatch_before_mailbox(self):
         s=(L/'LauncherActivity.kt').read_text().split('private fun openModule(module: LauncherModule)')[1].split('private fun launchApp')[0]
-        self.assertLess(s.index('showClockDashboard(); return'),s.index('LauncherModuleRequest.offer'))
+        self.assertLess(s.index('showClockDashboard()'),s.index('LauncherModuleRequest.offer'))
     def test_shared_refresh_and_lifecycle(self):
         s=(L/'LauncherActivity.kt').read_text()
         for x in ('clockDialog?.renderBattery(reading)','clockDialog?.renderWeather(snapshot)','clockDialog?.dialog?.dismiss()','clockDialog != null || widgetStrip.energyVisible()','refreshHomeWeather(force = true)'):

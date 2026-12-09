@@ -29,7 +29,7 @@ internal object LauncherUpdateClient {
         select(JSONArray(releases()), installed, abis)
 
     private fun fetchReleaseBody(): String {
-        val c = connection(URI("https://api.github.com/repos/${policy.repository}/releases?per_page=20"))
+        val c = connection(URI("https://api.github.com/repos/${policy.repository}/releases?per_page=40"))
         try {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             if (c.responseCode != 200) error("GitHub respondeu HTTP ${c.responseCode}")
@@ -50,7 +50,7 @@ internal object LauncherUpdateClient {
         var chosen: LauncherRelease? = null
         for (i in 0 until minOf(entries.length(), 40)) {
             val entry = entries.optJSONObject(i) ?: continue
-            if (entry.optBoolean("draft")) continue
+            if (entry.optBoolean("draft") || entry.optBoolean("prerelease")) continue
             val tag = entry.optString("tag_name")
             val version = policy.version(tag) ?: continue
             if (!version.newerThan(installed) || version.build <= (chosen?.version?.build ?: 0)) continue
@@ -70,7 +70,7 @@ internal object LauncherUpdateClient {
                 }
                 if (asset != null) break
             }
-            chosen = LauncherRelease(version, tag, entry.optString("body").take(1800), asset)
+            chosen = LauncherRelease(version, tag, (entry.opt("body") as? String).orEmpty().take(16000), asset)
         }
         return chosen
     }

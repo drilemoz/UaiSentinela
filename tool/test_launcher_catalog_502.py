@@ -23,7 +23,7 @@ class Catalog502(unittest.TestCase):
         activity = (L/'LauncherActivity.kt').read_text()
         self.assertIn('LauncherModuleCatalog.inGroup(group)', activity)
         self.assertIn('entry.symbol, entry.label, entry.description', activity)
-        self.assertIn('is ModuleEntry.Flutter -> openModule(entry.module)', activity)
+        self.assertIn('is ModuleEntry.Flutter -> openModule(entry.module, origin)', activity)
         self.assertIn('NativeModule.ENERGY -> showEnergy()', activity)
         self.assertIn('NativeModule.AL_SYSTEMS -> syncCenter.show()', activity)
         routes = (ROOT/'lib/app/launcher_module_routes.dart').read_text()

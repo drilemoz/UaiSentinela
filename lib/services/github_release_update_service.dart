@@ -32,6 +32,19 @@ class UaiSentinelaGitHubRelease {
   final String notes;
   final String? sha256Digest;
 
+  String get notesDisplay => notes
+      .replaceAllMapped(RegExp(r'\[([^\]\n]+)\]\((https?://[^)\n]+)\)'), (match) => '${match[1]} — ${match[2]}')
+      .replaceAll(RegExp(r'^#{1,6}\s+', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*[-*] ', multiLine: true), '• ')
+      .replaceAll('**', '');
+
+  String get notesSummary {
+    final lines = notes.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty && !line.startsWith('#') && !line.startsWith('---')).take(2);
+    final excerpt = lines.join('\n').replaceAll('**', '');
+    if (excerpt.isEmpty) return notes.trim().isEmpty ? 'Sem descrição publicada.' : 'Descrição disponível ao expandir.';
+    return excerpt.length > 240 ? '${excerpt.substring(0, 240)}…' : excerpt;
+  }
+
   String get architecture {
     for (final abi in UaiSentinelaGitHubReleasePolicy.supportedReleaseAbis) {
       if (assetName.endsWith('-$abi.apk')) return abi;
@@ -64,6 +77,17 @@ class UaiSentinelaGitHubReleasePolicy {
 
   /// Ignora rascunhos, ativos sem upload finalizado, ABIs incompatíveis e
   /// versões antigas. Não confia em URLs retornadas por terceiros.
+  static List<UaiSentinelaGitHubRelease> history(String body, {List<String> supportedAbis = const []}) {
+    final entries = jsonDecode(body);
+    if (entries is! List) throw const FormatException('Resposta inválida do GitHub');
+    final byBuild = <int, UaiSentinelaGitHubRelease>{};
+    for (final entry in entries.take(40)) {
+      final release = newest(jsonEncode([entry]), installedVersion: '0.0.0', installedBuild: 0, supportedAbis: supportedAbis);
+      if (release != null) byBuild.putIfAbsent(release.build, () => release);
+    }
+    return byBuild.values.toList()..sort((a, b) => b.build.compareTo(a.build));
+  }
+
   static UaiSentinelaGitHubRelease? newest(
     String body, {
     String installedVersion = AppMetadata.version,
@@ -75,14 +99,14 @@ class UaiSentinelaGitHubReleasePolicy {
       return null;
     }
     final decoded = jsonDecode(body);
-    if (decoded is! List) return null;
+    if (decoded is! List) throw const FormatException('Resposta inválida do GitHub');
     final preferredAbis = <String>{
       ...supportedAbis.where(supportedReleaseAbis.contains),
       'universal',
     };
     UaiSentinelaGitHubRelease? chosen;
     for (final entry in decoded.take(40)) {
-      if (entry is! Map || entry['draft'] == true) continue;
+      if (entry is! Map || entry['draft'] == true || entry['prerelease'] == true) continue;
       final tag = entry['tag_name'];
       if (tag is! String) continue;
       final match = _tag.firstMatch(tag);
@@ -161,7 +185,7 @@ class UaiSentinelaGitHubReleasePolicy {
       }
       final notes = entry['body'] is String
           ? (entry['body'] as String).substring(
-              0, math.min(1800, (entry['body'] as String).length))
+              0, math.min(16000, (entry['body'] as String).length))
           : '';
       final release = UaiSentinelaGitHubRelease(
         version: version,
@@ -200,6 +224,58 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
   DateTime? _lastAutomaticCheck;
   bool get changingDownload => _changingDownload;
   bool wifiOnly = true;
+  bool autoDownload = false;
+  bool preferencesLoaded = false;
+  List<UaiSentinelaGitHubRelease> history = const [];
+  DateTime? checkedAt;
+  String? historyError;
+
+  Future<void> loadPreferences() async {
+    try {
+      final data = await _native.invokeMapMethod<String, dynamic>('autoPreferences');
+      if (data != null) {
+        autoDownload = data['enabled'] == true;
+        wifiOnly = data['wifiOnly'] != false;
+        preferencesLoaded = true;
+      }
+    } on PlatformException catch (error) {
+      downloadError = error.message;
+    } on MissingPluginException {
+      preferencesLoaded = false;
+    }
+    notifyListeners();
+  }
+
+  Future<void> setAutomatic(bool enabled, {bool? wifi}) async {
+    if (_changingDownload || !preferencesLoaded) return;
+    _changingDownload = true;
+    notifyListeners();
+    try {
+      final data = await _native.invokeMapMethod<String, dynamic>('setAutoPreferences', {'enabled': enabled, 'wifiOnly': wifi ?? wifiOnly});
+      if (data == null) throw const FormatException('Preferências indisponíveis');
+      autoDownload = data['enabled'] == true;
+      wifiOnly = data['wifiOnly'] != false;
+      downloadError = null;
+    } catch (error) {
+      downloadError = error is PlatformException ? error.message : 'Não foi possível salvar preferências.';
+    } finally {
+      _changingDownload = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadHistory() async {
+    try {
+      final body = await _native.invokeMethod<String>('releaseBody', {'force': false});
+      if (body == null) throw const FormatException('Resposta vazia do GitHub');
+      history = UaiSentinelaGitHubReleasePolicy.history(body, supportedAbis: await _readSupportedAbis());
+      historyError = null;
+      checkedAt = DateTime.now();
+    } catch (error) {
+      historyError = _errorMessage(error);
+    }
+    notifyListeners();
+  }
   String downloadState = 'none';
   String? downloadMessage;
   Future<void>? _refreshFuture;
@@ -249,10 +325,14 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
     try {
       final body = await _native.invokeMethod<String>('releaseBody', {'force': force});
       if (body == null) throw const FormatException('Resposta vazia do GitHub');
+      final abis = await _readSupportedAbis();
       final release = UaiSentinelaGitHubReleasePolicy.newest(
         body,
-        supportedAbis: await _readSupportedAbis(),
+        supportedAbis: abis,
       );
+      history = UaiSentinelaGitHubReleasePolicy.history(body, supportedAbis: abis);
+      historyError = null;
+      checkedAt = DateTime.now();
       latest = release;
       downloadState = 'none';
       downloadMessage = null;
@@ -262,6 +342,7 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
     } catch (error) {
       status = UaiSentinelaUpdateStatus.error;
       message = _errorMessage(error);
+      historyError = message;
     } finally {
       notifyListeners();
     }
@@ -282,13 +363,13 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
     if (error is TimeoutException) return 'O GitHub demorou para responder. Tente novamente.';
     if (error is HandshakeException) return 'Falha de certificado/SSL ao acessar o GitHub.';
     if (error is HttpException) return error.message;
+    if (error is PlatformException && error.message != null) return error.message!;
     return 'Não foi possível consultar as atualizações. Verifique sua conexão.';
   }
 
   void setWifiOnly(bool value) {
     if (downloading || _changingDownload || readyToInstall) return;
-    wifiOnly = value;
-    notifyListeners();
+    unawaited(setAutomatic(autoDownload, wifi: value));
   }
 
   void _applyDownload(Map<String, dynamic> data) {
@@ -318,7 +399,6 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
       sha256Digest: data['sha256'] as String,
     );
     status = UaiSentinelaUpdateStatus.available;
-    wifiOnly = data['wifiOnly'] == true;
     totalBytes = data['size'] as int;
     final bytes = data['bytes'] as int? ?? 0;
     final now = DateTime.now();
@@ -433,6 +513,18 @@ class UaiSentinelaGitHubUpdateService extends ChangeNotifier {
       return 'Não foi possível abrir o instalador Android.';
     } finally {
       _changingDownload = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> openRelease(String tag) async {
+    try {
+      await _native.invokeMethod<void>('openRelease', {'tag': tag});
+    } on PlatformException catch (error) {
+      downloadError = error.message;
+      notifyListeners();
+    } on MissingPluginException {
+      downloadError = 'Navegador indisponível.';
       notifyListeners();
     }
   }

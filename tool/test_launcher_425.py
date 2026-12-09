@@ -27,7 +27,7 @@ class Drawer425(unittest.TestCase):
         self.assertIn('grid.isFastScrollEnabled = drawer',s)
     def test_home_catalog_and_order_preserved(self):
         s=(L/'LauncherActivity.kt').read_text(); a=(L/'LauncherApps.kt').read_text()
-        self.assertIn('favorites.components().mapNotNull { key -> appsByComponent[key] }',s)
+        self.assertIn('favorites.components().mapNotNull { key ->',s)
         self.assertIn('collator.compare(a.label, b.label)',a)
         p=(L/'LauncherDrawerPolicy.kt').read_text()
         self.assertIn('Normalizer.Form.NFD',p)

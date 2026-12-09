@@ -11,7 +11,7 @@ class Refactor557(unittest.TestCase):
         self.assertNotIn('getSharedPreferences',d)
     def test_compact_header(self):
         s=(L/'LauncherSettingsMenu.kt').read_text()
-        for x in ('← Voltar','ic_menu_search','header.addView(searchToggle','header.addView(close','close.setOnClickListener { dialog.dismiss() }','searchRow.visibility = View.VISIBLE','searchRow.visibility = View.GONE','ui.dp(48)'):
+        for x in ('LauncherHeaderIcons.Kind.BACK','LauncherHeaderIcons.Kind.SEARCH','header.addView(searchToggle','header.addView(close','close.setOnClickListener { dialog.dismiss() }','searchRow.visibility = View.VISIBLE','searchRow.visibility = View.GONE','ui.dp(48)'):
             self.assertIn(x,s)
         self.assertNotIn('setNegativeButton("Fechar"',s)
     def test_icon_retry_is_bounded_and_bound_to_view(self):

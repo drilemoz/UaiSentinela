@@ -1,4 +1,25 @@
-# Arquitetura — Uai Sentinela 1.0.575+575
+# Arquitetura — Uai Sentinela 1.0.581+581
+
+## 1.0.581+581 — Central de atualizações e download opcional (580–581)
+
+- Central de atualizações com versão instalada e disponível, progresso, histórico de releases reais e acesso à descrição oficial.
+- Download automático opcional, desligado por padrão, com agendamento persistente do Android, rede e espaço verificados e instalação manual.
+
+[Notas](RELEASE-1.0.581.md) · [Validação](VALIDATION-1.0.581.md)
+
+## 1.0.579+579 — Cabeçalhos e preferências de pastas (578–579)
+
+- Cabeçalhos do launcher com ícones vetoriais de 48 dp de área de toque, pesquisa recolhida e controles à direita.
+- Pastas com fundo branco, grade de 64 dp, abertura em tela inteira ou popup, ordenação persistente e posição configurável na gaveta.
+
+[Notas](RELEASE-1.0.579.md) · [Validação](VALIDATION-1.0.579.md)
+
+## 1.0.577+577 — Pasta Sentinela e abertura dos módulos (576–577)
+
+- Pasta automática Sentinela na HOME, compartilhando o catálogo da gaveta sem substituir atalhos e widgets.
+- Abertura dos módulos com tarefa Flutter separada e diagnóstico correlacionado de despacho e navegação; validação física pendente.
+
+[Notas](RELEASE-1.0.577.md) · [Validação](VALIDATION-1.0.577.md)
 
 ## 1.0.575+575 — Reconhecimento físico e consistência de gestos (etapas 574–575)
 

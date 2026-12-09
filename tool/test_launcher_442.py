@@ -11,7 +11,7 @@ class Launcher442(unittest.TestCase):
         activity = (L/'LauncherActivity.kt').read_text()
         self.assertIn('6 -> openModule(LauncherModule.UPDATES)', activity)
         self.assertIn('{ openModule(LauncherModule.UPDATES) }', activity)
-        self.assertIn('is ModuleEntry.Flutter -> openModule(entry.module)', activity)
+        self.assertIn('is ModuleEntry.Flutter -> openModule(entry.module, origin)', activity)
         self.assertNotIn('updates.show()', activity)
         self.assertNotIn('Atualizações locais (HOME)', activity)
         self.assertIn('HomeShortcut.UPDATES -> onUpdates()', (L/'LauncherWidgetStrip.kt').read_text())

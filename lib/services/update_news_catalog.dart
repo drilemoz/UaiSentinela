@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.575', build: 575);
+      AppBuildVersion(version: '1.0.581', build: 581);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.575', build: 575),
+      version: AppBuildVersion(version: '1.0.581', build: 581),
       changes: <String>[
-        'Reconhecimento dos toques físicos extraído para um controlador independente.',
-        'Limpeza de estados e temporizadores ao finalizar gestos; cancelamento unificado de pressionamentos na HOME e na gaveta.',
+        'Central de atualizações com versão instalada e disponível, progresso, histórico de releases reais e acesso à descrição oficial.',
+        'Download automático opcional, desligado por padrão, com agendamento persistente do Android, rede e espaço verificados e instalação manual.',
       ],
     ),
   ]);

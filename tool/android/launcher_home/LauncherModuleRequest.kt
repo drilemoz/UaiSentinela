@@ -79,13 +79,26 @@ internal object LauncherModuleCatalog {
 internal object LauncherModuleRequest {
     const val CHANNEL = "uaisentinela/launcher_modules"
     private const val TTL_MS = 120_000L
-    private data class Request(val module: LauncherModule, val created: Long, val token: String)
+    private data class Request(val module: LauncherModule, val created: Long, val token: String, val origin: String)
     private var pending: Request? = null
     private var sequence = 0L
 
-    @Synchronized fun offer(module: LauncherModule, now: Long) {
-        pending = Request(module, now, (++sequence).toString())
+    @Synchronized fun nextTraceId(): String = (++sequence).toString()
+
+    @Synchronized fun offer(module: LauncherModule, now: Long, origin: String = "home"): String {
+        val token = nextTraceId()
+        pending = Request(module, now, token, origin)
+        return token
     }
+
+    @Synchronized fun cancel(token: String): Boolean {
+        if (pending?.token != token) return false
+        pending = null
+        return true
+    }
+
+    /** A rejected policy request is terminal, but is never recorded as a successful navigation. */
+    fun validOutcome(value: String?) = value in setOf("pushed", "current", "covered", "blocked", "invalid")
 
     private fun valid(now: Long): Request? {
         val request = pending ?: return null
@@ -97,7 +110,7 @@ internal object LauncherModuleRequest {
     }
 
     @Synchronized fun peek(now: Long): Map<String, String>? = valid(now)?.let {
-        mapOf("id" to it.module.id, "token" to it.token)
+        mapOf("id" to it.module.id, "token" to it.token, "origin" to it.origin)
     }
 
     @Synchronized fun acknowledge(token: String, now: Long): Boolean {

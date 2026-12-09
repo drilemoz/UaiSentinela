@@ -190,4 +190,21 @@ void main() {
     expect(found?.hasDownloadableApk, isFalse);
   });
 
+  test('histórico ordena builds reais, ignora drafts e prereleases, preserva ausência de notas', () {
+    final items = UaiSentinelaGitHubReleasePolicy.history(jsonEncode([
+      {...release(tag: 'v1.0.580+580'), 'body': 'Correção intermediária'},
+      {...release(tag: 'v1.0.581+581'), 'body': null},
+      {...release(tag: 'v1.0.582+582'), 'prerelease': true},
+      release(tag: 'v1.0.583+583', draft: true),
+    ]));
+    expect(items.map((item) => item.build), [581, 580]);
+    expect(items.first.notes, isEmpty);
+    expect(items.first.notesSummary, 'Sem descrição publicada.');
+    expect(items.last.notesSummary, 'Correção intermediária');
+  });
+
+  test('resposta de erro JSON não indica aplicativo atualizado', () {
+    expect(() => UaiSentinelaGitHubReleasePolicy.newest('{"message":"rate limited"}'), throwsFormatException);
+  });
+
 }

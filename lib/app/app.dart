@@ -48,6 +48,8 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
   bool _checkingModule = false;
   bool _moduleCheckAgain = false;
   final _moduleNavigation = LauncherModuleNavigation();
+  String? _handledModuleToken;
+  String? _handledModuleOutcome;
 
   void _enableModuleRequests() {
     _moduleReady = true;
@@ -80,6 +82,17 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
       if (id == null || token == null || navigator == null) {
         return;
       }
+      if (_handledModuleToken == token && _handledModuleOutcome != null) {
+        await _acknowledgeModule(token, _handledModuleOutcome!);
+        return;
+      }
+      final current = await _moduleChannel.invokeMethod<bool>(
+        'isCurrent', <String, String>{'token': token},
+      );
+      if (!mounted || !navigator.mounted || current != true ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
       final screen = launcherModuleScreen(id);
       // Do not bypass role selection, monitor mode or transmitter isolation.
       if (!completed || screen == null ||
@@ -90,7 +103,7 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
             const SnackBar(content: Text('Atalhos dos módulos disponíveis no modo normal.')),
           );
         }
-        await _acknowledgeModule(token);
+        await _acknowledgeModule(token, screen == null ? 'invalid' : 'blocked');
         return;
       }
       final name = launcherModuleRouteName(id);
@@ -101,14 +114,17 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
             const SnackBar(content: Text('Módulo já aberto. Use Voltar para retornar sem perder alterações.')),
           );
         }
-        await _acknowledgeModule(token);
+        await _acknowledgeModule(token, presence == ModuleRoutePresence.current ? 'current' : 'covered');
         return;
       }
       final route = sharedScreenRoute(screen);
       // Keep the existing stack, including any unsaved editor state.
       unawaited(navigator.push<void>(route));
       // A newer shortcut must survive acknowledgement of this one.
-      await _acknowledgeModule(token);
+      // The observer must have accepted the route, not just the platform intent.
+      if (_moduleNavigation.presence(name) != ModuleRoutePresence.absent) {
+        await _acknowledgeModule(token, 'pushed');
+      }
     } on MissingPluginException {
       // Non-Android platforms and tests have no launcher bridge.
     } on PlatformException {
@@ -122,8 +138,11 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
     }
   }
 
-  Future<void> _acknowledgeModule(String token) async {
-    await _moduleChannel.invokeMethod<bool>('acknowledge', <String, String>{'token': token});
+  Future<void> _acknowledgeModule(String token, String outcome) async {
+    // Retain the receipt locally if a channel failure follows a successful push.
+    _handledModuleToken = token;
+    _handledModuleOutcome = outcome;
+    await _moduleChannel.invokeMethod<bool>('acknowledge', <String, String>{'token': token, 'outcome': outcome});
   }
 
   @override
@@ -173,7 +192,7 @@ class _UaiSentinelaAppState extends State<UaiSentinelaApp> with WidgetsBindingOb
               : 'Atualização disponível: ${release.version}+${release.build}'),
           content: Text(service.readyToInstall
               ? 'O APK foi validado. Abra a central de atualizações para confirmar a instalação.'
-              : 'Há uma nova versão do Uai Sentinela no GitHub. O download e a instalação só acontecem com sua autorização.'),
+              : 'Há uma nova versão do Uai Sentinela no GitHub. O download automático depende da sua preferência; a instalação exige sua autorização.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),

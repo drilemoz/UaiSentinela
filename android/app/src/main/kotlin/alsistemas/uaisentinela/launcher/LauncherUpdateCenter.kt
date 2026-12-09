@@ -25,6 +25,8 @@ internal class LauncherUpdateCenter(private val activity: Activity) {
         lastAutomaticCheck = now
         busy = true
         worker.execute {
+            runCatching { UpdateSchedule.ensureScheduled(activity.applicationContext) }
+                .onFailure { AppDiagnostics.launcherFailure("updateSchedule", it) }
             val outcome = runCatching {
                 @Suppress("DEPRECATION")
                 val info = activity.packageManager.getPackageInfo(activity.packageName, 0)

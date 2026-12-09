@@ -6,7 +6,7 @@ L=R/'tool/android/launcher_home'
 class DrawerSettings472(unittest.TestCase):
     def test_dedicated_route_and_shortcut(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for token in ('"Gaveta de aplicativos" to listOf(23, 28, 31)', '23 -> showDrawerSettings()', 'desktopButton("⚙", "Configurações da gaveta") { showDrawerSettings() }', 'drawerSettingsButton.visibility = if (drawer) View.VISIBLE else View.GONE', 'LauncherAppearanceScope.Scope.DRAWER'):
+        for token in ('"Gaveta de aplicativos" to listOf(23, 28, 31, 32)', '23 -> showDrawerSettings()', 'LauncherHeaderIcons.button(this, design, LauncherHeaderIcons.Kind.SETTINGS, "Configurações da gaveta") { showDrawerSettings() }', 'drawerSettingsButton.visibility = if (drawer) View.VISIBLE else View.GONE', 'LauncherAppearanceScope.Scope.DRAWER'):
             self.assertIn(token,s)
         self.assertEqual(s.count('LauncherAppearanceScope.Scope.DRAWER'),1)
     def test_mode_dependencies_without_discarding_values(self):

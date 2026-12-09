@@ -18,7 +18,7 @@ class ModulesDrawer503(unittest.TestCase):
     def test_dispatch_and_long_press(self):
         activity = (L/'LauncherActivity.kt').read_text()
         apps = (L/'LauncherApps.kt').read_text()
-        self.assertIn('app.module?.let { openCatalogEntry(it); return }', activity)
+        self.assertIn('app.module?.let { openCatalogEntry(it, origin); return }', activity)
         self.assertIn('if (drawer && appearance.desktop', activity)
         self.assertIn('actions.add("Informações do módulo" to { showModuleActions(module) })', activity)
         self.assertIn('require(app.module == null)', apps)

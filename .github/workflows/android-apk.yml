@@ -309,6 +309,8 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v${APP_VERSION}"
+          NOTES="RELEASE-${APP_VERSION%+*}.md"
+          test -s "$NOTES"
           verify_uploaded() {
             gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
               --jq ".[] | select(.tag_name == \"${TAG}\")" | \
@@ -317,6 +319,7 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             if [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == true ]]; then
               gh release upload "$TAG" build/release/*.apk --clobber
+              gh release edit "$TAG" --notes-file "$NOTES"
             else
               # Published versions are immutable: never replace a user's download.
               verify_uploaded
@@ -325,7 +328,7 @@ jobs:
           else
             gh release create "$TAG" build/release/*.apk \
               --title "Uai Sentinela v${APP_VERSION}" \
-              --generate-notes --draft
+              --notes-file "$NOTES" --draft
           fi
           verify_uploaded
           gh release edit "$TAG" --draft=false

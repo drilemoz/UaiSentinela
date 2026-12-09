@@ -34,6 +34,42 @@ internal class LauncherFavorites(context: Context) {
         edit.apply()
     }
 
+    fun sentinelaMigrationDone() = runCatching {
+        prefs.getBoolean(LauncherDrawerFolderPolicy.HOME_MIGRATION, false)
+    }.getOrDefault(false)
+
+    fun installSentinelaFolder(marker: ComponentName, blocked: (Int) -> Set<Int>,
+                              preferred: LauncherDrawerFolderPolicy.Placement?, columns: Int): Boolean {
+        if (sentinelaMigrationDone()) return false
+        // Do not let fallback decoding replace a damaged or inconsistent page.
+        val readable = (0 until pageCount()).all { index -> runCatching {
+            val members = JSONArray(prefs.getString(LauncherPagePolicy.key(index), "[]") ?: "[]")
+            val cells = JSONArray(prefs.getString(cellsKey(index), "[]") ?: "[]")
+            val keys = (0 until members.length()).map { ComponentName.unflattenFromString(members.getString(it)) }
+            val placed = (0 until cells.length()).filterNot { cells.isNull(it) }
+                .map { ComponentName.unflattenFromString(cells.getString(it)) }
+            keys.size <= MAX_FAVORITES && cells.length() <= MAX_FAVORITES &&
+                keys.none { it == null } && keys.distinct().size == keys.size &&
+                placed.none { it == null || it !in keys } && placed.distinct().size == placed.size
+        }.getOrDefault(false) }
+        if (!readable) return false
+        val pages = (0 until pageCount()).map { slots(it) }
+        if (pages.any { marker in it }) {
+            prefs.edit().putBoolean(LauncherDrawerFolderPolicy.HOME_MIGRATION, true).apply()
+            return false
+        }
+        val candidates = if (pages.size < LauncherPagePolicy.MAX_PAGES &&
+            !prefs.contains(LauncherPagePolicy.key(pages.size)) && !prefs.contains(cellsKey(pages.size)))
+            pages + listOf(List<ComponentName?>(MAX_FAVORITES) { null }) else pages
+        val target = LauncherDrawerFolderPolicy.placement(candidates, blocked, preferred, columns) ?: return false
+        val next = candidates[target.page].toMutableList().apply { set(target.slot, marker) }
+        val edit = prefs.edit().putBoolean(LauncherDrawerFolderPolicy.HOME_MIGRATION, true)
+        if (target.page == pages.size) edit.putInt("page_count", pages.size + 1)
+        writeSlots(edit, target.page, next)
+        // The marker and the one-time flag must become visible in one transaction.
+        return edit.commit()
+    }
+
     fun placeAt(component: ComponentName, position: Int): Boolean {
         val next = LauncherCellPolicy.drop(slots(), component, position) ?: return false
         saveSlots(next)

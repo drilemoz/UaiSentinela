@@ -18,6 +18,7 @@ internal class LauncherFolderDialogs(
     private val onLaunch: (LauncherApp) -> Unit,
     private val onActions: (LauncherApp, String) -> Unit
 ) {
+    private val preferences = LauncherFolderPreferences(activity)
     private val design get() = currentDesign()
     private val appsByComponent get() = currentApps()
     private fun currentMember(id: String, row: LauncherAppNamesDialog.Item): LauncherApp? {
@@ -73,16 +74,11 @@ internal class LauncherFolderDialogs(
     }
 
     fun openFolder(id: String, asGrid: Boolean = true) {
-        val ui = LauncherSettingsUi(activity, design)
         val folder = folders.all().firstOrNull { it.id == id } ?: return
-        if (folder.members.isEmpty()) {
-            ui.show(AlertDialog.Builder(ui.context).setTitle(folder.name)
-                .setMessage("Pasta vazia. Pressione um aplicativo na gaveta e escolha Adicionar à pasta.")
-                .setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null), folderOpacity())
-            return
-        }
-        LauncherAppNamesDialog.showItems(activity, design, folderItems(folder), folder.name, "Organizar", { manageFolder(id) },
-            onLongPress = { row -> currentMember(id, row)?.let { onActions(it, id) } }, backgroundOpacity = folderOpacity(), folderGrid = asGrid) { row ->
+        LauncherAppNamesDialog.showItems(activity, design.copy(dark = false), preferences.rows(folder, folderItems(folder)), folder.name, "Preferências",
+            { preferences.show(activity, design, folder, { manageFolder(id) }, { openFolder(id, asGrid) }) },
+            onLongPress = { row -> currentMember(id, row)?.let { onActions(it, id) } }, backgroundOpacity = folderOpacity(), folderGrid = asGrid,
+            expandedFolder = !preferences.popup(id), folderSurface = true) { row ->
             val app = currentMember(id, row)
             LauncherInteractionTrace.record(if (app != null) LauncherInteractionHistory.Event.FOLDER_CLICK else LauncherInteractionHistory.Event.FOLDER_MISSING, LauncherInteractionHistory.Surface.FOLDER)
             if (app != null) onLaunch(app)
@@ -140,7 +136,7 @@ internal class LauncherFolderDialogs(
         actions.add("Excluir pasta" to {
             AlertDialog.Builder(ui.context).setTitle("Excluir ${folder.name}?")
                 .setMessage("A pasta e os atalhos dentro dela serão removidos da tela inicial. Nenhum aplicativo será desinstalado; os demais atalhos e o dock serão preservados.")
-                .setPositiveButton("Excluir") { _, _ -> folders.delete(id); onRefresh() }
+                .setPositiveButton("Excluir") { _, _ -> if (folders.delete(id)) preferences.forget(id); onRefresh() }
                 .setNegativeButton("Cancelar", null).show().also(ui::style)
         })
         ui.choices(folder.name, actions.map { it.first }, negative = "Fechar") { which ->

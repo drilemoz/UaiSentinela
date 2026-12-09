@@ -9,7 +9,7 @@ class Folders497(unittest.TestCase):
         self.assertNotIn('LauncherIcons(',s)
     def test_shared_picker_grid_preserves_search_and_list(self):
         s=(L/'LauncherAppNamesDialog.kt').read_text()
-        for token in ('folderGrid: Boolean = false', 'if (folderGrid) rows else rows.sortedWith', 'numColumns = folderColumns', 'LauncherDrawerPolicy.filter(indexed, query)', 'ValueAnimator.areAnimatorsEnabled()', 'root.animate().cancel(); loader.destroy()', 'dialog.dismiss(); onConfirm(listOf(row))'):
+        for token in ('folderGrid: Boolean = false', 'if (folderGrid || folderSurface) rows else rows.sortedWith', 'numColumns = folderColumns', 'LauncherDrawerPolicy.filter(indexed, query)', 'ValueAnimator.areAnimatorsEnabled()', 'root.animate().cancel(); loader.destroy()', 'dialog.dismiss(); onConfirm(listOf(row))'):
             self.assertIn(token,s)
         a=(L/'LauncherFolderDialogs.kt').read_text()
         self.assertIn('folderGrid = asGrid',a)

@@ -5,12 +5,13 @@ internal object LauncherBackupPolicy {
     const val MAX_BYTES = 262144
     const val SCHEMA = 1
     val sections = listOf("launcher_home", "launcher_names", "launcher_appearance", "launcher_widgets", "launcher_gestures")
+    private val folderPrefKey = Regex("folder_(popup|order):[^\\p{Cntrl}]{1,128}")
     private val pageKey = Regex("favorites(?:_page_[1-4])?(?:_cells_v1)?")
     private val boolAppearance = setOf("showLabels", "showDock", "dockLabels", "dockBackground", "showBattery", "desktop", "systemWallpaper", "drawerLoop")
     private val intAppearance = setOf("iconSize", "homeColumns", "drawerColumns", "wallpaperShade", "drawerIconSize", "homeRows", "drawerRows", "dockIconSize", "homeGap", "drawerGap", "dockGap", "homeLabelSize", "drawerLabelSize", "dockLabelSize", "homeHorizontalMargin", "homeVerticalMargin", "pageIndicatorSize", "homeTileOpacity", "dockOpacity", "drawerOpacity", "folderOpacity", "homeHorizontalGap", "homeVerticalGap")
     private val stringAppearance = setOf("theme", "layoutStyle", "drawerMode", "iconPack", "drawerTransition", "pageIndicatorStyle", "pageIndicatorPosition", "pageIndicatorAlignment", "pageIndicatorVisibility", "homeDistribution", "homeTransition")
     fun allowed(section: String, key: String): Boolean = when(section) {
-        "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders", "loop_pages") || pageKey.matches(key)
+        "launcher_home" -> key in setOf("page_count", "selected_page", "dock", "folders", "loop_pages", LauncherDrawerFolderPolicy.HOME_MIGRATION, "drawer_folders_first") || pageKey.matches(key) || folderPrefKey.matches(key)
         "launcher_names" -> key in setOf("clock_visible", "clock_x", "clock_y", "clock_size") || key in LauncherClockStylePolicy.keys || LauncherIconOverridePolicy.validKey(key) || (key.startsWith("name:") && component(key.removePrefix("name:")))
         "launcher_appearance" -> key in boolAppearance || key in intAppearance || key in stringAppearance
         "launcher_widgets" -> key in setOf("widget", "shortcuts")
@@ -25,8 +26,12 @@ internal object LauncherBackupPolicy {
             "launcher_home" -> when(key) {
                 "page_count" -> value is Int && value in 1..5
                 "selected_page" -> value is Int && value in 0..4
-                "loop_pages" -> value is Boolean
-                else -> value is String && value.length <= MAX_BYTES
+                "loop_pages", LauncherDrawerFolderPolicy.HOME_MIGRATION, "drawer_folders_first" -> value is Boolean
+                else -> when {
+                    key.startsWith("folder_popup:") -> value is Boolean
+                    key.startsWith("folder_order:") -> value in listOf("AZ", "ZA", "USED", "RECENT", "MANUAL")
+                    else -> value is String && value.length <= MAX_BYTES
+                }
             }
             "launcher_names" -> when(key) {
                 in LauncherClockStylePolicy.keys -> LauncherClockStylePolicy.valid(key, value)

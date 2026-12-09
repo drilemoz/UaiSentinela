@@ -8,7 +8,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.ImageButton
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
 
@@ -31,27 +30,22 @@ internal object LauncherSettingsMenu {
             isFocusableInTouchMode = true
         }
         val header = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL }
-        val title = ui.label("Configurações do launcher", 20f).apply { setTypeface(null, android.graphics.Typeface.BOLD) }
-        val back = ui.button("← Voltar", "Voltar às categorias", LauncherSettingsUi.ActionStyle.TERTIARY) { }
-        header.addView(back, LinearLayout.LayoutParams(-2, ui.dp(48)))
-        header.addView(View(ui.context), LinearLayout.LayoutParams(0, 1, 1f))
-        val searchToggle = ImageButton(ui.context).apply {
-            setImageResource(android.R.drawable.ic_menu_search)
-            setColorFilter(design.primary)
-            background = design.interactive(ui.context, android.graphics.Color.TRANSPARENT, 12, false)
-            contentDescription = "Pesquisar configurações"
-            setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12))
-        }
-        header.addView(searchToggle, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-        header.addView(ui.helpButton("Ajuda sobre configurações") {
+        val title = ui.label("Configurações do launcher", 20f).apply { setTypeface(null, android.graphics.Typeface.BOLD); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val back = LauncherHeaderIcons.button(ui.context, design, LauncherHeaderIcons.Kind.BACK, "Voltar às categorias") { }
+        val searchToggle = LauncherHeaderIcons.button(ui.context, design, LauncherHeaderIcons.Kind.SEARCH, "Pesquisar configurações") { }
+        val help = LauncherHeaderIcons.button(ui.context, design, LauncherHeaderIcons.Kind.HELP, "Ajuda sobre configurações") {
             ui.help("Configurações do launcher", "Escolha uma categoria ou pesquise pelo nome da opção. Cada ajuste mantém sua forma de salvar. As autorizações de sincronização ficam na central AL Sistemas.")
-        }.apply { textSize = 20f; setPadding(0, 0, 0, 0) }, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
-        val close = ui.button("×", "Fechar configurações", LauncherSettingsUi.ActionStyle.TERTIARY) { }.apply {
-            textSize = 26f; setPadding(0, 0, 0, 0)
         }
+        val close = LauncherHeaderIcons.button(ui.context, design, LauncherHeaderIcons.Kind.CLOSE, "Fechar configurações") { }
+        val narrow = activity.resources.configuration.screenWidthDp < 500
+        if (!narrow) header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        else header.addView(View(ui.context), LinearLayout.LayoutParams(0, 1, 1f))
+        header.addView(back, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+        header.addView(searchToggle, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+        header.addView(help, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
         header.addView(close, LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
         root.addView(header)
-        root.addView(title)
+        if (narrow) root.addView(title)
         val installedVersion = runCatching {
             val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
             "Versão instalada: ${info.versionName} · build ${info.longVersionCode}"
@@ -60,7 +54,7 @@ internal object LauncherSettingsMenu {
         val search = ui.searchField()
         val searchRow = LinearLayout(ui.context).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
         searchRow.addView(search, LinearLayout.LayoutParams(0, -2, 1f))
-        val clear = ui.button("×", "Limpar pesquisa", LauncherSettingsUi.ActionStyle.TERTIARY) { search.text.clear() }
+        val clear = LauncherHeaderIcons.button(ui.context, design, LauncherHeaderIcons.Kind.CLOSE, "Limpar pesquisa") { search.text.clear() }
         searchRow.addView(clear, LinearLayout.LayoutParams(ui.dp(48), -2).apply { marginStart = ui.dp(4) })
         root.addView(searchRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(6); bottomMargin = ui.dp(4) })
         val content = ui.column()

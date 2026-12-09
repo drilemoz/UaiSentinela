@@ -11,6 +11,11 @@ import alsistemas.uaisentinela.launcher.LauncherUpdatePolicy
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.StatFs
+import java.util.zip.ZipFile
+import alsistemas.uaisentinela.launcher.LauncherRelease
+import alsistemas.uaisentinela.launcher.UpdateSchedule
+import alsistemas.uaisentinela.launcher.UpdateAutomationPolicy
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -40,21 +45,39 @@ internal object UaiSentinelaUpdateInstaller {
                     result.error("browser", "Não foi possível abrir o GitHub.", null)
                 }
             }
+            "openRelease" -> {
+                val tag = call.argument<String>("tag") ?: ""
+                try {
+                    require(LauncherUpdatePolicy.version(tag) != null)
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${LauncherUpdatePolicy.repository}/releases/tag/$tag")))
+                    result.success(null)
+                } catch (error: Exception) { result.error("browser", "Não foi possível abrir a release.", null) }
+            }
             "releaseBody" -> {
                 val force = call.argument<Boolean>("force") == true
                 releaseWorker.execute {
                     try {
                         result.success(LauncherUpdateClient.releases(force))
                     } catch (error: Exception) {
-                        result.error("release_query", "Não foi possível consultar o GitHub.", null)
+                        result.error("release_query", error.message ?: "Não foi possível consultar o GitHub.", null)
                     }
                 }
             }
             "supportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
+            "autoPreferences" -> background(result) {
+                UpdateSchedule.ensureScheduled(activity.applicationContext)
+                UpdateSchedule.preferences(activity.applicationContext)
+            }
+            "setAutoPreferences" -> background(result) {
+                UpdateSchedule.configure(activity.applicationContext,
+                    call.argument<Boolean>("enabled") == true, call.argument<Boolean>("wifiOnly") != false)
+            }
             "downloadStart" -> background(result) { startDownload(activity.applicationContext, call) }
             "downloadStatus" -> background(result) { downloadStatus(activity.applicationContext) }
             "downloadCancel" -> background(result) {
-                clearJob(activity.applicationContext)
+                val context = activity.applicationContext
+                job(context)?.let { UpdateSchedule.suppress(context, it.getLong("build")) }
+                clearJob(context)
                 mapOf("state" to "none")
             }
             "install" -> install(activity, call, result)
@@ -132,12 +155,21 @@ internal object UaiSentinelaUpdateInstaller {
             "A versão disponível mudou. Verifique as atualizações novamente."
         }
         val wifiOnly = call.argument<Boolean>("wifiOnly") != false
+        return enqueue(context, release, wifiOnly)
+    }
+
+    // Both manual and scheduled requests run on releaseWorker, with the same journal.
+    private fun enqueue(context: Context, release: LauncherRelease, wifiOnly: Boolean, automatic: Boolean = false, attempts: Int = 0): Map<String, Any?> {
+        val asset = release.asset ?: error("APK compatível com SHA-256 indisponível")
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: error("Armazenamento indisponível")
+        check(UpdateAutomationPolicy.enoughSpace(StatFs(base.absolutePath).availableBytes, asset.size)) { "Espaço insuficiente para baixar o APK." }
         clearJob(context)
         val name = "${UUID.randomUUID()}.apk"
         val record = JSONObject().put("file", name).put("tag", release.tag)
             .put("version", release.version.name).put("build", release.version.build)
             .put("name", asset.name).put("size", asset.size).put("url", asset.url)
             .put("sha256", asset.sha256).put("notes", release.notes).put("wifiOnly", wifiOnly)
+            .put("automatic", automatic).put("attempts", attempts)
         val target = file(context, record)
         check(target.parentFile?.let { it.isDirectory || it.mkdirs() } == true) { "Armazenamento indisponível" }
         val request = DownloadManager.Request(Uri.parse(asset.url))
@@ -153,8 +185,8 @@ internal object UaiSentinelaUpdateInstaller {
         catch (e: Exception) { manager(context).remove(id); throw e }
         return response(record, "queued")
     }
-    private fun failJob(context: Context, record: JSONObject, message: String): Map<String, Any?> {
-        save(context, record.put("failure", message))
+    private fun failJob(context: Context, record: JSONObject, message: String, retryable: Boolean = false): Map<String, Any?> {
+        save(context, record.put("failure", message).put("retryable", retryable).put("failedAt", System.currentTimeMillis()))
         manager(context).remove(record.getLong("id"))
         file(context, record).delete()
         verifiedId = null
@@ -192,12 +224,38 @@ internal object UaiSentinelaUpdateInstaller {
                         verify(context, record.getLong("build"), record.getString("sha256"), apk, size, record.getString("version"))
                         verifiedId = id
                     }
+                    if (record.optBoolean("automatic")) runCatching { UpdateSchedule.notifyReady(context, record.getLong("build")) }
                     response(record, "ready", size)
                 } catch (e: Exception) {
                     failJob(context, record, e.message ?: "APK rejeitado")
                 }
             }
-            else -> failJob(context, record, "Download interrompido (Android: $reason). Tente novamente.")
+            else -> failJob(context, record, "Download interrompido (Android: $reason). Tente novamente.", retryable = reason == DownloadManager.ERROR_HTTP_DATA_ERROR || reason == DownloadManager.ERROR_CANNOT_RESUME || reason == 503)
+        }
+    }
+
+    fun scheduledCheck(context: Context, active: () -> Boolean, done: (Boolean) -> Unit) {
+        releaseWorker.execute {
+            val outcome = runCatching {
+                if (!active() || !UpdateSchedule.enabled(context)) return@runCatching
+                val state = downloadStatus(context)
+                if (state["state"] == "ready") {
+                    if (active()) UpdateSchedule.notifyReady(context, state["build"] as Long)
+                    return@runCatching
+                }
+                if (state["state"] in listOf("queued", "running", "paused")) return@runCatching
+                if (!UpdateSchedule.networkAllowed(context)) return@runCatching
+                val release = LauncherUpdateClient.check(installed(context), Build.SUPPORTED_ABIS.toList()) ?: return@runCatching
+                if (!active() || !UpdateSchedule.enabled(context) || !UpdateSchedule.networkAllowed(context) || release.asset == null || UpdateSchedule.isSuppressed(context, release.version.build)) return@runCatching
+                val previous = job(context)
+                var attempts = 0
+                if (previous != null && previous.optLong("build") == release.version.build) {
+                    attempts = previous.optInt("attempts") + 1
+                    if (!UpdateAutomationPolicy.retryAllowed(previous.optBoolean("automatic"), previous.optBoolean("retryable"), attempts, System.currentTimeMillis() - previous.optLong("failedAt"))) return@runCatching
+                }
+                enqueue(context, release, UpdateSchedule.wifiOnly(context), automatic = true, attempts = attempts)
+            }
+            done(outcome.isSuccess)
         }
     }
 
@@ -258,6 +316,15 @@ internal object UaiSentinelaUpdateInstaller {
                 activity.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
             if (expectedBuild <= installed.longVersionCode) {
                 throw SecurityException("A atualização não é mais recente que a instalação atual")
+            }
+            // APK nativo deve incluir uma ABI suportada, quando possui bibliotecas nativas.
+            ZipFile(apk).use { zip ->
+                val abis = zip.entries().asSequence().map { it.name }
+                    .filter { it.startsWith("lib/") && it.endsWith(".so") }
+                    .mapNotNull { it.split('/').getOrNull(1) }.toSet()
+                if (abis.isNotEmpty() && Build.SUPPORTED_ABIS.none { it in abis }) {
+                    throw SecurityException("ABI incompatível com este aparelho")
+                }
             }
             // Não tenta atualizar com certificado de assinatura diferente.
             val archiveSignatures = archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()

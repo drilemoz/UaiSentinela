@@ -13,7 +13,7 @@ class CompactDrawer490(unittest.TestCase):
         self.assertIn('= drawer || position == "top"',p)
         self.assertIn('gestureHandle.visibility = if (!drawer && !appearance.showDock) View.VISIBLE else View.GONE',a)
         self.assertIn('(gestureHandle.parent as View).visibility = gestureHandle.visibility',a)
-        self.assertIn('drawerBack = desktopButton("‹", "Voltar à tela inicial") { showDrawer(false) }',a)
+        self.assertIn('drawerBack = LauncherHeaderIcons.button(this, design, LauncherHeaderIcons.Kind.BACK, "Voltar à tela inicial") { showDrawer(false) }',a)
         self.assertIn('if (drawer) {\n            pageBar.visibility = View.GONE',a)
     def test_widget_edit_transaction(self):
         w=(L/'LauncherExternalWidget.kt').read_text(); e=(L/'LauncherWidgetGridEditor.kt').read_text()

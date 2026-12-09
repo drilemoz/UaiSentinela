@@ -24,7 +24,7 @@ class ModuleWorkspace504(unittest.TestCase):
         for marker in ('Abrir módulo', 'Fixar no início', 'Adicionar ao dock', 'Adicionar à pasta', 'Posicionar na grade', 'Informações do módulo'):
             self.assertIn(marker, menu)
         self.assertLess(menu.index('Renomear atalho'), menu.index('val module = app.module'))
-        self.assertIn('app.module?.let { openCatalogEntry(it); return }', a)
+        self.assertIn('app.module?.let { openCatalogEntry(it, origin); return }', a)
     def test_icon_before_android_lookup(self):
         i = (L/'LauncherIcons.kt').read_text().split('fun bind(')[1].split('private fun loadBitmap')[0]
         self.assertIn('LauncherModuleTiles.resolve(appContext.packageName, component)', i)
