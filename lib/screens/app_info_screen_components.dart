@@ -78,9 +78,17 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release551 = _ReleaseCard(
+          version: '1.0.551',
+          current: true,
+          changes: [
+            'Adaptador da grade da HOME e da gaveta separado da atividade principal, preservando a aparência e os gestos existentes.',
+            'Atualização dos dados de células e pesquisa centralizada no adaptador, sem modificar as preferências ou adicionar recursos.',
+          ],
+        );
+
 const _release549 = _ReleaseCard(
           version: '1.0.549',
-          current: true,
           changes: [
             'Criação de pasta na grade da HOME ao arrastar um atalho sobre outro e aguardar a sobreposição; o destino mantém a célula e os demais atalhos são preservados.',
             'Adição de atalhos a pastas da grade, miniaturas com ícones, armazenamento conjunto de membros e posição e diagnóstico de agrupamento.',

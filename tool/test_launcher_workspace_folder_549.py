@@ -13,8 +13,8 @@ class WorkspaceFolder549(unittest.TestCase):
         self.assertIn('for (page in 0 until favorites.pageCount())',s.split('fun delete')[1])
     def test_folder_grid_identity(self):
         s=(L/'LauncherActivity.kt').read_text()
-        self.assertIn('tile.boundFolderId = folder?.id',s)
-        self.assertIn('adapter.boundFolder(tile, position)',s)
+        self.assertIn('tile.boundFolderId = folder?.id',(L/'LauncherAppsAdapter.kt').read_text())
+        self.assertIn('adapter.boundFolder(grid, tile, position)',s)
         self.assertIn('adapter.cellFolders.none { it != null }',s)
         self.assertIn('folders.all().filterNot { it.id in placed }',s)
     def test_hover_and_drop(self):

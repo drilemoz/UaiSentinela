@@ -28,7 +28,7 @@ class ModulesDrawer503(unittest.TestCase):
         self.assertNotIn('dock.', menu)
     def test_search_and_local_icons(self):
         apps = (L/'LauncherApps.kt').read_text()
-        activity = (L/'LauncherActivity.kt').read_text()
+        activity = (L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherAppsAdapter.kt').read_text()
         self.assertIn('Sentinela ${it.id} ${it.label} ${it.description} ${it.group.label}', apps)
         self.assertIn('LauncherModuleTiles::searchTerms', activity)
         self.assertIn('icons.bind(image, app.component, renderedIcon)', activity)

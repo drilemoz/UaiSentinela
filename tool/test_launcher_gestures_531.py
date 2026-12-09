@@ -11,7 +11,7 @@ class Gestures531(unittest.TestCase):
         self.assertIn('event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL) gestureConsumed = true',self.s)
     def test_recycled_and_cancelled_visuals(self):
         for token in ('tile.isPressed = false','tile.isSelected = false','tile.isActivated = false','tile.jumpDrawablesToCurrentState()','LauncherPressedState.clear(grid)','clearGridPressedState()'):
-            self.assertIn(token,self.s)
+            self.assertIn(token,self.s + (L/'LauncherAppsAdapter.kt').read_text())
     def test_idempotent_removal(self):
         self.assertIn('if (docked) dock.remove(app.component)',self.s)
         self.assertIn('A página mudou; abra novamente',self.s)

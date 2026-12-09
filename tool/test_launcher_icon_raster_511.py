@@ -14,7 +14,7 @@ class IconRaster511(unittest.TestCase):
         for marker in ('inScaled = false','inJustDecodeBounds = true','res.openRawResource(id)', 'LauncherIconRasterPolicy.sampleSize', 'bitmap.density = Bitmap.DENSITY_NONE', 'path.endsWith(".9.png")', 'res.getDrawable(id, null)'):
             self.assertIn(marker,s)
     def test_all_surfaces(self):
-        s = (L/'LauncherActivity.kt').read_text()
+        s = (L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherAppsAdapter.kt').read_text()
         for marker in ('icons.bind(image, app.component, renderedIcon)', 'icons.bind(image, component, dp(19))', 'view.width - view.paddingLeft - view.paddingRight', 'view.height - view.paddingTop - view.paddingBottom', 'icons.bind(view as ImageView, app.component, side)', 'LauncherIconRasterPolicy.size(dp(appearance.drawerIconSize))'):
             self.assertIn(marker,s)
     def test_personal_image_lossless_bounded(self):

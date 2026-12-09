@@ -35,7 +35,6 @@ import android.view.ViewConfiguration
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.GridView
@@ -157,7 +156,7 @@ class LauncherActivity : Activity() {
             handler.postDelayed(drawerWarm, LauncherMemoryPolicy.WARM_DELAY_MS)
         }
     }
-    private lateinit var adapter: AppsAdapter
+    private lateinit var adapter: LauncherAppsAdapter
     private lateinit var empty: TextView
     private lateinit var desktopEmpty: LinearLayout
     private lateinit var desktopEmptyLabel: TextView
@@ -932,7 +931,11 @@ class LauncherActivity : Activity() {
         add(searchRow)
         empty = label("Carregando aplicativos…", 14f, design.muted)
         add(empty, 6)
-        adapter = AppsAdapter()
+        adapter = LauncherAppsAdapter(this, icons, workspaceFolderHover,
+            { appearance.desktop && !drawer }, { gridColumns },
+            { LauncherAppsAdapter.RenderState(design, appearance, drawer, compact, wallpaperVisible,
+                organizing, gridRowHeight, drawerRowLayout, appsByComponent,
+                tileIconSize(), tileLabelSize(), listDrawer()) }, ::wallpaperLabel)
         grid = GridView(this).apply {
             // Avoid platform selection rectangles on empty desktop cells.
             setSelector(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
@@ -948,7 +951,7 @@ class LauncherActivity : Activity() {
                 override fun onScroll(view: android.widget.AbsListView?, first: Int, visible: Int, total: Int) { externalWidget.onGridScrolled() }
             })
             setOnItemClickListener { _, tile, position, _ ->
-                val folder = this@LauncherActivity.adapter.boundFolder(tile, position)
+                val folder = this@LauncherActivity.adapter.boundFolder(grid, tile, position)
                 if (folder != null && !iconGesture.ownsStream) {
                     if (organizing) manageFolder(folder.id) else openFolder(folder.id)
                     return@setOnItemClickListener
@@ -963,7 +966,7 @@ class LauncherActivity : Activity() {
             setOnItemLongClickListener { _, tile, position, _ ->
                 if (iconGesture.ownsStream) return@setOnItemLongClickListener true
                 trace(TraceEvent.GRID_LONG_CLICK, gridTraceSurface())
-                this@LauncherActivity.adapter.boundFolder(tile, position)?.let {
+                this@LauncherActivity.adapter.boundFolder(grid, tile, position)?.let {
                     manageFolder(it.id)
                     return@setOnItemLongClickListener true
                 }
@@ -1413,10 +1416,8 @@ class LauncherActivity : Activity() {
         val recent = homeRecentSearch && searchExpanded && query.isBlank()
         val recentApps = if (recent) recentInstalled.filterNot { it.component.flattenToString() in hidden } else emptyList()
         val filtered = if (recent && recentApps.isNotEmpty()) recentApps else complete.filterNot { it.component.flattenToString() in hidden }
-        adapter.drawerResults = filtered
         drawerPage = drawerPage.coerceIn(0, LauncherGridPolicy.pageCount(filtered.size, drawerPageSize) - 1)
-        adapter.items = if (horizontalDrawer()) LauncherDrawerPolicy.page(filtered, drawerPage, drawerPageSize) else filtered
-        adapter.notifyDataSetChanged()
+        adapter.submitDrawer(filtered, if (horizontalDrawer()) LauncherDrawerPolicy.page(filtered, drawerPage, drawerPageSize) else filtered)
         clearSearch.isEnabled = true // Closing an empty search must also be possible.
         drawerIndex.isEnabled = adapter.items.isNotEmpty()
         sectionTitle.text = if (!loaded) "Aplicativos" else if (recent && recentApps.isNotEmpty()) "Últimos instalados" else "${filtered.size} ${if (filtered.size == 1) "item" else "itens"}"
@@ -1451,12 +1452,9 @@ class LauncherActivity : Activity() {
         clearGridPressedState()
         if (!drawer) workspaceRefreshPending = false
         if (drawer) filterDrawer() else {
-            adapter.items = favorites.components().mapNotNull { key -> appsByComponent[key] }
-            adapter.cellComponents = if (appearance.desktop) favorites.slots() else emptyList()
-            adapter.cells = adapter.cellComponents.map { key -> key?.let { appsByComponent[it] } }
-            val folderMarkers = folders.all().associateBy { folders.marker(it.id) }
-            adapter.cellFolders = adapter.cellComponents.map { key -> key?.let { folderMarkers[it] } }
-            adapter.notifyDataSetChanged()
+            adapter.submitWorkspace(favorites.components().mapNotNull { key -> appsByComponent[key] },
+                if (appearance.desktop) favorites.slots() else emptyList(), appsByComponent,
+                folders.all().associateBy { folders.marker(it.id) })
         }
         renderPages()
         renderDesktopClock()
@@ -2574,7 +2572,7 @@ class LauncherActivity : Activity() {
             if (!point.hits(frame)) continue
             val position = grid.firstVisiblePosition + index
             val logical = adapter.logicalPosition(position)
-            val folder = adapter.boundFolder(tile, position)
+            val folder = adapter.boundFolder(grid, tile, position)
             val component = folder?.let { folders.marker(it.id) }
                 ?: LauncherGridHit.boundApp(grid, tile, adapter::getItem)?.component ?: return null
             if (component == drag.component) return null
@@ -3457,111 +3455,5 @@ class LauncherActivity : Activity() {
         panel.show()
         lastBatteryRefresh = null
         restartTelemetry()
-    }
-
-    private inner class AppsAdapter : BaseAdapter() {
-        var items = emptyList<LauncherApp>()
-        var drawerResults = emptyList<LauncherApp>()
-        var cells = emptyList<LauncherApp?>()
-        var cellComponents = emptyList<ComponentName?>()
-        var cellFolders = emptyList<LauncherFolder?>()
-        fun boundFolder(tile: View, position: Int): LauncherFolder? {
-            if (!sparse || grid.indexOfChild(tile) != position - grid.firstVisiblePosition) return null
-            val id = (tile as? LauncherGridTile)?.boundFolderId ?: return null
-            return cellFolders.getOrNull(logicalPosition(position))?.takeIf { it.id == id }
-        }
-        private val sparse: Boolean get() = appearance.desktop && !drawer
-        fun logicalPosition(position: Int) = if (sparse) LauncherGridPolicy.logical(position, cells.size, gridColumns) else position
-        override fun getCount() = if (sparse) LauncherGridPolicy.paddedCount(cells.size, gridColumns) else items.size
-        override fun getItem(position: Int) = if (sparse) cells.getOrNull(logicalPosition(position)) else items.getOrNull(position)
-        override fun getItemId(position: Int) = position.toLong()
-        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val tile = (convertView as? LauncherGridTile) ?: LauncherGridTile(this@LauncherActivity).apply {
-                gravity = Gravity.CENTER
-                background = design.interactive(this@LauncherActivity, android.graphics.Color.TRANSPARENT, radius = 14, outlined = false)
-                tag = Color.TRANSPARENT
-                minimumHeight = dp(48)
-                setPadding(dp(4), dp(if (compact || sparse) 3 else 6), dp(4), dp(if (compact || sparse) 3 else 6))
-                addView(android.widget.FrameLayout(this@LauncherActivity).apply {
-                    addView(ImageView(this@LauncherActivity), android.widget.FrameLayout.LayoutParams(-1, -1))
-                }, LinearLayout.LayoutParams(dp(tileIconSize()), dp(tileIconSize())))
-                addView(label("", 12f).apply { gravity = Gravity.CENTER; maxLines = 2; minLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-1, -2))
-            }
-            // GridView can recycle a pressed view into a different logical cell.
-            workspaceFolderHover.resetRecycled(tile)
-            tile.isPressed = false
-            tile.isSelected = false
-            tile.isActivated = false
-            tile.jumpDrawablesToCurrentState()
-            val isList = listDrawer()
-            tile.orientation = if (isList) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            tile.gravity = if (isList) Gravity.CENTER_VERTICAL else Gravity.CENTER
-            tile.layoutParams = android.widget.AbsListView.LayoutParams(-1, gridRowHeight.coerceAtLeast(dp(48)))
-            val plan = if (drawer && !isList) drawerRowLayout else null
-            val verticalPad = plan?.padding ?: dp(if (compact || sparse) 3 else 6)
-            tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)
-            val app = getItem(position)
-            tile.boundComponent = app?.component
-            val folder = if (sparse) cellFolders.getOrNull(logicalPosition(position)) else null
-            tile.boundFolderId = folder?.id
-            val tileColor = LauncherOpacityPolicy.homeColor(appearance.homeTileOpacity, wallpaperVisible, design.raised, app != null || folder != null, drawer)
-            if (tile.tag != tileColor) {
-                tile.background = design.interactive(this@LauncherActivity, tileColor, radius = 14, outlined = false)
-                tile.tag = tileColor
-            }
-            val frame = tile.getChildAt(0) as android.widget.FrameLayout
-            val image = frame.getChildAt(0) as ImageView
-            LauncherWorkspaceFolderPreview.clear(frame, icons)
-            val caption = tile.getChildAt(1) as TextView
-            val renderedIcon = plan?.icon ?: dp(tileIconSize())
-            frame.layoutParams = LinearLayout.LayoutParams(renderedIcon, renderedIcon).apply { if (isList) marginEnd = dp(12) }
-            caption.layoutParams = if (isList) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2)
-            caption.gravity = if (isList) Gravity.CENTER_VERTICAL else Gravity.CENTER
-            caption.textSize = tileLabelSize().toFloat()
-            caption.includeFontPadding = plan == null
-            caption.minLines = if (isList) 1 else plan?.lines ?: 2
-            caption.maxLines = plan?.lines ?: 2
-            if (folder != null) {
-                icons.unbind(image)
-                image.setImageDrawable(null)
-                image.visibility = View.INVISIBLE
-                LauncherWorkspaceFolderPreview.show(frame, folder, renderedIcon, design, icons, appsByComponent)
-                caption.text = folder.name
-                wallpaperLabel(caption, design.text)
-                caption.visibility = if (appearance.showLabels) View.VISIBLE else View.GONE
-                tile.contentDescription = "Pasta ${folder.name}, ${folder.members.size} atalhos"
-                tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                return tile
-            }
-            if (app == null) {
-                tile.isPressed = false
-                if (!organizing) { tile.background = null; tile.tag = null }
-                // Invalidate asynchronous icon binding before recycling a tile into a vacant cell.
-                icons.unbind(image)
-                val logical = logicalPosition(position)
-                val vacant = logical >= 0 && cellComponents.getOrNull(logical) == null
-                image.setImageDrawable(null)
-                image.visibility = if (organizing && logical >= 0) View.VISIBLE else View.INVISIBLE
-                if (organizing) image.setImageResource(if (vacant) android.R.drawable.ic_input_add else android.R.drawable.sym_def_app_icon)
-                caption.text = if (organizing && logical >= 0 && !vacant) "Indisponível" else ""
-                wallpaperLabel(caption, design.muted)
-                caption.visibility = if (drawer || appearance.showLabels) View.VISIBLE else View.GONE
-                tile.contentDescription = if (organizing && logical >= 0) "Posição ${logical + 1}: ${if (vacant) "vazia" else "indisponível"}" else null
-                tile.importantForAccessibility = if (organizing && logical >= 0) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                return tile
-            }
-            image.visibility = View.VISIBLE
-            tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-            val module = app.module
-            icons.bind(image, app.component, renderedIcon)
-            (tile.getChildAt(1) as TextView).apply {
-                text = app.label
-                wallpaperLabel(this, design.text)
-                visibility = if (drawer || appearance.showLabels) View.VISIBLE else View.GONE
-            }
-            tile.contentDescription = app.label
-            if (module != null) tile.contentDescription = "${app.label}, módulo do Sentinela"
-            return tile
-        }
     }
 }

@@ -1,3 +1,10 @@
+## 1.0.551+551 — Refatoração da grade (etapas 550–551)
+
+- Adaptador da grade da HOME e da gaveta separado da atividade principal, preservando a aparência e os gestos existentes.
+- Atualização dos dados de células e pesquisa centralizada no adaptador, sem modificar as preferências ou adicionar recursos.
+
+[Notas](RELEASE-1.0.551.md) · [Validação](VALIDATION-1.0.551.md)
+
 ## 1.0.549+549 — Pastas na grade (etapas 548–549)
 
 - Criação de pasta na grade da HOME ao arrastar um atalho sobre outro e aguardar a sobreposição; o destino mantém a célula e os demais atalhos são preservados.

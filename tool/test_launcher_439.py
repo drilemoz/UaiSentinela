@@ -12,7 +12,7 @@ class Launcher439(unittest.TestCase):
             self.assertIn(marker,self.s)
         self.assertNotIn('handler.postDelayed(this, 15_000)', self.s)
     def test_lifecycle(self):
-        for start,end in [('override fun onResume()', 'override fun onPause()'),('private fun renderMode()', 'private fun tileWidth'),('private fun showEnergy()', 'private inner class AppsAdapter')]:
+        for start,end in [('override fun onResume()', 'override fun onPause()'),('private fun renderMode()', 'private fun tileWidth'),('private fun showEnergy()', '\n}')]:
             self.assertIn('restartTelemetry()', self.s.split(start)[1].split(end)[0])
         self.assertIn('energyDialog = null; restartTelemetry()', self.s)
         pause=self.s.split('override fun onPause()')[1].split('override fun onDestroy()')[0]

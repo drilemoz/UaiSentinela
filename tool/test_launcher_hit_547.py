@@ -9,7 +9,7 @@ class Hit547(unittest.TestCase):
         self.assertIn('externalWidget.onGridScrolled()',a)
     def test_bound_identity_and_recycled_tile(self):
         a=(L/'LauncherActivity.kt').read_text(); h=(L/'LauncherGridHit.kt').read_text()
-        self.assertIn('tile.boundComponent = app?.component',a)
+        self.assertIn('tile.boundComponent = app?.component',(L/'LauncherAppsAdapter.kt').read_text())
         self.assertIn('it.component == bound',h)
         self.assertIn('if (area != press.area || hit.first.component != press.app.component) return null',a)
         self.assertIn('press.copy(app = hit.first, tile = hit.second).takeIf(::validAppPress)',a)

@@ -8,7 +8,7 @@ class Performance498(unittest.TestCase):
             self.assertIn(x,s)
         self.assertIn('ICON_QUEUE_LIMIT = 128',p)
         self.assertIn('ICON_IDLE_SECONDS = 15L',p)
-        self.assertIn('icons.unbind(image)',(L/'LauncherActivity.kt').read_text())
+        self.assertIn('icons.unbind(image)',(L/'LauncherAppsAdapter.kt').read_text())
     def test_pack_and_folder_lifecycle(self):
         s=(L/'LauncherIcons.kt').read_text(); a=(L/'LauncherActivity.kt').read_text()
         self.assertIn('if (suspended && !destroyed) executor.execute',s)

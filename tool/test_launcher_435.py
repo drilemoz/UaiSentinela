@@ -20,7 +20,7 @@ class Launcher435(unittest.TestCase):
             self.assertIn(marker,self.s)
     def test_spacing_and_existing_slots(self):
         self.assertIn('grid.verticalSpacing = gridGap(true)',self.s)
-        self.assertIn('tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)',self.s)
+        self.assertIn('tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)',(L/'LauncherAppsAdapter.kt').read_text())
         self.assertIn('MAX_FAVORITES = 24',(L/'LauncherFavorites.kt').read_text())
     def test_mirror(self):
         for p in L.glob('*.kt'):

@@ -10,7 +10,7 @@ class Opacity486(unittest.TestCase):
             self.assertIn(f'"{key}" -> value in LauncherOpacityPolicy.',(L/'LauncherBackupPolicy.kt').read_text())
             self.assertIn(f'{key} = defaults.{key}',(L/'LauncherAppearanceScope.kt').read_text())
     def test_only_background_and_wallpaper(self):
-        a=(L/'LauncherActivity.kt').read_text()
+        a=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherAppsAdapter.kt').read_text()
         for token in ('LauncherOpacityPolicy.drawerWallpaper(appearance.desktop, appearance.systemWallpaper, drawer, appearance.drawerOpacity)','LauncherOpacityPolicy.withOpacity(Color.BLACK, appearance.drawerOpacity)','else LauncherWallpaperPolicy.scrim(appearance.wallpaperShade)','if (!appearance.dockBackground) null else if (appearance.dockOpacity == 0) null','LauncherOpacityPolicy.homeColor(appearance.homeTileOpacity, wallpaperVisible, design.raised, app != null || folder != null, drawer)','if (tile.tag != tileColor)','wallpaperLabel(drawerSettingsButton, design.text)'):
             self.assertIn(token,a)
         self.assertNotIn('tile.alpha =',a)

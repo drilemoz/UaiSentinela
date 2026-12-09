@@ -9,8 +9,8 @@ class Appearance452(unittest.TestCase):
             self.assertIn('"'+key+'"',(L/'LauncherBackupPolicy.kt').read_text())
             self.assertIn(key+' = ',(L/'LauncherAppearanceDialog.kt').read_text())
     def test_grid_and_label_rendering(self):
-        s=(L/'LauncherActivity.kt').read_text()
-        for marker in ['grid.verticalSpacing = gridGap(true)','grid.horizontalSpacing = gridGap(false)','tileWidth(), gridGap(false)','val gap = gridGap(true)','caption.textSize = tileLabelSize().toFloat()','labelMeasure.apply','appearance.dockLabelSize.toFloat()','LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize)','setPadding(dockPadding, dp(3), dockPadding, dp(3))']:
+        s=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherAppsAdapter.kt').read_text()
+        for marker in ['grid.verticalSpacing = gridGap(true)','grid.horizontalSpacing = gridGap(false)','tileWidth(), gridGap(false)','val gap = gridGap(true)','caption.textSize = state.labelSize.toFloat()','labelMeasure.apply','appearance.dockLabelSize.toFloat()','LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize)','setPadding(dockPadding, dp(3), dockPadding, dp(3))']:
             self.assertIn(marker,s)
     def test_transition_opt_in_and_cleanup(self):
         s=(L/'LauncherActivity.kt').read_text()

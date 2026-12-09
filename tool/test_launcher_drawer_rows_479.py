@@ -4,7 +4,7 @@ R=Path(__file__).resolve().parents[1]
 L=R/'tool/android/launcher_home'
 class Drawer479(unittest.TestCase):
     def test_shared_geometry(self):
-        a=(L/'LauncherActivity.kt').read_text()
+        a=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherAppsAdapter.kt').read_text()
         for token in ('LauncherGridPolicy.drawerRows(rows, height, gap','count * plan.rows','drawerRowLayout = plan','plan?.padding','plan?.icon','plan?.lines','caption.includeFontPadding = plan == null','drawerRowLayout != plan'):
             self.assertIn(token,a)
     def test_auto_and_effective(self):

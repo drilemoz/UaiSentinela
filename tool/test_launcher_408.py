@@ -22,7 +22,7 @@ class Launcher408(unittest.TestCase):
         self.assertNotIn('dock.clear()', s)
         self.assertNotIn('favorites.clear()', s)
     def test_applied_to_home_and_drawer(self):
-        s = (NATIVE/'LauncherActivity.kt').read_text()
+        s = (NATIVE/'LauncherActivity.kt').read_text() + '\n' + (NATIVE/'LauncherAppsAdapter.kt').read_text()
         for marker in ('if (drawer) appearance.drawerColumns else appearance.homeColumns', 'LauncherGridPolicy.columns', 'grid.addOnLayoutChangeListener', 'dp(tileIconSize())', 'LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize)', 'drawer || appearance.showLabels', 'tile.contentDescription = app.label', 'appearance.dockLabels', 'appearance.dockBackground', 'drawer || !appearance.showDock', 'if (!batteryVisible()) return', 'next.save(this); recreate()', 'nextAppearance != appearance'):
             self.assertIn(marker, s)
     def test_mirrors(self):

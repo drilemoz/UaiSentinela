@@ -14,7 +14,7 @@ class Review529(unittest.TestCase):
         self.assertIn('ValueAnimator.areAnimatorsEnabled()',a)
         self.assertIn('setDuration(150L)',a)
     def test_vacant_tiles(self):
-        a=(L/'LauncherActivity.kt').read_text()
+        a=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherAppsAdapter.kt').read_text()
         self.assertIn('setSelector(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))',a)
         self.assertIn('if (!organizing) { tile.background = null; tile.tag = null }',a)
         self.assertIn('LauncherPressedState.clear(grid)',a)
