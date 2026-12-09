@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.567', build: 567);
+      AppBuildVersion(version: '1.0.571', build: 571);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.567', build: 567),
+      version: AppBuildVersion(version: '1.0.571', build: 571),
       changes: <String>[
-        'Pastas da gaveta em tela inteira branca, com ícones maiores, título e botão de fechar.',
-        'Editores do relógio e consulta do catálogo de aplicativos extraídos da atividade principal.',
+        'Gestos dos indicadores de páginas e do acionador da gaveta extraídos da atividade principal.',
+        'Ciclo de vida do menu contextual e publicação adiada do catálogo centralizados em controlador independente.',
       ],
     ),
   ]);

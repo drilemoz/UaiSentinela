@@ -13,7 +13,7 @@ class ModulesDrawer503(unittest.TestCase):
         self.assertIn('LauncherModuleCatalog.shortcutClass(context.packageName, entry)', apps)
         self.assertIn('entry.label, entry)', apps)
         self.assertIn('appsByComponent = displayed.associateBy', activity)
-        self.assertIn('apps + LauncherModuleTiles.entries(this)' , activity)
+        self.assertIn('LauncherAppCatalogLoader.display(apps, LauncherModuleTiles.entries(this), names::label)' , activity)
         self.assertNotIn('LauncherModuleTiles', apps.split('internal object LauncherApps {')[1])
     def test_dispatch_and_long_press(self):
         activity = (L/'LauncherActivity.kt').read_text()

@@ -1,4 +1,18 @@
-# Arquitetura — Uai Sentinela 1.0.567+567
+# Arquitetura — Uai Sentinela 1.0.571+571
+
+## 1.0.571+571 — Refatoração de gestos e menu contextual (etapas 570–571)
+
+- Gestos dos indicadores de páginas e do acionador da gaveta extraídos da atividade principal.
+- Ciclo de vida do menu contextual e publicação adiada do catálogo centralizados em controlador independente.
+
+[Notas](RELEASE-1.0.571.md) · [Validação](VALIDATION-1.0.571.md)
+
+## 1.0.569+569 — Refatoração de ícones e catálogo (etapas 568–569)
+
+- Personalização de ícones e importação de imagens extraídas para um controlador independente.
+- Preparação dos nomes e ordenação do catálogo de aplicativos separadas da atividade principal.
+
+[Notas](RELEASE-1.0.569.md) · [Validação](VALIDATION-1.0.569.md)
 
 ## 1.0.567+567 — Pastas expandidas e refatoração (etapas 566–567)
 

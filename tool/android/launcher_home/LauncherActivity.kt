@@ -169,9 +169,10 @@ class LauncherActivity : Activity() {
     private var clockEditBackground: android.graphics.drawable.Drawable? = null
     private var clockEditSplitParents = emptyList<Pair<android.view.ViewGroup, Boolean>>()
     private val clockRenderer = LauncherClockRenderer()
-    private lateinit var iconOverrides: LauncherIconOverrides
-    private var pendingIconImage: ComponentName? = null
-    private var iconEditGeneration = 0
+    private val iconEditor by lazy {
+        LauncherIconEditor(this, handler, worker, { design }, { apps }, { names.label(it) },
+            { dp(appearance.drawerIconSize) }, { backupRevision }) { icons.clear(); filterApps() }
+    }
     private lateinit var names: LauncherNames
     private lateinit var externalWidget: LauncherExternalWidget
     private lateinit var widgetStrip: LauncherWidgetStrip
@@ -216,8 +217,9 @@ class LauncherActivity : Activity() {
     private val touchController = LauncherTouchController()
     private val traceTouchSurface get() = touchController.surface
     private var pendingAppPress: PendingAppPress? = null
-    private var appActionsPopup: android.widget.PopupWindow? = null
-    private var heldAppMenu: android.widget.PopupWindow? = null
+    private val surfaceGestures by lazy { LauncherSurfaceGestures(this, ::dp) }
+    private val contextPopup by lazy { LauncherContextPopup(this, handler) }
+    private val appActionsPopup get() = contextPopup.appActionsPopup
     private val iconGesture = LauncherIconGesture<PendingAppPress>()
     private val fallbackPress: PendingAppPress? get() = iconGesture.holdTarget
     private val fallbackHold = Runnable {
@@ -227,7 +229,6 @@ class LauncherActivity : Activity() {
             queueAppPress(press.tile, press.app)
         }
     }
-    private var catalogAfterPopup: (() -> Unit)? = null
     private val appPressMenu = Runnable {
         val press = pendingAppPress
         if (press != null && validAppPress(press)) {
@@ -404,8 +405,7 @@ class LauncherActivity : Activity() {
         syncCenter = LauncherSyncCenter(this) {
             if (active && ::widgetStrip.isInitialized) { widgetStrip.invalidateReading(); restartTelemetry() }
         }
-        iconOverrides = LauncherIconOverrides(this)
-        pendingIconImage = savedInstanceState?.getString("pendingIconImage")?.takeIf(LauncherBackupPolicy::component)?.let(ComponentName::unflattenFromString)
+        iconEditor.restoreState(savedInstanceState)
         icons = LauncherIcons(this, LauncherIconRasterPolicy.size(dp(appearance.drawerIconSize)), appearance.iconPack)
         val packages = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -452,24 +452,7 @@ class LauncherActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == LauncherIconOverridePolicy.REQUEST_IMAGE) {
-            val target = pendingIconImage
-            pendingIconImage = null
-            val uri = if (resultCode == RESULT_OK) data?.data else null
-            if (target != null && uri != null && uri.scheme == "content") {
-                val ticket = ++iconEditGeneration
-                worker.execute {
-                    val bytes = runCatching { iconOverrides.decode(uri) }.getOrNull()
-                    handler.post {
-                        if (!isDestroyed && !isFinishing && ticket == iconEditGeneration && backupRevision == LauncherBackupStore.revision) {
-                            if (bytes != null && iconTargetAvailable(target) && iconOverrides.install(target, bytes)) iconChanged()
-                            else Toast.makeText(this, "Não foi possível importar a imagem", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                }
-            }
-            return
-        }
+        if (iconEditor.onResult(requestCode, resultCode, data)) return
         if (requestCode == LauncherSyncQrActivity.REQUEST) {
             val code = if (resultCode == RESULT_OK) data?.getStringExtra(LauncherSyncQrActivity.EXTRA_CODE) else null
             data?.removeExtra(LauncherSyncQrActivity.EXTRA_CODE)
@@ -544,9 +527,7 @@ class LauncherActivity : Activity() {
         active = false
         scheduleDrawerWarm()
         widgetStrip.invalidateReading()
-        catalogAfterPopup = null
-        appActionsPopup?.dismiss()
-        appActionsPopup = null
+        contextPopup.close()
         diagnostics.onPause()
         finishClockEdit(false)
         cancelClockDrag()
@@ -576,9 +557,7 @@ class LauncherActivity : Activity() {
         clearAppPress()
         AppDiagnostics.launcherStage(if (isChangingConfigurations) "destroyConfiguration" else if (isFinishing) "destroyFinishing" else "destroy")
         active = false
-        catalogAfterPopup = null
-        appActionsPopup?.dismiss()
-        appActionsPopup = null
+        contextPopup.close()
         finishClockEdit(false)
         cancelClockDrag()
         diagnostics.close()
@@ -611,7 +590,7 @@ class LauncherActivity : Activity() {
         outState.putString("search", search.text.toString())
         outState.putBoolean("searchExpanded", searchExpanded)
         outState.putBoolean("homeRecentSearch", homeRecentSearch && searchExpanded)
-        pendingIconImage?.let { outState.putString("pendingIconImage", it.flattenToString()) }
+        iconEditor.saveState(outState)
         super.onSaveInstanceState(outState)
     }
 
@@ -1044,7 +1023,7 @@ class LauncherActivity : Activity() {
             fun publish() {
                 if (!active || ticket != generation || isDestroyed) return
                 // Keep the anchor attached while the edit menu is visible.
-                if (appActionsPopup != null) { catalogAfterPopup = { publish() }; return }
+                if (contextPopup.deferCatalog { publish() }) return
                 // Avoid rebinding the grid during recognition of tap/hold or drag.
                 if (gridPressPoint != null || pendingAppPress != null || localDrag != null) {
                     handler.postDelayed({ publish() }, 120L)
@@ -1638,42 +1617,7 @@ class LauncherActivity : Activity() {
     }
 
     /** Horizontal swipe only on the page indicator: no interception of app/widget gestures. */
-    private fun installPageGesture(view: View) {
-        var startX = 0f
-        var startY = 0f
-        var tracking = false
-        val slop = ViewConfiguration.get(this).scaledTouchSlop
-        val threshold = maxOf(dp(40), slop * 3)
-        view.setOnTouchListener { target, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = event.rawX; startY = event.rawY; tracking = true
-                    target.isPressed = true
-                    target.parent?.requestDisallowInterceptTouchEvent(true)
-                }
-                MotionEvent.ACTION_POINTER_DOWN -> { tracking = false; target.isPressed = false }
-                MotionEvent.ACTION_MOVE -> {
-                    if (kotlin.math.abs(event.rawX - startX) > slop || kotlin.math.abs(event.rawY - startY) > slop) target.isPressed = false
-                }
-                MotionEvent.ACTION_UP -> {
-                    val dx = event.rawX - startX
-                    val dy = event.rawY - startY
-                    target.isPressed = false
-                    if (tracking) {
-                        if (kotlin.math.abs(dx) >= threshold && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) stepPage(if (dx < 0) 1 else -1)
-                        else if (kotlin.math.abs(dx) <= slop && kotlin.math.abs(dy) <= slop) target.performClick()
-                    }
-                    tracking = false
-                    target.parent?.requestDisallowInterceptTouchEvent(false)
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    tracking = false; target.isPressed = false
-                    target.parent?.requestDisallowInterceptTouchEvent(false)
-                }
-            }
-            true
-        }
-    }
+    private fun installPageGesture(view: View) = surfaceGestures.installPageGesture(view, ::stepPage)
 
     private val pageDialogs by lazy {
         LauncherPageDialogs(this, favorites, { design }, { appsByComponent },
@@ -1693,9 +1637,7 @@ class LauncherActivity : Activity() {
         gridPressPoint = null
         gridPressMoved = false
         pendingAppPress = null
-        val preview = heldAppMenu
-        heldAppMenu = null
-        preview?.dismiss()
+        contextPopup.dismissPreview()
         if (owned && ::grid.isInitialized) cancelGridTouch()
     }
 
@@ -2016,50 +1958,7 @@ class LauncherActivity : Activity() {
         return super.dispatchTouchEvent(event)
     }
 
-    private fun installDrawerGesture(view: View) {
-        var startX = 0f
-        var startY = 0f
-        var startedAt = 0L
-        var tracking = false
-        var moved = false
-        val slop = ViewConfiguration.get(this).scaledTouchSlop
-        view.setOnTouchListener { target, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    startX = event.rawX; startY = event.rawY; startedAt = event.eventTime
-                    tracking = true; moved = false
-                    target.isPressed = true
-                    target.parent?.requestDisallowInterceptTouchEvent(true)
-                    true
-                }
-                MotionEvent.ACTION_POINTER_DOWN -> { tracking = false; target.isPressed = false; true }
-                MotionEvent.ACTION_MOVE -> {
-                    moved = moved || LauncherGesturePolicy.movedBeyondSlop(event.rawX-startX, event.rawY-startY, slop.toFloat())
-                    if (moved) target.isPressed = false
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    target.isPressed = false
-                    val dx = event.rawX - startX
-                    val dy = event.rawY - startY
-                    val elapsed = event.eventTime - startedAt
-                    val threshold = LauncherGesturePolicy.swipeThreshold(dp(48), dp(32), slop, elapsed)
-                    if (tracking) {
-                        when (LauncherGesturePolicy.direction(dx, dy, threshold)) {
-                            HomeDirection.UP -> if (!drawer) showDrawer(true)
-                            HomeDirection.DOWN -> if (drawer) showDrawer(false)
-                            else -> if (!moved && !LauncherGesturePolicy.movedBeyondSlop(dx, dy, slop.toFloat())) target.performClick()
-                        }
-                    }
-                    tracking = false
-                    target.parent?.requestDisallowInterceptTouchEvent(false)
-                    true
-                }
-                MotionEvent.ACTION_CANCEL -> { tracking = false; target.isPressed = false; target.parent?.requestDisallowInterceptTouchEvent(false); true }
-                else -> true
-            }
-        }
-    }
+    private fun installDrawerGesture(view: View) = surfaceGestures.installDrawerGesture(view, { drawer }, ::showDrawer)
 
     private fun renderDock() {
         if (!::dockRow.isInitialized || drawer || !appearance.showDock) return
@@ -2393,9 +2292,7 @@ class LauncherActivity : Activity() {
             drawerGeometryDirty = true
             grid.requestLayout()
         }
-        val collator = java.text.Collator.getInstance()
-        val displayed = (apps + LauncherModuleTiles.entries(this)).map { it.copy(label = names.label(it)) }
-            .sortedWith { a, b -> collator.compare(a.label, b.label) }
+        val displayed = LauncherAppCatalogLoader.display(apps, LauncherModuleTiles.entries(this), names::label)
         appsByComponent = displayed.associateBy { it.component }
         // Both surfaces resolve the same stable keys; the installed-app catalog stays separate.
         drawerController.replaceCatalog(displayed)
@@ -2418,82 +2315,7 @@ class LauncherActivity : Activity() {
             { component, value -> names.set(component, value); refreshAppNames(); filterApps() },
             ::customizeIcon, ::filterApps)
 
-    private fun iconTargetAvailable(target: ComponentName): Boolean =
-        LauncherBackupPolicy.component(target.flattenToString()) &&
-            (LauncherModuleTiles.resolve(packageName, target) != null ||
-                runCatching { packageManager.getActivityInfo(target, 0); true }.getOrDefault(false))
-
-    private fun iconChanged() {
-        icons.clear()
-        filterApps()
-        Toast.makeText(this, "Ícone atualizado no launcher", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun saveIconChoice(target: ComponentName, value: String?) {
-        iconEditGeneration++
-        if (iconTargetAvailable(target) && iconOverrides.set(target, value)) iconChanged()
-        else Toast.makeText(this, "Ícone ou aplicativo indisponível", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun choosePackIcon(target: ComponentName) {
-        val ui = LauncherSettingsUi(this, design)
-        val packs = LauncherIconPack.installed(this)
-        if (packs.isEmpty()) { ui.help("Pacotes de ícones", "Nenhum pacote compatível instalado."); return }
-        ui.choices("Escolher pacote de ícones", packs.map { it.second }) { index ->
-            val pack = packs[index].first
-            ui.choices("Ícone do pacote", listOf("Ícone correspondente a este atalho", "Ícone de outro aplicativo")) { option ->
-                fun select(source: ComponentName) {
-                    val ticket = ++iconEditGeneration
-                    val previewPixels = dp(appearance.drawerIconSize)
-                    worker.execute {
-                        val exists = runCatching { LauncherIconPack(applicationContext, pack).drawable(source, previewPixels) != null }.getOrDefault(false)
-                        handler.post {
-                            if (!isDestroyed && !isFinishing && ticket == iconEditGeneration && backupRevision == LauncherBackupStore.revision) {
-                                if (exists) saveIconChoice(target, "pack:$pack:${source.flattenToString()}")
-                                else Toast.makeText(this, "O pacote não contém um ícone para esse aplicativo", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                }
-                if (option == 0) select(target)
-                else LauncherAppNamesDialog.show(this, design, apps, "Escolher aplicativo de referência", originalIcons = true) { select(it.component) }
-            }
-        }
-    }
-
-    private fun customizeIcon(app: LauncherApp) {
-        val target = app.component
-        if (!iconTargetAvailable(target)) return
-        iconEditGeneration++
-        val ui = LauncherSettingsUi(this, design)
-        val current = iconOverrides.get(target)
-        val description = when (current?.substringBefore(':')) {
-            "original" -> if (app.module != null) "Original do módulo" else "Original do Android"
-            "app" -> "Ícone de outro aplicativo"
-            "pack" -> "Pacote individual"
-            "image" -> "Imagem pessoal"
-            else -> "Padrão do launcher"
-        }
-        ui.choices("Ícone de ${names.label(app)} · $description", listOf("Usar imagem do aparelho", "Escolher ícone de outro aplicativo", "Escolher pacote instalado", (if (app.module != null) "Usar ícone original do módulo" else "Usar ícone original do Android"), "Restaurar padrão do launcher")) { option ->
-            when (option) {
-                0 -> {
-                    pendingIconImage = target
-                    try {
-                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), LauncherIconOverridePolicy.REQUEST_IMAGE)
-                    } catch (error: Exception) {
-                        pendingIconImage = null
-                        Toast.makeText(this, "Seletor de imagens indisponível", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                1 -> LauncherAppNamesDialog.show(this, design, apps + LauncherModuleTiles.entries(this), "Escolher ícone original", originalIcons = true) { source ->
-                    saveIconChoice(target, "app:${source.component.flattenToString()}")
-                }
-                2 -> choosePackIcon(target)
-                3 -> saveIconChoice(target, "original")
-                4 -> saveIconChoice(target, null)
-            }
-        }
-    }
+    private fun customizeIcon(app: LauncherApp) = iconEditor.customizeIcon(app)
 
     private fun chooseAppPosition(app: LauncherApp) {
         if (!appearance.desktop || !loaded || localDrag != null || clockEdit != null) return
@@ -2616,26 +2438,7 @@ class LauncherActivity : Activity() {
                 if (drawer) openDrawerFolder(folderId) else openFolder(folderId)
             })
         }
-        appActionsPopup?.dismiss()
-        fun releasePopup() {
-            val publish = catalogAfterPopup
-            catalogAfterPopup = null
-            if (publish != null) handler.post { publish() }
-        }
-        val menu = LauncherContextMenu(this, design)
-        val popup = android.widget.PopupWindow(this)
-        appActionsPopup = popup
-        if (preview) heldAppMenu = popup
-        popup.setOnDismissListener {
-            if (heldAppMenu === popup) heldAppMenu = null
-            if (appActionsPopup === popup) { appActionsPopup = null; releasePopup() }
-        }
-        if (runCatching { menu.show(popup, root, anchor, compactActions, preview) }
-                .onFailure { AppDiagnostics.launcherFailure("appActionsPopup", it) }.isSuccess) return
-        if (heldAppMenu === popup) heldAppMenu = null
-        appActionsPopup = null
-        releasePopup()
-        if (!preview) menu.showDialog(compactActions)
+        contextPopup.show(design, root, anchor, compactActions, preview)
     }
 
     private fun editApp(app: LauncherApp, organization: List<Pair<String, () -> Unit>>) =
@@ -2714,8 +2517,7 @@ class LauncherActivity : Activity() {
         val dialog = AlertDialog.Builder(ui.context).setTitle("Restaurar configurações do launcher?")
             .setMessage("Remove a organização das páginas, pastas, dock, widgets, gestos, nomes e ícones personalizados do launcher. Não altera aplicativos instalados, papel de parede do Android, viagens, câmeras, APIs, tema geral ou vínculo AL Sistemas. Faça um backup antes se quiser recuperar a organização.")
             .setPositiveButton("Restaurar") { _, _ ->
-                iconEditGeneration++
-                pendingIconImage = null
+                iconEditor.invalidate()
                 finishClockEdit(false); cancelClockDrag(); cancelOrganizationDrag()
                 if (organizing) setOrganizing(false)
                 if (!externalWidget.restoreDefaults()) {

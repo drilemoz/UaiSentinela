@@ -12,7 +12,8 @@ class Dialogs476(unittest.TestCase):
         self.assertFalse(any('Toast.makeText' in line and 'ui::style' in line for line in s.splitlines()))
     def test_anchored_popup(self):
         s=(L/'LauncherActivity.kt').read_text()
-        self.assertIn('android.widget.PopupWindow(this)', s)
+        self.assertIn('contextPopup.show(design, root, anchor, compactActions, preview)', s)
+        self.assertIn('PopupWindow(activity)', (L/'LauncherContextPopup.kt').read_text())
         menu=(L/'LauncherContextMenu.kt').read_text()
         self.assertIn('popup.showAsDropDown(anchor', menu)
         self.assertIn('close(); action.run()', menu)

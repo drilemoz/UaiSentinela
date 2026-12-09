@@ -18,7 +18,7 @@ class GestureBuildfix495(unittest.TestCase):
             self.assertIn(marker,swipe)
     def test_dock_and_drag(self):
         s=(L/'LauncherActivity.kt').read_text()
-        d=s.split('private fun installDrawerGesture')[1].split('private fun renderDock')[0]
+        d=(L/'LauncherSurfaceGestures.kt').read_text().split('fun installDrawerGesture')[1]
         self.assertIn('moved = moved || LauncherGesturePolicy.movedBeyondSlop',d)
         self.assertIn('!moved && !LauncherGesturePolicy.movedBeyondSlop',d)
         for marker in ('launcherFailure(if (area == Area.DRAWER) "drawerDrag" else "workspaceDrag", it)', 'launcherFailure("organizationDrag", it)'):

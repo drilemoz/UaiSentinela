@@ -12,8 +12,8 @@ class Menu528(unittest.TestCase):
         for x in ('showHiddenApps()', 'putStringSet("hidden_apps"', 'setNeutralButton("Mostrar todos")', '31 -> showHiddenApps()'):
             self.assertIn(x,self.s)
     def test_new_menu_and_removal(self):
-        for x in ('android.widget.PopupWindow(this)','menu.show(popup, root, anchor, compactActions, preview)','favorites.remove(app.component)','favorites.page() == actionPage','Ocultar da gaveta'):
-            self.assertIn(x,self.s)
+        for x in ('PopupWindow(activity)','menu.show(popup, root, anchor, compactActions, preview)','favorites.remove(app.component)','favorites.page() == actionPage','Ocultar da gaveta'):
+            self.assertIn(x,self.s + (L/'LauncherContextPopup.kt').read_text())
         self.assertNotIn('android.widget.PopupMenu(ui.popupContext, anchor)',self.s)
         f=(L/'LauncherFavorites.kt').read_text().split('fun remove(component: ComponentName)')[1].split('fun toggle(')[0]
         self.assertIn('filterNot { it == component }',f)

@@ -5,6 +5,6 @@
   "namespace": "alsistemas.uaisentinela",
   "identityStatus": "full-uaisentinela-technical-identity",
   "notes": "Identidade independente Uai Sentinela; sem migração da instalação anterior.",
-  "version": "1.0.567",
-  "build": 567
+  "version": "1.0.571",
+  "build": 571
 }

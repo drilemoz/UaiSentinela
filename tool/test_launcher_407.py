@@ -15,7 +15,7 @@ class Launcher407(unittest.TestCase):
             self.assertIn('if (index < 0 || target !in values.indices) return false', source)
             self.assertIn('values.add(target, values.removeAt(index))', source)
     def test_dock_and_gestures_are_separate_from_scroll(self):
-        activity = (NATIVE/'LauncherActivity.kt').read_text()
-        for marker in ('workspace.addView(appSurface, LinearLayout.LayoutParams(-1, 0, 1f))', 'appSurface.addView(grid, android.widget.FrameLayout.LayoutParams(-1, -1))', 'workspace.addView(dockPanel', 'dockPanel.visibility = if (drawer || !appearance.showDock) View.GONE else View.VISIBLE', 'installDrawerGesture(clock)', 'installDrawerGesture(this)', 'target.performClick()', 'MotionEvent.ACTION_CANCEL', 'HomeDirection.UP -> if (!drawer)', 'HomeDirection.DOWN -> if (drawer)', 'target.parent?.requestDisallowInterceptTouchEvent(false)', 'dock.move(app.component, -1)', 'favorites.move(app.component, 1)', 'dock.clear(); filterApps()'):
+        activity = (NATIVE/'LauncherActivity.kt').read_text() + (NATIVE/'LauncherSurfaceGestures.kt').read_text()
+        for marker in ('workspace.addView(appSurface, LinearLayout.LayoutParams(-1, 0, 1f))', 'appSurface.addView(grid, android.widget.FrameLayout.LayoutParams(-1, -1))', 'workspace.addView(dockPanel', 'dockPanel.visibility = if (drawer || !appearance.showDock) View.GONE else View.VISIBLE', 'installDrawerGesture(clock)', 'installDrawerGesture(this)', 'target.performClick()', 'MotionEvent.ACTION_CANCEL', 'HomeDirection.UP -> if (!drawer())', 'HomeDirection.DOWN -> if (drawer())', 'target.parent?.requestDisallowInterceptTouchEvent(false)', 'dock.move(app.component, -1)', 'favorites.move(app.component, 1)', 'dock.clear(); filterApps()'):
             self.assertIn(marker, activity)
         self.assertNotIn('installDrawerGesture(grid)', activity)

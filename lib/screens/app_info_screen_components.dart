@@ -78,9 +78,27 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release571 = _ReleaseCard(
+          version: '1.0.571',
+          current: true,
+          changes: [
+            'Gestos dos indicadores de páginas e do acionador da gaveta extraídos da atividade principal.',
+            'Ciclo de vida do menu contextual e publicação adiada do catálogo centralizados em controlador independente.',
+          ],
+        );
+
+const _release569 = _ReleaseCard(
+          version: '1.0.569',
+          current: false,
+          changes: [
+            'Personalização de ícones e importação de imagens extraídas para um controlador independente.',
+            'Preparação dos nomes e ordenação do catálogo de aplicativos separadas da atividade principal.',
+          ],
+        );
+
 const _release567 = _ReleaseCard(
           version: '1.0.567',
-          current: true,
+          current: false,
           changes: [
             'Pastas da gaveta em tela inteira branca, com ícones maiores, título e botão de fechar.',
             'Editores do relógio e consulta do catálogo de aplicativos extraídos da atividade principal.',
