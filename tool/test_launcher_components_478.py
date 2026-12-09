@@ -15,7 +15,7 @@ class SharedComponents478(unittest.TestCase):
     def test_field_reuse(self):
         ui = (L/'LauncherSettingsUi.kt').read_text()
         self.assertIn('= textField(prompt).apply', ui)
-        for file, token in [('LauncherAppNamesDialog.kt','ui.searchField("Buscar aplicativo")'), ('LauncherExternalWidget.kt','ui.searchField("Buscar widget")'), ('LauncherActivity.kt','searchField("Buscar aplicativos")'), ('LauncherFolderDialogs.kt','ui.textField("Nome da pasta")'), ('LauncherActivity.kt','ui.textField("Nome do atalho")')]:
+        for file, token in [('LauncherAppNamesDialog.kt','ui.searchField("Buscar aplicativo")'), ('LauncherExternalWidget.kt','ui.searchField("Buscar widget")'), ('LauncherActivity.kt','searchField("Buscar aplicativos")'), ('LauncherFolderDialogs.kt','ui.textField("Nome da pasta")'), ('LauncherShortcutEditor.kt','ui.textField("Nome do atalho")')]:
             self.assertIn(token, (L/file).read_text())
     def test_adaptive_selector(self):
         ui = (L/'LauncherSettingsUi.kt').read_text()

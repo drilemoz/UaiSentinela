@@ -6,12 +6,12 @@ class Launcher429(unittest.TestCase):
     def setUp(self): self.s=(L/'LauncherActivity.kt').read_text()
     def test_clean_home_and_clock(self):
         for marker in ('appSurface.addView(desktopClock', 'android.widget.TextClock', 'favorites.page() == 0 && names.clockVisible()', 'names.setClockVisible(checked)', 'bottom.addView(gestureHandle'):
-            self.assertIn(marker,self.s)
+            self.assertIn(marker,self.s + (L/'LauncherClockRenderer.kt').read_text())
         for marker in ('bottom.addView(desktopAdd','bottom.addView(desktopSettings','desktopEmptyAdd'):
             self.assertNotIn(marker,self.s)
     def test_settings_and_renaming(self):
-        for marker in ('LauncherSettingsMenu.show(this, design', 'Renomear atalho','setNeutralButton("Restaurar")','names.set(app.component, value)','android.widget.PopupWindow(this)', 'if (app.component == ComponentName(this, LauncherActivity::class.java)) showLauncherSettings()'):
-            self.assertIn(marker,self.s)
+        for marker in ('LauncherSettingsMenu.show(this, design', 'Renomear atalho','setNeutralButton("Restaurar")','names.set(component, value)','android.widget.PopupWindow(this)', 'if (app.component == ComponentName(this, LauncherActivity::class.java)) showLauncherSettings()'):
+            self.assertIn(marker,self.s + (L/'LauncherShortcutEditor.kt').read_text())
         self.assertIn('"Configurações do launcher"',(L/'LauncherApps.kt').read_text())
         self.assertIn('prefs.edit().putBoolean("clock_visible", visible)',(L/'LauncherNames.kt').read_text())
     def test_drawer_drag_local(self):

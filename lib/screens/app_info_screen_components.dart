@@ -78,9 +78,27 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release561 = _ReleaseCard(
+          version: '1.0.561',
+          current: true,
+          changes: [
+            'Grade da HOME independente da posição do relógio; validação de novos posicionamentos sobre os atalhos visíveis.',
+            'Construção e aparência do relógio extraídas da atividade principal; editor de atalhos com espaçamento e rolagem.',
+          ],
+        );
+
+const _release559 = _ReleaseCard(
+          version: '1.0.559',
+          current: false,
+          changes: [
+            'Gerenciamento de páginas e edição de atalhos extraídos da atividade principal, preservando os dados e ações existentes.',
+            'Aplicação das animações da grade separada do controle de navegação, sem adicionar recursos.',
+          ],
+        );
+
 const _release557 = _ReleaseCard(
           version: '1.0.557',
-          current: true,
+          current: false,
           changes: [
             'Dock com renderização separada e limpeza de caches centralizada, preservando os gestos existentes.',
             'Configurações com Voltar legível, lupa, ajuda e X no cabeçalho; recuperação limitada de carregamentos de ícones descartados ou malsucedidos.',

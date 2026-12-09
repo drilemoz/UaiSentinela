@@ -24,9 +24,8 @@ internal object LauncherClockPolicy {
         val c = normalize(config.x, config.y, config.size)
         val left = ((w - cw).toLong() * c.x / MAX_POSITION).toInt()
         val top = ((h - ch).toLong() * c.y / MAX_POSITION).toInt()
-        val below = h - top - ch
-        // The grid stays contiguous and scrollable, and never covers the clock.
-        val grid = if (below >= top) Bounds(0, top + ch, w, below) else Bounds(0, 0, w, top)
+        // Clock is an overlay; moving or resizing it must never reflow the grid.
+        val grid = Bounds(0, 0, w, h)
         return Layout(Bounds(left, top, cw, ch), grid)
     }
     fun position(offset: Float, travel: Int, fallback: Int): Int =

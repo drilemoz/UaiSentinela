@@ -155,8 +155,8 @@ internal class LauncherSettingsUi(activity: Activity, val design: LauncherDesign
             }, LinearLayout.LayoutParams(dp(24), -2))
             setOnClickListener { action() }
         }
-    fun append(parent: LinearLayout, child: View) {
-        parent.addView(child, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
+    fun append(parent: LinearLayout, child: View, gapDp: Int = 4) {
+        parent.addView(child, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(gapDp) })
     }
     fun style(dialog: AlertDialog) = style(dialog, 100)
     fun style(dialog: AlertDialog, backgroundOpacity: Int) {

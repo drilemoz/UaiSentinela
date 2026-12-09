@@ -11,8 +11,8 @@ class Clock481(unittest.TestCase):
         self.assertIn('private fun renderMode() {\n        renderWallpaper()\n        ViewCompat.requestApplyInsets(root)',a)
     def test_draft_and_save(self):
         a=(L/'LauncherActivity.kt').read_text().split('private fun showClockEditor()')[1].split('private fun renderDesktopEmpty()')[0]
-        self.assertEqual(a.count('names.setClockConfig('),1)
-        self.assertIn('names.setClockConfig(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))',a)
+        self.assertEqual(a.count('saveClockPlacement('),1)
+        self.assertIn('saveClockPlacement(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))',a)
         self.assertIn('preview.configure(draft)',a)
         self.assertIn('onPreviewChanged(next)',a)
         self.assertIn('setNegativeButton("Cancelar", null)',a)

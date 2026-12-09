@@ -1,3 +1,17 @@
+## 1.0.561+561 — Relógio independente e espaçamento de menus (etapas 560–561)
+
+- Grade da HOME independente da posição do relógio; validação de novos posicionamentos sobre os atalhos visíveis.
+- Construção e aparência do relógio extraídas da atividade principal; editor de atalhos com espaçamento e rolagem.
+
+[Notas](RELEASE-1.0.561.md) · [Validação](VALIDATION-1.0.561.md)
+
+## 1.0.559+559 — Revisão estrutural (etapas 558–559)
+
+- Gerenciamento de páginas e edição de atalhos extraídos da atividade principal, preservando os dados e ações existentes.
+- Aplicação das animações da grade separada do controle de navegação, sem adicionar recursos.
+
+[Notas](RELEASE-1.0.559.md) · [Validação](VALIDATION-1.0.559.md)
+
 ## 1.0.557+557 — Refatoração do dock e memória (etapas 556–557)
 
 - Dock com renderização separada e limpeza de caches centralizada, preservando os gestos existentes.

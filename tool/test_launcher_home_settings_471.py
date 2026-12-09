@@ -27,10 +27,10 @@ class HomeSettings471(unittest.TestCase):
         self.assertNotIn('.save(',s)
         self.assertNotIn('style.isEnabled',s)
     def test_routes_and_pages(self):
-        s=(L/'LauncherActivity.kt').read_text()
+        s=(L/'LauncherActivity.kt').read_text() + (L/'LauncherPageDialogs.kt').read_text()
         for text in ('"Tela inicial" to listOf(0, 30, 12, 13, 7, 15)','"Dock" to listOf(22, 17, 4)','LauncherAppearanceScope.Scope.HOME','LauncherAppearanceScope.Scope.DOCK','ui.switch(form, "Rolagem circular", favorites.loopPages())','favorites.setLoopPages(checked); renderPages()','dialog.dismiss(); managePage(index)'):
             self.assertIn(text,s)
-        page=s.split('private fun managePages()')[1].split('private fun managePage(')[0]
+        page=(L/'LauncherPageDialogs.kt').read_text().split('fun managePages() {')[1].split('private fun managePage(')[0]
         self.assertNotIn('it.packageName',page)
         self.assertIn('LauncherPagePolicy.MAX_PAGES',page)
     def test_shared_components(self):

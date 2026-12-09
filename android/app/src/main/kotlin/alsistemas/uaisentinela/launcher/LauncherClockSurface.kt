@@ -32,9 +32,9 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
         }
         requestLayout(); invalidate()
     }
-    private fun bounds(next: LauncherClockConfig): LauncherClockPolicy.Bounds = LauncherClockPolicy.layout(width, height,
+    fun clockBounds(next: LauncherClockConfig, dateVisible: Boolean = showDate): LauncherClockPolicy.Bounds = LauncherClockPolicy.layout(width, height,
         LauncherDesign.dp(context, LauncherClockPolicy.requestedWidthDp(next)),
-        LauncherDesign.dp(context, LauncherClockPolicy.requestedHeightDp(next, showDate)), next).clock
+        LauncherDesign.dp(context, LauncherClockPolicy.requestedHeightDp(next, dateVisible)), next).clock
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         if (onEdit == null) return super.onInterceptTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -47,14 +47,14 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
         val indices = (0 until event.pointerCount).filter { it != skip }
         if (indices.isEmpty() || indices.size > 2) { gesture = null; return }
         val a = indices[0]; val b = indices.getOrNull(1)
-        gesture = LauncherClockEditGesture(config, width, height, bounds(config), event.getX(a), event.getY(a),
+        gesture = LauncherClockEditGesture(config, width, height, clockBounds(config), event.getX(a), event.getY(a),
             if (b == null) 0f else hypot(event.getX(b)-event.getX(a), event.getY(b)-event.getY(a)))
     }
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val change = onEdit ?: return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val c = bounds(config)
+                val c = clockBounds(config)
                 tracking = event.x >= c.left && event.x < c.left + c.width && event.y >= c.top && event.y < c.top + c.height
                 if (tracking) rebase(event)
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -67,7 +67,7 @@ internal class LauncherClockSurface(context: Context) : FrameLayout(context) {
                     else if (event.pointerCount == 2) g.resize(hypot(event.getX(1)-event.getX(0), event.getY(1)-event.getY(0)))
                     else config
                 }
-                if (next != null && next != config) { configure(next); change(next) }
+                if (next != null && next != config) { configure(next, showDate); change(next) }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 tracking = false; gesture = null; parent?.requestDisallowInterceptTouchEvent(false)

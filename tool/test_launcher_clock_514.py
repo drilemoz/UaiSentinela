@@ -6,8 +6,11 @@ L=R/'tool/android/launcher_home'
 class Clock514(unittest.TestCase):
     def test_both_clocks_open_same_route(self):
         a=(L/'LauncherActivity.kt').read_text()
-        self.assertEqual(a.count('setOnClickListener { openModule(LauncherModule.CLOCK) }'),3)
-        self.assertIn('setOnLongClickListener { beginClockDrag(); true }',a)
+        self.assertEqual(a.count('setOnClickListener { openModule(LauncherModule.CLOCK) }'),2)
+        self.assertIn('{ openModule(LauncherModule.CLOCK) }, ::beginClockDrag',a)
+        self.assertIn('setOnClickListener { openClock() }',(L/'LauncherClockRenderer.kt').read_text())
+        self.assertIn('setOnLongClickListener { beginDrag(); true }',(L/'LauncherClockRenderer.kt').read_text())
+        self.assertIn('::beginClockDrag',a)
         self.assertIn('16 -> { showDrawer(false); showClockActions() }',a)
         routes=(R/'lib/app/launcher_module_routes.dart').read_text()
         self.assertIn("'clock' => const ClockDashboardScreen()",routes)

@@ -21,7 +21,7 @@ class Launcher454(unittest.TestCase):
         self.assertIn('"loop_pages" -> value is Boolean',p)
         self.assertIn('prefs.getBoolean("loop_pages", false)',(L/'LauncherFavorites.kt').read_text())
     def test_menu_and_mirror(self):
-        s=(L/'LauncherActivity.kt').read_text()
+        s=(L/'LauncherActivity.kt').read_text() + (L/'LauncherPageDialogs.kt').read_text()
         for marker in ['apps.take(3)', 'Página principal fixa (relógio)', 'Mover para a esquerda','Mover para a direita','Excluir página vazia','Rolagem circular', 'clockDrag != null']:
             self.assertIn(marker,s)
         for name in ['LauncherActivity.kt','LauncherFavorites.kt','LauncherPagePolicy.kt','LauncherBackupPolicy.kt']:

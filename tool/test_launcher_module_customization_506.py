@@ -6,8 +6,9 @@ class ModuleCustomization506(unittest.TestCase):
     def test_names_shared_and_search_preserves_original(self):
         a=(L/'LauncherActivity.kt').read_text()
         self.assertIn('(apps + LauncherModuleTiles.entries(this)).map { it.copy(label = names.label(it)) }',a)
-        self.assertIn('if (app.component !in appsByComponent) return',a)
-        self.assertIn('names.set(app.component, value)',a)
+        self.assertIn('if (!available(app.component)) return',(L/'LauncherShortcutEditor.kt').read_text())
+        self.assertIn('{ it in appsByComponent }',a)
+        self.assertIn('names.set(component, value)',a)
         self.assertIn('refreshAppNames(); filterApps()',a)
         self.assertIn('${it.id} ${it.label} ${it.description}',(L/'LauncherApps.kt').read_text())
     def test_shared_actions_no_uninstall_for_modules(self):

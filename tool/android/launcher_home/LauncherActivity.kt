@@ -169,9 +169,7 @@ class LauncherActivity : Activity() {
     private var clockEditTouch = false
     private var clockEditBackground: android.graphics.drawable.Drawable? = null
     private var clockEditSplitParents = emptyList<Pair<android.view.ViewGroup, Boolean>>()
-    private var appliedClockSize = -1
-    private var appliedClockStyle: LauncherClockStyle? = null
-    private var appliedClockFrame: LauncherClockStylePolicy.Frame? = null
+    private val clockRenderer = LauncherClockRenderer()
     private lateinit var iconOverrides: LauncherIconOverrides
     private var pendingIconImage: ComponentName? = null
     private var iconEditGeneration = 0
@@ -313,12 +311,7 @@ class LauncherActivity : Activity() {
     /** Cancel all transforms before any new layout, touch, drag or lifecycle exit. */
     private fun resetDrawerMotion() {
         if (!::grid.isInitialized) return
-        grid.animate().cancel()
-        grid.alpha = 1f
-        grid.translationY = 0f
-        grid.translationX = 0f
-        grid.scaleX = 1f
-        grid.scaleY = 1f
+        LauncherGridMotion.reset(grid)
     }
 
     /** Animate only the newly rendered grid, never the window, widget host or wallpaper. */
@@ -328,13 +321,7 @@ class LauncherActivity : Activity() {
             active && grid.isShown && grid.isAttachedToWindow && localDrag == null && !organizing &&
                 (drawer || !externalWidget.hasVisibleWidgets()),
             android.animation.ValueAnimator.areAnimatorsEnabled()) ?: return
-        grid.alpha = plan.alpha
-        grid.translationY = plan.offsetDp * resources.displayMetrics.density
-        grid.scaleX = plan.scale
-        grid.scaleY = plan.scale
-        grid.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
-            .setDuration(plan.durationMs).start()
+        LauncherGridMotion.drawer(grid, plan.alpha, plan.offsetDp * resources.displayMetrics.density, plan.scale, plan.durationMs)
     }
     private fun animatePageContent(style: String, direction: Int) {
         resetDrawerMotion()
@@ -342,11 +329,7 @@ class LauncherActivity : Activity() {
             active && grid.isShown && grid.isAttachedToWindow && localDrag == null && !organizing &&
                 clockEdit == null && clockDrag == null && (drawer || !externalWidget.hasVisibleWidgets()),
             android.animation.ValueAnimator.areAnimatorsEnabled()) ?: return
-        grid.alpha = plan.alpha
-        grid.translationX = dp(plan.offsetDp).toFloat()
-        grid.scaleX = plan.scale; grid.scaleY = plan.scale
-        grid.animate().alpha(1f).translationX(0f).scaleX(1f).scaleY(1f)
-            .setInterpolator(android.view.animation.DecelerateInterpolator()).setDuration(plan.durationMs).start()
+        LauncherGridMotion.page(grid, plan.alpha, dp(plan.offsetDp).toFloat(), plan.scale, plan.durationMs)
     }
     private var loaded = false
     private var apps = emptyList<LauncherApp>()
@@ -1015,35 +998,11 @@ class LauncherActivity : Activity() {
         }) { intent ->
             launchSafely(intent, "Configurações indisponíveis")
         }
-        desktopClock = vertical().apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(2), dp(4), dp(2))
-            addView(android.widget.TextClock(this@LauncherActivity).apply {
-                gravity = Gravity.CENTER
-                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-                maxLines = 1
-            }, LinearLayout.LayoutParams(-1, 0, 3f))
-            addView(android.widget.TextClock(this@LauncherActivity).apply {
-                format12Hour = "EEEE, d 'de' MMMM"; format24Hour = format12Hour
-                gravity = Gravity.CENTER; maxLines = 1
-                setAutoSizeTextTypeUniformWithConfiguration(8, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-            }, LinearLayout.LayoutParams(-1, 0, 1f))
-            desktopWeather = label("Clima · abrir para atualizar", 12f, design.muted).apply {
-                gravity = Gravity.CENTER; maxLines = 1
-                setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-                visibility = if (homeExtras.getBoolean("weather", true)) View.VISIBLE else View.GONE
-            }
-            addView(desktopWeather, LinearLayout.LayoutParams(-1, 0, 1f))
-            desktopCharging = label("", 12f, design.text).apply {
-                gravity = Gravity.CENTER; maxLines = 1; visibility = View.GONE
-                setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-            }
-            addView(desktopCharging, LinearLayout.LayoutParams(-1, 0, 1f))
-            contentDescription = "Relógio; toque para abrir central, mantenha pressionado para mover"
-            isFocusable = true
-            setOnClickListener { openModule(LauncherModule.CLOCK) }
-            setOnLongClickListener { beginClockDrag(); true }
-        }
+        val clockViews = clockRenderer.build(this, design, homeExtras.getBoolean("weather", true),
+            { openModule(LauncherModule.CLOCK) }, ::beginClockDrag)
+        desktopClock = clockViews.clock
+        desktopWeather = clockViews.weather
+        desktopCharging = clockViews.charging
         workspace.addView(widgetStrip.view, LinearLayout.LayoutParams(-1, -2))
         folderRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         folderStrip = android.widget.HorizontalScrollView(this).apply {
@@ -1475,37 +1434,7 @@ class LauncherActivity : Activity() {
         val config = clockEdit ?: names.clockConfig()
         val style = names.clockStyle()
         clockSurface.configure(config, style.date != "hidden")
-        val time = desktopClock.getChildAt(0) as android.widget.TextClock
-        val dateView = desktopClock.getChildAt(1) as android.widget.TextClock
-        if (appliedClockStyle != style) {
-            time.typeface = clockTypeface(style.font)
-            time.format12Hour = LauncherClockStylePolicy.timePattern(style, false)
-            time.format24Hour = LauncherClockStylePolicy.timePattern(style, true)
-            val pattern = LauncherClockStylePolicy.datePattern(style)
-            dateView.format12Hour = pattern; dateView.format24Hour = pattern
-            dateView.visibility = if (style.date == "hidden") View.GONE else View.VISIBLE
-            appliedClockStyle = style
-        }
-        for (view in listOf(time, dateView)) {
-            wallpaperLabel(view, design.text)
-            if (style.color != "auto") {
-                val color = LauncherClockStylePolicy.color(style, design.text)
-                view.setTextColor(color); view.setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), LauncherClockStylePolicy.shadow(color))
-            }
-        }
-        val frame = LauncherClockStylePolicy.frame(style.model, time.currentTextColor)
-        if (clockEdit == null && appliedClockFrame != frame) {
-            desktopClock.background = if (frame.fill == 0 && frame.strokeDp == 0) null else android.graphics.drawable.GradientDrawable().apply {
-                setColor(frame.fill); cornerRadius = dp(frame.radiusDp).toFloat()
-                if (frame.strokeDp > 0) setStroke(dp(frame.strokeDp), frame.stroke)
-            }
-            desktopClock.setPadding(dp(4), dp(2), dp(4), dp(2))
-            appliedClockFrame = frame
-        }
-        if (appliedClockSize != config.size) {
-            time.setAutoSizeTextTypeUniformWithConfiguration(12, config.size, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-            appliedClockSize = config.size
-        }
+        clockRenderer.render(desktopClock, config, style, design, clockEdit != null, ::wallpaperLabel)
         val wasVisible = desktopClock.visibility == View.VISIBLE
         desktopClock.visibility = if (appearance.desktop && !drawer && favorites.page() == 0 && names.clockVisible()) View.VISIBLE else View.GONE
         if (desktopClock.visibility != View.VISIBLE) { finishClockEdit(false); cancelClockDrag() }
@@ -1516,6 +1445,28 @@ class LauncherActivity : Activity() {
             lastBatteryRefresh = null; restartTelemetry()
         }
         scheduleHomeWeather()
+    }
+
+    private fun clockPlacementAvailable(config: LauncherClockConfig): Boolean {
+        if (!::grid.isInitialized || drawer || favorites.page() != 0 || !appearance.desktop) return true
+        val candidate = clockSurface.clockBounds(config, names.clockStyle().date != "hidden")
+        if (candidate.width <= 0 || candidate.height <= 0) return true
+        val occupied = (0 until grid.childCount).mapNotNull { i ->
+            val slot = adapter.logicalPosition(grid.firstVisiblePosition + i)
+            grid.getChildAt(i).takeIf { adapter.cellComponents.getOrNull(slot) != null }
+        }
+        val widgets = clockSurface.widgets as? android.view.ViewGroup
+        val visibleWidgets = if (widgets == null) emptyList() else (0 until widgets.childCount).map { widgets.getChildAt(it) }
+        return LauncherClockPlacement.available(clockSurface, candidate, occupied + visibleWidgets)
+    }
+
+    private fun saveClockPlacement(config: LauncherClockConfig): Boolean {
+        if (!clockPlacementAvailable(config)) {
+            Toast.makeText(this, "Escolha uma área livre para o relógio.", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        names.setClockConfig(config)
+        return true
     }
 
     private fun beginClockEdit() {
@@ -1570,8 +1521,8 @@ class LauncherActivity : Activity() {
         clockSurface.setEditor(null, null)
         clockEditSplitParents.forEach { (view, split) -> view.setMotionEventSplittingEnabled(split) }
         clockEditSplitParents = emptyList()
-        desktopClock.background = clockEditBackground; clockEditBackground = null; appliedClockFrame = null
-        if (save) names.setClockConfig(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))
+        desktopClock.background = clockEditBackground; clockEditBackground = null; clockRenderer.invalidateFrame()
+        if (save) saveClockPlacement(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))
         renderDesktopClock()
     }
 
@@ -1604,7 +1555,7 @@ class LauncherActivity : Activity() {
             DragEvent.ACTION_DROP -> {
                 if (!active || drawer || organizing || favorites.page() != 0 ||
                     event.x < 0 || event.y < 0 || event.x >= clockSurface.width || event.y >= clockSurface.height) return false
-                names.setClockConfig(clockSurface.drop(event.x, event.y))
+                if (!saveClockPlacement(clockSurface.drop(event.x, event.y))) return false
                 renderDesktopClock()
                 return true
             }
@@ -1643,7 +1594,7 @@ class LauncherActivity : Activity() {
             confirm.show(); ui.style(confirm)
         })
         ui.append(content, ui.helpRow("Como mover o relógio") {
-            ui.help("Relógio", "Ajuste a posição na prévia, arraste com um dedo ou use dois dedos para redimensionar. Na HOME, escolha Editar diretamente na HOME para mover ou redimensionar e confirme em Salvar. O toque prolongado continua permitindo mover. A grade permanece fora da área do relógio.")
+            ui.help("Relógio", "Ajuste a posição na prévia, arraste com um dedo ou use dois dedos para redimensionar. Na HOME, escolha Editar diretamente na HOME para mover ou redimensionar e confirme em Salvar. O toque prolongado continua permitindo mover. A grade permanece fixa; escolha um espaço livre para o relógio.")
         })
         dialog.show(); ui.style(dialog)
     }
@@ -1723,9 +1674,9 @@ class LauncherActivity : Activity() {
             size.progress = next.size - LauncherClockPolicy.MIN_SIZE
         }
         val dialog = AlertDialog.Builder(ui.context).setTitle("Ajustar relógio").setView(android.widget.ScrollView(ui.context).apply { addView(content) })
-            .setMessage("A grade ocupa o maior espaço disponível acima ou abaixo do relógio, sem sobrepor os atalhos.")
+            .setMessage("A grade permanece fixa. Posicione o relógio em uma área livre.")
             .setPositiveButton("Salvar") { _, _ ->
-                names.setClockConfig(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))
+                if (!saveClockPlacement(LauncherClockPolicy.normalize(draft.x, draft.y, draft.size))) return@setPositiveButton
                 names.setClockVisible(true)
                 if (!drawer) selectPage(0)
                 renderDesktopClock()
@@ -1864,73 +1815,13 @@ class LauncherActivity : Activity() {
         }
     }
 
-    private fun managePages() {
-        if (localDrag != null || clockDrag != null || isDestroyed) return
-        if (drawer) showDrawer(false)
-        val count = favorites.pageCount()
-        val ui = LauncherSettingsUi(this, design)
-        val form = ui.column().apply { setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8)) }
-        form.addView(ui.heading("Páginas da tela inicial ($count/${LauncherPagePolicy.MAX_PAGES})"))
-        val dialog = AlertDialog.Builder(ui.context).setView(ScrollView(ui.context).apply { addView(form) })
-            .setNegativeButton("Fechar", null).create()
-        for (index in 0 until count) {
-            val apps = favorites.components(index)
-            val preview = apps.take(3).joinToString(", ") { appsByComponent[it]?.label ?: "Aplicativo indisponível" }
-            val detail = if (apps.isEmpty()) "Sem atalhos" else "${apps.size} atalhos · $preview${if (apps.size > 3) "…" else ""}"
-            val state = (if (index == favorites.page()) " · atual" else "") + (if (index == 0) " · principal" else "")
-            ui.append(form, ui.navigationRow("▦", "Página ${index + 1}$state", detail) {
-                dialog.dismiss(); managePage(index)
-            })
-        }
-        if (count < LauncherPagePolicy.MAX_PAGES) ui.append(form, ui.button("+ Criar página", style = LauncherSettingsUi.ActionStyle.PRIMARY) {
-            dialog.dismiss()
-            if (favorites.addPage()) { filterApps(); selectGridStart() }
-            managePages()
-        })
-        ui.switch(form, "Rolagem circular", favorites.loopPages()).setOnCheckedChangeListener { _, checked ->
-            favorites.setLoopPages(checked); renderPages()
-        }
-        dialog.show(); ui.style(dialog)
+    private val pageDialogs by lazy {
+        LauncherPageDialogs(this, favorites, { design }, { appsByComponent },
+            { localDrag != null || clockDrag != null }, { drawer }, ::showDrawer,
+            ::filterApps, ::selectGridStart, ::renderPages, ::selectPage)
     }
-
-    private fun managePage(index: Int) {
-        val ui = LauncherSettingsUi(this, design)
-        if (localDrag != null || clockDrag != null || index !in 0 until favorites.pageCount()) return
-        val count = favorites.pageCount()
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
-        actions.add("Abrir página" to { selectPage(index) })
-        if (index > 1) actions.add("Mover para a esquerda" to { changePageOrder { favorites.movePage(index, index - 1) } })
-        if (index in 1 until count - 1) actions.add("Mover para a direita" to { changePageOrder { favorites.movePage(index, index + 1) } })
-        if (index > 0 && favorites.isPageEmpty(index)) actions.add("Excluir página vazia" to {
-            AlertDialog.Builder(ui.context).setTitle("Excluir página ${index + 1}?")
-                .setMessage("As outras páginas e seus atalhos serão preservados.")
-                .setPositiveButton("Excluir") { _, _ -> changePageOrder { favorites.removePage(index) } }
-                .setNegativeButton("Cancelar") { _, _ -> managePages() }.show().also(ui::style)
-        })
-        if (index == 0) actions.add("Página principal fixa (relógio)" to { managePages() })
-        else if (!favorites.isPageEmpty(index)) actions.add("Para excluir, retire os atalhos primeiro" to { managePage(index) })
-        ui.choices("Página ${index + 1}", actions.map { it.first }, negative = "Voltar", onNegative = { managePages() }) { which -> actions[which].second() }
-    }
-
-    private fun changePageOrder(change: () -> Boolean) {
-        if (localDrag != null || clockDrag != null || drawer) return
-        if (change()) { filterApps(); selectGridStart() }
-        else Toast.makeText(this, "Não foi possível alterar a página.", Toast.LENGTH_SHORT).show()
-        managePages()
-    }
-
-    private fun transferToPage(app: LauncherApp, move: Boolean) {
-        val ui = LauncherSettingsUi(this, design)
-        val pages = (0 until favorites.pageCount()).filter { it != favorites.page() }
-        if (pages.isEmpty()) return
-        ui.choices(if (move) "Mover ${app.label}" else "Fixar ${app.label} em outra página",
-            pages.map { "Página ${it + 1} (${favorites.components(it).size}/24)" }, symbol = { "▤" }) { which ->
-                if (favorites.transfer(app.component, pages[which], move)) {
-                    filterApps()
-                    Toast.makeText(this, "Atalho na página ${pages[which] + 1}", Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this, "Destino cheio, duplicado ou indisponível", Toast.LENGTH_SHORT).show()
-            }
-    }
+    private fun managePages() = pageDialogs.managePages()
+    private fun transferToPage(app: LauncherApp, move: Boolean) = pageDialogs.transferToPage(app, move)
 
     /** Deliberate vertical gestures on dedicated surfaces; taps remain accessible. */
     /** Observe only the desktop grid. Cancel its touch stream before executing a swipe. */
@@ -2066,7 +1957,8 @@ class LauncherActivity : Activity() {
             if (::grid.isInitialized && localDrag == null) {
                 val x = event.rawX.toInt(); val y = event.rawY.toInt()
                 val point = LauncherDropGeometry.fromScreen(event.rawX, event.rawY)
-                if (point.hits(grid) || (::dockRow.isInitialized && point.hits(dockRow))) {
+                if ((point.hits(grid) && (drawer || !workspaceOverlayAt(point, includeEmpty = true))) ||
+                    (::dockRow.isInitialized && point.hits(dockRow))) {
                     gridPressPoint = event.rawX to event.rawY
                     if (loaded && active && (dockIconAt(x, y) != null ||
                         gridScrollState != android.widget.AbsListView.OnScrollListener.SCROLL_STATE_FLING) &&
@@ -2669,38 +2561,10 @@ class LauncherActivity : Activity() {
 
     private fun renameApp(app: LauncherApp) = showShortcutEditor(app, null)
 
-    private fun showShortcutEditor(app: LauncherApp, organization: List<Pair<String, () -> Unit>>?) {
-        if (app.component !in appsByComponent) return
-        val ui = LauncherSettingsUi(this, design)
-        val input = ui.textField("Nome do atalho").apply {
-            setText(app.label); selectAll()
-            filters = arrayOf(android.text.InputFilter.LengthFilter(LauncherNamePolicy.MAX_LENGTH))
-        }
-        fun save(value: String?) {
-            if (app.component !in appsByComponent) return
-            names.set(app.component, value)
-            refreshAppNames(); filterApps()
-        }
-        val form = ui.column().apply {
-            setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8)); addView(input)
-        }
-        val dialog = AlertDialog.Builder(ui.context)
-            .setTitle(if (organization == null) "Nome do atalho" else "Editar atalho").setView(form)
-            .setMessage(if (organization == null) "Altera apenas o nome exibido no launcher." else "O ícone é aplicado pelo seletor; salve o nome separadamente.")
-            .setPositiveButton("Salvar") { _, _ -> save(input.text.toString()) }
-            .setNeutralButton("Restaurar") { _, _ -> save(null) }
-            .setNegativeButton("Cancelar", null).create()
-        if (organization != null) {
-            form.addView(ui.button("Personalizar ícone") { customizeIcon(app) })
-            if (organization.isNotEmpty()) form.addView(ui.button("Organização do atalho") {
-                ui.choices("Organização do atalho", organization.map { it.first }) { index ->
-                    dialog.dismiss()
-                    if (app.component in appsByComponent) { organization[index].second(); filterApps() }
-                }
-            })
-        }
-        dialog.show(); ui.style(dialog)
-    }
+    private fun showShortcutEditor(app: LauncherApp, organization: List<Pair<String, () -> Unit>>?) =
+        LauncherShortcutEditor.show(this, design, app, organization, { it in appsByComponent },
+            { component, value -> names.set(component, value); refreshAppNames(); filterApps() },
+            ::customizeIcon, ::filterApps)
 
     private fun iconTargetAvailable(target: ComponentName): Boolean =
         LauncherBackupPolicy.component(target.flattenToString()) &&

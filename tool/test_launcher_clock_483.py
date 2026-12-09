@@ -7,8 +7,8 @@ class DirectClock483(unittest.TestCase):
         self.assertIn('Editar diretamente na HOME',a)
         s=a.split('private fun beginClockEdit()')[1].split('private fun beginClockDrag()')[0]
         self.assertIn('clockEdit = next',s)
-        self.assertEqual(s.count('names.setClockConfig('),1)
-        self.assertIn('if (save) names.setClockConfig(',s)
+        self.assertEqual(s.count('saveClockPlacement('),1)
+        self.assertIn('if (save) saveClockPlacement(',s)
         self.assertIn('finishClockEdit(false)',s)
         self.assertIn('showClockEditor(); return',s)
     def test_lifecycle(self):

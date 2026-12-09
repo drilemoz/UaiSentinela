@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.557', build: 557);
+      AppBuildVersion(version: '1.0.561', build: 561);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.557', build: 557),
+      version: AppBuildVersion(version: '1.0.561', build: 561),
       changes: <String>[
-        'Dock com renderização separada e limpeza de caches centralizada, preservando os gestos existentes.',
-        'Configurações com Voltar legível, lupa, ajuda e X no cabeçalho; recuperação limitada de carregamentos de ícones descartados ou malsucedidos.',
+        'Grade da HOME independente da posição do relógio; validação de novos posicionamentos sobre os atalhos visíveis.',
+        'Construção e aparência do relógio extraídas da atividade principal; editor de atalhos com espaçamento e rolagem.',
       ],
     ),
   ]);

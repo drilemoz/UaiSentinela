@@ -15,11 +15,11 @@ class ClockStyle491(unittest.TestCase):
         self.assertIn('setPositiveButton("Salvar") { _, _ -> names.setClockStyle(draft())',e)
         self.assertIn('setNegativeButton("Cancelar", null)',e)
         self.assertIn('preview.configureStyle(draft())',e)
-        self.assertIn('time.format24Hour = LauncherClockStylePolicy.timePattern',a)
+        self.assertIn('time.format24Hour = LauncherClockStylePolicy.timePattern',(L/'LauncherClockRenderer.kt').read_text())
     def test_preview_and_surface_geometry(self):
         p=(L/'LauncherClockPreview.kt').read_text()
         s=(L/'LauncherClockSurface.kt').read_text()
         self.assertIn('requestedHeightDp(config, style.date != "hidden")',p)
         self.assertIn('requestedHeightDp(config, showDate)',s)
-        self.assertIn('requestedHeightDp(next, showDate)',s)
+        self.assertIn('requestedHeightDp(next, dateVisible)',s)
         self.assertIn('if (!editable) return false',p)

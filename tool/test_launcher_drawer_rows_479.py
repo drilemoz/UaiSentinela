@@ -14,7 +14,7 @@ class Drawer479(unittest.TestCase):
         self.assertIn('drawerRows = rows[drawerRows.selectedItemPosition]',a)
         self.assertIn('Grade atual:',(L/'LauncherActivity.kt').read_text())
     def test_legacy_action_lists(self):
-        a=(L/'LauncherActivity.kt').read_text()
+        a='\n'.join((L/f).read_text() for f in ('LauncherActivity.kt','LauncherPageDialogs.kt','LauncherShortcutEditor.kt'))
         self.assertNotIn('.setItems(',a)
         self.assertGreaterEqual(a.count('ui.choices('),8)
         self.assertIn('ui.choices("Escolher pacote de ícones"',a)

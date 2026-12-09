@@ -17,7 +17,7 @@ class Circular494(unittest.TestCase):
         s=((L/'LauncherActivity.kt').read_text() + (L/'LauncherHomePages.kt').read_text()); g=s.split('override fun dispatchTouchEvent')[1].split('private fun installDrawerGesture')[0]
         self.assertIn('verticalLoopEdge = if (::grid.isInitialized && drawer && !horizontalDrawer())',g)
         self.assertIn('LauncherGridPolicy.verticalLoopTarget',g); self.assertIn('grid.setSelection(target)',g)
-        self.assertIn('gestureConsumed = true',g); self.assertIn('grid.translationX = 0f',s)
+        self.assertIn('gestureConsumed = true',g); self.assertIn('grid.translationX = 0f',(L/'LauncherGridMotion.kt').read_text())
         m=s.split('private fun animatePageContent')[1].split('private var loaded')[0]
-        for v in ('ValueAnimator.areAnimatorsEnabled()', 'localDrag == null', '!externalWidget.hasVisibleWidgets()', 'translationX(0f)'):
+        for v in ('ValueAnimator.areAnimatorsEnabled()', 'localDrag == null', '!externalWidget.hasVisibleWidgets()', 'LauncherGridMotion.page'):
             self.assertIn(v,m)
