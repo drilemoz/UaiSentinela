@@ -17,7 +17,7 @@ class Opacity486(unittest.TestCase):
         self.assertNotIn('dockPanel.alpha =',a)
     def test_folder_only_and_staged_edit(self):
         a=(L/'LauncherActivity.kt').read_text()
-        self.assertEqual(a.count('backgroundOpacity = appearance.folderOpacity'),1)
+        self.assertEqual((L/'LauncherFolderDialogs.kt').read_text().count('backgroundOpacity = folderOpacity()'),1)
         self.assertIn('ui.style(dialog, backgroundOpacity)',(L/'LauncherAppNamesDialog.kt').read_text())
         self.assertIn('LauncherOpacityPolicy.folderColor(design.surface, backgroundOpacity)',(L/'LauncherSettingsUi.kt').read_text())
         d=(L/'LauncherAppearanceDialog.kt').read_text()

@@ -40,7 +40,8 @@ class Launcher422(unittest.TestCase):
         self.assertIn('LauncherApp(ComponentName(context, MainActivity::class.java), "Sentinela")',a)
         self.assertIn('if (info.packageName == context.packageName) return@mapNotNull null',a)
         self.assertIn('if (app.component == ComponentName(this, MainActivity::class.java)) openSentinela()',s)
-        self.assertEqual(s.count('launchApp(app)'),3)
+        self.assertEqual(s.count('launchApp(app)'),2)
+        self.assertIn('if (app != null) onLaunch(app)', (L/'LauncherFolderDialogs.kt').read_text())
         self.assertIn('LauncherModuleRequest.clear()',s)
     def test_history_mirrors(self):
         for p in L.glob('*.kt'):self.assertEqual(p.read_bytes(),(R/'tool/android/launcher_home'/p.name).read_bytes())

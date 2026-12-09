@@ -8,7 +8,7 @@ class Workspace484(unittest.TestCase):
         for marker in ('queueAppPress(tile, it)', 'LauncherWorkspaceInteraction.pressDecision(valid', 'Press.DRAG', 'Press.MENU', 'MotionEvent.ACTION_CANCEL', 'grid.firstVisiblePosition + grid.indexOfChild(press.tile)', 'if (press.drawer) beginDrawerDrag(tile, it)'):
             self.assertIn(marker,a)
         self.assertIn('showAppActions(press.app, press.tile)',a)
-        self.assertIn('onLongPress = { row ->',a)
+        self.assertIn('onLongPress = { row ->', (L/'LauncherFolderDialogs.kt').read_text())
         self.assertIn('list.setOnItemLongClickListener',(L/'LauncherAppNamesDialog.kt').read_text())
     def test_explicit_positions(self):
         a=(L/'LauncherActivity.kt').read_text()

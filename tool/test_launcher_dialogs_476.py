@@ -20,7 +20,7 @@ class Dialogs476(unittest.TestCase):
         s=(L/'LauncherDiagnostics.kt').read_text()
         self.assertIn('it.show(); ui.style(it)', s)
         self.assertIn('setOnDismissListener', s)
-        a=(L/'LauncherActivity.kt').read_text()
+        a=(L/'LauncherFolderDialogs.kt').read_text()
         self.assertIn('contentDescription = "Nome da pasta"', a)
         self.assertIn('input.error = "Nome inválido', a)
     def test_flutter_theme(self):

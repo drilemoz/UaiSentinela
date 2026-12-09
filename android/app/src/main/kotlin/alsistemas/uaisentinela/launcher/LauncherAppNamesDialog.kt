@@ -50,7 +50,7 @@ internal object LauncherAppNamesDialog {
         root.addView(search)
         val count = ui.label("", 13f, true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         root.addView(count)
-        val loader = LauncherIcons(activity, ui.dp(40).coerceIn(1, LauncherIconRasterPolicy.MAX_PIXELS), LauncherAppearance.read(activity).iconPack, individual = !originalIcons)
+        val loader = LauncherIcons(activity, ui.dp(40).coerceIn(1, LauncherIconRasterPolicy.MAX_PIXELS), LauncherAppearance.read(activity).iconPack, individual = !originalIcons, budgetLimit = LauncherMemoryPolicy.PICKER_BUDGET)
         val collator = java.text.Collator.getInstance()
         val sorted = if (folderGrid) rows else rows.sortedWith { a, b -> collator.compare(a.label, b.label) }
         val indexed = LauncherDrawerPolicy.index(sorted, { it.label }, { "" })

@@ -20,6 +20,9 @@ internal object LauncherGesturePolicy {
         val base = if (elapsedMs in 0L..180L) fast else normal
         return maxOf(base.toFloat(), touchSlopPx.coerceAtLeast(1).toFloat() * 3f)
     }
+    /** HOME and dock are stationary: allow a small amount of natural finger jitter. */
+    fun iconSlop(native: Float, stationary: Boolean): Float =
+        native.coerceAtLeast(1f) * if (stationary) 1.5f else 1f
     fun movedBeyondSlop(dx: Float, dy: Float, slop: Float): Boolean =
         !dx.isFinite() || !dy.isFinite() || !slop.isFinite() || kotlin.math.hypot(dx, dy) > slop.coerceAtLeast(1f)
     fun direction(dx: Float, dy: Float, threshold: Float): HomeDirection? {

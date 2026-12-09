@@ -12,9 +12,10 @@ class Pickers477(unittest.TestCase):
     def test_cell_and_folder_reuse(self):
         s=(L/'LauncherActivity.kt').read_text()
         for start,end in [('chooseCellApp','showDesktopActions'),('chooseFolderApp','manageFolder')]:
-            part=s.split('private fun '+start+'(')[1].split('private fun '+end+'(')[0]
+            part=s.split('private fun '+start+'(')[1].split('private fun '+end+'(')[0] if start == 'chooseCellApp' else (L/'LauncherFolderDialogs.kt').read_text().split('private fun chooseFolderApp(')[1].split('fun manageFolder(')[0]
             self.assertIn('LauncherAppNamesDialog.show',part)
             self.assertNotIn('.setItems(',part)
+        s=(L/'LauncherFolderDialogs.kt').read_text()
         self.assertIn('folders.remove(id, row.key)',s)
         self.assertIn('app?.label ?: "Aplicativo indisponível"',s)
     def test_widget_cache_identity(self):

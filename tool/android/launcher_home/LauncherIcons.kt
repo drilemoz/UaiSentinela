@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Visible tiles have priority; spare memory is used to prewarm the catalog. No Activity or View is retained by the cache. */
-internal class LauncherIcons(context: Context, private val pixels: Int, private val iconPack: String = "", private val individual: Boolean = true) {
+internal class LauncherIcons(context: Context, private val pixels: Int, private val iconPack: String = "", private val individual: Boolean = true, budgetLimit: Int = Int.MAX_VALUE) {
     private val appContext = context.applicationContext
     private val overrides = LauncherIconOverrides(appContext)
     private val individualPacks = object : LruCache<String, LauncherIconPack>(3) {}
@@ -38,7 +38,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     }
     private val pm = context.applicationContext.packageManager
     private val manager = context.getSystemService(ActivityManager::class.java)
-    private val budget = LauncherMemoryPolicy.iconBudget(manager?.memoryClass ?: 0, manager?.isLowRamDevice == true)
+    private val budget = LauncherMemoryPolicy.iconBudget(manager?.memoryClass ?: 0, manager?.isLowRamDevice == true).coerceAtMost(budgetLimit.coerceAtLeast(1))
     @Volatile private var suspended = false
     @Volatile private var destroyed = false
     private val main = Handler(Looper.getMainLooper())

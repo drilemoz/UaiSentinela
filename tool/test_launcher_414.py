@@ -20,9 +20,10 @@ class Launcher414(unittest.TestCase):
             self.assertIn(x,s)
     def test_folder_dialogs_and_launch(self):
         s = (N/'LauncherActivity.kt').read_text()
+        controller = (N/'LauncherFolderDialogs.kt').read_text()
         for x in ('InputFilter.LengthFilter','dialog.setOnShowListener','folders.rename(existing.id, name)','folders.add(values[which].id, app.component)','folders.remove(id, row.key)','folders.move(id, -1)','folders.move(id, 1)','setPositiveButton("Excluir")','folders.delete(id)','appsByComponent[it]','else launchExternalApp(app)'):
-            self.assertIn(x,s)
-        f=s.split('private fun manageFolder(')[1].split('private fun showAppActions(')[0]
+            self.assertIn(x,controller if x != 'else launchExternalApp(app)' else s)
+        f=controller
         self.assertNotIn('favorites.toggle', f)
         self.assertNotIn('dock.toggle', f)
     def test_mirrors(self):

@@ -10,6 +10,7 @@ internal class LauncherIconGesture<T : Any> {
     private var moved = false
     private var interrupted = false
     private var held = false
+    val wasMoved: Boolean get() = moved
     val wasInterrupted: Boolean get() = interrupted
     val ownsStream: Boolean get() = target != null
     val holdTarget: T? get() = target?.takeUnless { moved || interrupted || held }

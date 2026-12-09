@@ -1,4 +1,11 @@
-**Versão atual:** `1.0.542+542`
+**Versão atual:** `1.0.544+544`
+
+## 1.0.544+544 — Pastas, gestos e memória (etapas 543–544)
+
+- Pastas com controlador independente, validação dos atalhos e remoção direta pelo menu contextual.
+- Gestos da HOME e dock toleram pequenos movimentos; diagnóstico distingue motivos de rejeição. Cache de pesquisa liberado em segundo plano e seletores com orçamento de ícones limitado.
+
+[Notas](RELEASE-1.0.544.md) · [Validação](VALIDATION-1.0.544.md)
 
 ## 1.0.542+542 — Movimentação da HOME e dock (etapas 541–542)
 

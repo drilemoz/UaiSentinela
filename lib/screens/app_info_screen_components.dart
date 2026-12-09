@@ -78,9 +78,18 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release544 = _ReleaseCard(
+          version: '1.0.544',
+          current: true,
+          changes: [
+            'Pastas com controlador independente, validação dos atalhos e remoção direta pelo menu contextual.',
+            'Gestos da HOME e dock toleram pequenos movimentos; diagnóstico distingue motivos de rejeição. Cache de pesquisa liberado em segundo plano e seletores com orçamento de ícones limitado.',
+          ],
+        );
+
 const _release542 = _ReleaseCard(
           version: '1.0.542',
-          current: true,
+          current: false,
           changes: [
             'Arraste direto da tela inicial, gaveta e dock sem ativar o modo de organização; posições da HOME preservam células livres.',
             'Toque e pressão prolongada do dock usam o controlador compartilhado; diagnóstico distingue início, resultado e cancelamento do arraste.',

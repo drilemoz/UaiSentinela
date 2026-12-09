@@ -179,6 +179,11 @@ class LauncherActivity : Activity() {
     private lateinit var widgetStrip: LauncherWidgetStrip
     private lateinit var widgetConfig: LauncherWidgetConfig
     private lateinit var folders: LauncherFolders
+    private val folderDialogs by lazy {
+        LauncherFolderDialogs(this, folders, { design }, { appsByComponent }, { appearance.folderOpacity },
+            { !drawer && localDrag == null && loaded }, { names.label(it) }, { filterApps() },
+            { launchApp(it) }, { app, id -> showAppActions(app, folderId = id) })
+    }
     private lateinit var folderStrip: android.widget.HorizontalScrollView
     private lateinit var folderRow: LinearLayout
     private lateinit var favorites: LauncherFavorites
@@ -451,6 +456,7 @@ class LauncherActivity : Activity() {
         AppDiagnostics.launcherStage("stop")
         externalWidget.onStop()
         icons.suspend()
+        drawerResultCache.clear()
         AppDiagnostics.launcherStage("iconCacheSuspended")
         super.onStop()
     }
@@ -1183,7 +1189,7 @@ class LauncherActivity : Activity() {
                 icons.trim(level)
             }
             if (::externalWidget.isInitialized) externalWidget.trimPreviews(level)
-            if (!active && level >= LauncherMemoryPolicy.BACKGROUND) drawerResultCache.clear()
+            if (LauncherMemoryPolicy.clearQueryCache(active, level)) drawerResultCache.clear()
             // Displayed bitmaps stay valid; in-flight loads respect the reduced budget.
         }
     }
@@ -1197,6 +1203,7 @@ class LauncherActivity : Activity() {
             icons.trim(LauncherMemoryPolicy.RUNNING_CRITICAL)
         }
         if (::externalWidget.isInitialized) externalWidget.trimPreviews(LauncherMemoryPolicy.RUNNING_CRITICAL)
+        drawerResultCache.clear()
     }
 
     private fun showDrawer(open: Boolean) {
@@ -2146,7 +2153,7 @@ class LauncherActivity : Activity() {
             }
         }
         if (iconGesture.ownsStream && pendingAppPress == null) {
-            val slop = ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+            val slop = LauncherGesturePolicy.iconSlop(ViewConfiguration.get(this).scaledTouchSlop.toFloat(), !drawer)
             val candidate = fallbackPress
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
@@ -2179,6 +2186,7 @@ class LauncherActivity : Activity() {
                             LauncherIconGesture.Release.HOLD -> queueAppPress(candidate.tile, candidate.app)
                             LauncherIconGesture.Release.REJECT -> {
                                 clearAppPress(); gestureStart = null
+                                trace(TraceEvent.TAP_REJECTED_TARGET)
                                 trace(TraceEvent.TAP_REJECTED)
                                 return true
                             }
@@ -2187,6 +2195,7 @@ class LauncherActivity : Activity() {
                     } else if (iconGesture.wasInterrupted) {
                         // A cancelled or non-scrolling moved touch must never become a delayed native click.
                         clearAppPress(); gestureStart = null
+                        trace(TraceEvent.TAP_REJECTED_INTERRUPTED)
                         trace(TraceEvent.TAP_REJECTED)
                         return true
                     }
@@ -2232,7 +2241,8 @@ class LauncherActivity : Activity() {
         }
         // Preserve ACTION_DOWN coordinates; scrolling must not become a fresh long press.
         if (event.actionMasked == MotionEvent.ACTION_MOVE) gridPressPoint?.let { point ->
-            if (kotlin.math.hypot(event.rawX - point.first, event.rawY - point.second) > ViewConfiguration.get(this).scaledTouchSlop) {
+            if (LauncherGesturePolicy.movedBeyondSlop(event.rawX - point.first, event.rawY - point.second,
+                    LauncherGesturePolicy.iconSlop(ViewConfiguration.get(this).scaledTouchSlop.toFloat(), !drawer && iconGesture.ownsStream))) {
                 gridPressMoved = true
             }
         }
@@ -2316,7 +2326,9 @@ class LauncherActivity : Activity() {
         }
         if (event.actionMasked == MotionEvent.ACTION_UP && iconGesture.ownsStream &&
             (traceTouchSurface == TraceSurface.DOCK || gridScrollState == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE)) {
+            val moved = iconGesture.wasMoved
             clearAppPress()
+            trace(if (moved) TraceEvent.TAP_REJECTED_MOVEMENT else TraceEvent.TAP_REJECTED_OTHER)
             trace(TraceEvent.TAP_REJECTED)
             return true
         }
@@ -2750,128 +2762,12 @@ class LauncherActivity : Activity() {
         return true
     }
 
-    private fun folderNameDialog(existing: LauncherFolder? = null, app: LauncherApp? = null) {
-        val ui = LauncherSettingsUi(this, design)
-        val input = ui.textField("Nome da pasta").apply {
-            contentDescription = "Nome da pasta"
-            filters = arrayOf(android.text.InputFilter.LengthFilter(LauncherFolderPolicy.MAX_NAME))
-            setText(existing?.name.orEmpty())
-            setSelection(text.length)
-        }
-        val dialog = AlertDialog.Builder(ui.context)
-            .setTitle(if (existing == null) "Nova pasta" else "Renomear pasta")
-            .setView(ui.column().apply {
-                setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8)); addView(input)
-            }).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val name = input.text.toString()
-                if (app != null && app.component !in appsByComponent) {
-                    input.error = "Aplicativo indisponível"
-                    return@setOnClickListener
-                }
-                val ok = if (existing == null) folders.create(name, app?.component) else folders.rename(existing.id, name)
-                if (ok) { dialog.dismiss(); filterApps() }
-                else input.error = "Nome inválido, repetido ou limite de 12 pastas atingido"
-            }
-        }
-        dialog.show(); ui.style(dialog)
-    }
+    private fun folderNameDialog(existing: LauncherFolder? = null, app: LauncherApp? = null) =
+        folderDialogs.folderNameDialog(existing, app)
 
-    private fun addToFolder(app: LauncherApp) {
-        val ui = LauncherSettingsUi(this, design)
-        val values = folders.all()
-        val options = values.map { "${it.name} (${it.members.size})" } + "Criar nova pasta"
-        ui.choices("Adicionar ${app.label} à pasta", options, symbol = { if (it == values.size) "+" else "▱" }) { which ->
-                if (which == values.size) folderNameDialog(app = app)
-                else if (folders.add(values[which].id, app.component)) {
-                    filterApps()
-                    Toast.makeText(this, "Atalho na pasta ${values[which].name}", Toast.LENGTH_SHORT).show()
-                } else Toast.makeText(this, "Pasta cheia ou indisponível", Toast.LENGTH_SHORT).show()
-            }
-    }
-
-    private fun folderItems(folder: LauncherFolder): List<LauncherAppNamesDialog.Item> = folder.members.map { key ->
-        val component = ComponentName.unflattenFromString(key)
-        val app = component?.let { appsByComponent[it] }
-        LauncherAppNamesDialog.Item(key, app?.label ?: "Aplicativo indisponível", app?.component)
-    }
-
-    private fun openFolder(id: String, asGrid: Boolean = true) {
-        val ui = LauncherSettingsUi(this, design)
-        val folder = folders.all().firstOrNull { it.id == id } ?: return
-        if (folder.members.isEmpty()) {
-            ui.show(AlertDialog.Builder(ui.context).setTitle(folder.name)
-                .setMessage("Pasta vazia. Pressione um aplicativo na gaveta e escolha Adicionar à pasta.")
-                .setNeutralButton("Organizar") { _, _ -> manageFolder(id) }.setNegativeButton("Fechar", null), appearance.folderOpacity)
-            return
-        }
-        LauncherAppNamesDialog.showItems(this, design, folderItems(folder), folder.name, "Organizar", { manageFolder(id) },
-            onLongPress = { row -> row.component?.let { appsByComponent[it] }?.let { showAppActions(it) } }, backgroundOpacity = appearance.folderOpacity, folderGrid = asGrid) { row ->
-            val app = row.component?.let { appsByComponent[it] }
-            trace(if (app != null) TraceEvent.FOLDER_CLICK else TraceEvent.FOLDER_MISSING, TraceSurface.FOLDER)
-            if (app != null) launchApp(app)
-            else Toast.makeText(this, "Aplicativo indisponível", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun chooseFolderApp(id: String) {
-        if (drawer || localDrag != null || !loaded) return
-        val folder = folders.all().firstOrNull { it.id == id } ?: return
-        val candidates = appsByComponent.values.filter { it.component.flattenToString() !in folder.members }
-        if (folder.members.size >= LauncherFolderPolicy.MAX_MEMBERS || candidates.isEmpty()) return
-        LauncherAppNamesDialog.show(this, design, candidates.map { it.copy(label = names.label(it)) }, "Adicionar a ${folder.name}") { app ->
-            if (app.component in appsByComponent) {
-                if (folders.add(id, app.component)) filterApps()
-                else Toast.makeText(this, "Pasta cheia ou indisponível", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun reorderFolder(id: String) {
-        val folder = folders.all().firstOrNull { it.id == id } ?: return
-        val rows = folderItems(folder)
-        if (rows.size < 2) return
-        val ui = LauncherSettingsUi(this, design)
-        ui.choices("Ordenar ${folder.name}", rows.mapIndexed { index, row -> "${index + 1}. ${row.label}" }, negative = "Voltar", onNegative = { manageFolder(id) }) { index ->
-            val row = rows[index]
-            val positions = rows.indices.filter { it != index }
-            ui.choices("Mover ${row.label} para", positions.map { "Posição ${it + 1}" }, negative = "Voltar", onNegative = { reorderFolder(id) }) { choice ->
-                if (folders.reorder(id, folder.members, row.key, positions[choice])) {
-                    filterApps(); reorderFolder(id)
-                } else Toast.makeText(this, "Pasta alterada. Abra novamente.", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun manageFolder(id: String) {
-        val ui = LauncherSettingsUi(this, design)
-        val values = folders.all()
-        val folder = values.firstOrNull { it.id == id } ?: return
-        val actions = mutableListOf<Pair<String, () -> Unit>>()
-        actions.add("Abrir pasta" to { openFolder(id) })
-        if (folder.members.isNotEmpty()) actions.add("Abrir em lista" to { openFolder(id, asGrid = false) })
-        if (folder.members.size > 1) actions.add("Ordenar aplicativos" to { reorderFolder(id) })
-        actions.add("Renomear" to { folderNameDialog(existing = folder) })
-        if (folder.members.size < LauncherFolderPolicy.MAX_MEMBERS) actions.add("Adicionar aplicativo" to { chooseFolderApp(id) })
-        if (folder.members.isNotEmpty()) actions.add("Remover atalho" to {
-            LauncherAppNamesDialog.showItems(this, design, folderItems(folder), "Remover atalho de ${folder.name}") { row ->
-                folders.remove(id, row.key); filterApps(); manageFolder(id)
-            }
-        })
-        val index = values.indexOf(folder)
-        if (index > 0) actions.add("Mover pasta para antes" to { folders.move(id, -1); filterApps() })
-        if (index < values.lastIndex) actions.add("Mover pasta para depois" to { folders.move(id, 1); filterApps() })
-        actions.add("Excluir pasta" to {
-            AlertDialog.Builder(ui.context).setTitle("Excluir ${folder.name}?")
-                .setMessage("Somente a pasta e seus atalhos serão removidos. Aplicativos, favoritos e dock serão preservados.")
-                .setPositiveButton("Excluir") { _, _ -> folders.delete(id); filterApps() }
-                .setNegativeButton("Cancelar", null).show().also(ui::style)
-        })
-        ui.choices(folder.name, actions.map { it.first }, negative = "Fechar") { which ->
-            actions[which].second()
-        }
-    }
+    private fun addToFolder(app: LauncherApp) = folderDialogs.addToFolder(app)
+    private fun openFolder(id: String, asGrid: Boolean = true) = folderDialogs.openFolder(id, asGrid)
+    private fun manageFolder(id: String) = folderDialogs.manageFolder(id)
 
     private fun refreshAppNames() {
         // Anchor the old, unfiltered catalog before replacing its entries (install/rename).
@@ -3071,7 +2967,7 @@ class LauncherActivity : Activity() {
             .setNegativeButton("Fechar", null).show().also(ui::style)
     }
 
-    private fun showAppActions(app: LauncherApp, anchor: View? = null, preview: Boolean = false) {
+    private fun showAppActions(app: LauncherApp, anchor: View? = null, preview: Boolean = false, folderId: String? = null) {
         clearGridPressedState()
         anchor?.let { it.isPressed = false; it.jumpDrawablesToCurrentState() }
         val pinned = favorites.contains(app.component)
@@ -3148,6 +3044,13 @@ class LauncherActivity : Activity() {
         })
         if (inHome && pinned) include("Remover da tela inicial", "Remover atalho", LauncherContextMenu.Icon.REMOVE, true)
         if (inDock && docked) include("Remover do dock", "Remover atalho", LauncherContextMenu.Icon.REMOVE, true)
+        if (folderId != null && folders.all().any { it.id == folderId && app.component.flattenToString() in it.members }) {
+            compactActions.add(LauncherContextMenu.Action("Remover da pasta", LauncherContextMenu.Icon.REMOVE) {
+                if (folders.remove(folderId, app.component.flattenToString())) filterApps()
+                else Toast.makeText(this, "Atalho indisponível", Toast.LENGTH_SHORT).show()
+                openFolder(folderId)
+            })
+        }
         appActionsPopup?.dismiss()
         fun releasePopup() {
             val publish = catalogAfterPopup

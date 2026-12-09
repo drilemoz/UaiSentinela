@@ -14,6 +14,9 @@ internal object LauncherMemoryPolicy {
     const val RUNNING_CRITICAL = 15
     const val UI_HIDDEN = 20
     const val BACKGROUND = 40
+    const val PICKER_BUDGET = 2 * MIB
+    fun clearQueryCache(active: Boolean, level: Int): Boolean =
+        level in RUNNING_CRITICAL until UI_HIDDEN || (!active && level >= UI_HIDDEN)
     fun iconBudget(memoryClass: Int, lowRam: Boolean): Int = when {
         lowRam || memoryClass in 1..128 -> 2 * MIB
         memoryClass in 129..256 -> 8 * MIB

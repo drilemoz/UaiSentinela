@@ -1,0 +1,27 @@
+package alsistemas.uaisentinela.launcher
+
+fun main() {
+    val home = LauncherGesturePolicy.iconSlop(8f,true)
+    val drawer = LauncherGesturePolicy.iconSlop(8f,false)
+    check(home == 12f)
+    check(drawer == 8f)
+    check(LauncherGesturePolicy.iconSlop(0f,false) == 1f)
+    val g = LauncherIconGesture<String>()
+    g.begin("a",0f,0f,100L); g.move(10f,0f,home)
+    check(!g.wasMoved); check(g.release(10f,0f,220L,home,400L,true) == LauncherIconGesture.Release.TAP)
+    g.begin("a",0f,0f,100L); g.move(10f,0f,drawer)
+    check(g.wasMoved); check(g.release(0f,0f,220L,drawer,400L,true) == LauncherIconGesture.Release.SCROLL)
+    g.begin("a",0f,0f,100L); g.move(20f,0f,home)
+    check(g.wasMoved); check(g.release(0f,0f,1200L,home,400L,true) == LauncherIconGesture.Release.SCROLL)
+    g.begin("a",0f,0f,100L); g.move(10f,0f,home)
+    check(g.release(10f,0f,220L,home,400L,false) == LauncherIconGesture.Release.REJECT)
+    g.begin("a",0f,0f,100L); g.interrupt()
+    check(g.release(0f,0f,220L,home,400L,true) == LauncherIconGesture.Release.REJECT)
+    check(LauncherMemoryPolicy.PICKER_BUDGET == 2 * 1024 * 1024)
+    check(!LauncherMemoryPolicy.clearQueryCache(true,10))
+    check(LauncherMemoryPolicy.clearQueryCache(true,15))
+    check(!LauncherMemoryPolicy.clearQueryCache(true,20))
+    check(LauncherMemoryPolicy.clearQueryCache(false,20))
+    check(LauncherMemoryPolicy.clearQueryCache(false,40))
+    println("17 verificações Kotlin de tolerância, rejeição e memória aprovadas")
+}
