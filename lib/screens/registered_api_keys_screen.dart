@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../services/gemini_map_service.dart';
@@ -139,8 +143,8 @@ class _RegisteredApiKeysScreenState extends State<RegisteredApiKeysScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('APIs e chaves cadastradas'),
+      appBar: UaiSentinelaModuleHeader(
+        title: 'APIs e chaves cadastradas',
         actions: [
           IconButton(
             tooltip: 'Atualizar lista',
@@ -150,7 +154,7 @@ class _RegisteredApiKeysScreenState extends State<RegisteredApiKeysScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
         children: [
           const Text('Consulte quais serviços têm chave salva neste aparelho. '
               'Toque no olho para mostrar ou ocultar cada chave. '
@@ -180,14 +184,13 @@ class _RegisteredApiKeysScreenState extends State<RegisteredApiKeysScreen> {
                 ],
                 if (_configured[id] == true && !_loading) ...[
                   const SizedBox(height: 5),
-                  Row(children: [
+                  Wrap(spacing: 6, runSpacing: 4, children: [
                     TextButton.icon(
                       onPressed: _busy == null ? () => unawaited(_showOrHide(id)) : null,
                       icon: Icon(_revealed.containsKey(id)
                           ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                       label: Text(_revealed.containsKey(id) ? 'Ocultar' : 'Mostrar'),
                     ),
-                    const SizedBox(width: 6),
                     TextButton.icon(
                       onPressed: _busy == null ? () => unawaited(_copy(id)) : null,
                       icon: const Icon(Icons.copy_outlined),
@@ -197,7 +200,6 @@ class _RegisteredApiKeysScreenState extends State<RegisteredApiKeysScreen> {
                 ],
               ]),
             )),
-            const SizedBox(height: 6),
           ],
           Card(child: ListTile(
             title: const Text('Google Maps SDK (chave do APK)'),

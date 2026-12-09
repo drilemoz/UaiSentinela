@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'api_service_help.dart';
@@ -182,19 +186,19 @@ class _GoogleMapsKeyScreenState extends State<GoogleMapsKeyScreen> {
                 ? 'Chave salva no aparelho · SDK inativo neste APK'
                 : 'Maps SDK não configurado neste APK';
         return Scaffold(
-          appBar: AppBar(title: const Text('Chave do Google Maps'), actions: [
+          appBar: UaiSentinelaModuleHeader(title: 'Chave do Google Maps', actions: [
             IconButton(tooltip: 'Como obter?', icon: const Icon(Icons.help_outline_rounded),
               onPressed: () => showApiServiceHelp(context, ApiHelpProvider.googleMaps)),
           ]),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
             children: [
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: status.sdkReady
                       ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
                       : theme.colorScheme.errorContainer.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -234,7 +238,6 @@ class _GoogleMapsKeyScreenState extends State<GoogleMapsKeyScreen> {
                   labelText: 'Chave da API (Maps SDK for Android)',
                   hintText: 'AIza...',
                   errorText: _error,
-                  border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     tooltip: _obscure ? 'Mostrar' : 'Ocultar',
                     icon: Icon(_obscure
@@ -245,56 +248,12 @@ class _GoogleMapsKeyScreenState extends State<GoogleMapsKeyScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _saving ? null : () => unawaited(_save()),
-                      icon: const Icon(Icons.save_outlined),
-                      label: const Text('Salvar chave'),
-                    ),
-                  ),
-                  if (_hasSavedUserKey) ...[
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: _saving ? null : () => unawaited(_remove()),
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      label: const Text('Remover'),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(children: [
-                Expanded(child: OutlinedButton.icon(
-                  onPressed: _saving ? null : () => unawaited(_paste()),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    visualDensity: VisualDensity.compact),
-                  icon: const Icon(Icons.content_paste_rounded, size: 18),
-                  label: const Text('Colar', style: TextStyle(fontSize: 12)),
-                )),
-                const SizedBox(width: 6),
-                Expanded(child: OutlinedButton.icon(
-                  onPressed: _saving ? null : () => unawaited(_copy()),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    visualDensity: VisualDensity.compact),
-                  icon: const Icon(Icons.copy_outlined, size: 18),
-                  label: const Text('Copiar', style: TextStyle(fontSize: 12)),
-                )),
-                const SizedBox(width: 6),
-                Expanded(child: Tooltip(
-                  message: 'Verificar configuração',
-                  child: OutlinedButton.icon(
-                    onPressed: _saving ? null : () => unawaited(_check()),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      visualDensity: VisualDensity.compact),
-                    icon: const Icon(Icons.fact_check_outlined, size: 18),
-                    label: const Text('Verificar', style: TextStyle(fontSize: 12)),
-                  ),
-                )),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton.icon(onPressed: _saving ? null : () => unawaited(_save()), icon: const Icon(Icons.save_outlined), label: const Text('Salvar chave')),
+                if (_hasSavedUserKey) OutlinedButton.icon(onPressed: _saving ? null : () => unawaited(_remove()), icon: const Icon(Icons.delete_outline_rounded), label: const Text('Remover')),
+                OutlinedButton.icon(onPressed: _saving ? null : () => unawaited(_paste()), icon: const Icon(Icons.content_paste_rounded), label: const Text('Colar')),
+                OutlinedButton.icon(onPressed: _saving ? null : () => unawaited(_copy()), icon: const Icon(Icons.copy_outlined), label: const Text('Copiar')),
+                OutlinedButton.icon(onPressed: _saving ? null : () => unawaited(_check()), icon: const Icon(Icons.fact_check_outlined), label: const Text('Verificar configuração')),
               ]),
               const SizedBox(height: 8),
               Text('O Maps SDK for Android valida a chave incluída no manifesto quando abre o mapa. Salvar nesta tela não altera o APK; o teste local não comprova autenticação ou SHA-1.',

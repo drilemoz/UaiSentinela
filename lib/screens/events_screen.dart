@@ -3,6 +3,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
 import 'package:vlc_player/vlc_player.dart';
 
 import '../models/monitor_event.dart';
@@ -155,17 +159,7 @@ class _EventsScreenState extends State<EventsScreen> {
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final singleRow = constraints.maxWidth >= 300;
-                return GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: singleRow ? 4 : 2,
-                  crossAxisSpacing: 7,
-                  mainAxisSpacing: 7,
-                  childAspectRatio: singleRow ? 1.35 : 2.8,
-                  children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
                   _filterChip(
                     'Todos',
                     Icons.done_all_rounded,
@@ -186,13 +180,12 @@ class _EventsScreenState extends State<EventsScreen> {
                     Icons.pets_outlined,
                     _HistoryGroupFilter.animals,
                   ),
-                  ],
-                );
-              },
-            ),
+            ]),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              initialValue: _cameraFilter,
+              isExpanded: true,
+              key: ValueKey(_cameraFilter),
+              initialValue: cameras.contains(_cameraFilter) ? _cameraFilter : _allCameras,
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.videocam_outlined),
                 labelText: 'Câmera',
@@ -250,7 +243,7 @@ class _EventsScreenState extends State<EventsScreen> {
     Widget eventList() => events.isEmpty
         ? const _EmptyHistory()
         : ListView.separated(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+            padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
             itemCount: events.length,
             separatorBuilder: (_, _) => const SizedBox(height: 9),
             itemBuilder: (context, index) {
@@ -266,14 +259,8 @@ class _EventsScreenState extends State<EventsScreen> {
     return AdaptiveMainScaffold(
       currentIndex: 1,
       onDestinationSelected: _navigateMain,
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Histórico', style: TextStyle(fontWeight: FontWeight.w800)),
-            Text('Quem ou o que passou na câmera', style: TextStyle(fontSize: 12)),
-          ],
-        ),
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Histórico',
         actions: [
           IconButton(
             tooltip: 'Configurações',
@@ -314,7 +301,7 @@ class _EventsScreenState extends State<EventsScreen> {
                             SizedBox(
                               width: 300,
                               child: SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 12, 24),
+                                padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
                                 child: filters(),
                               ),
                             ),
@@ -329,16 +316,31 @@ class _EventsScreenState extends State<EventsScreen> {
                           ],
                         );
                       }
-                      return Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-                            child: filters(),
-                          ),
-                          const Divider(height: 1),
-                          Expanded(child: eventList()),
-                        ],
-                      );
+                      return CustomScrollView(slivers: [
+                        SliverToBoxAdapter(child: Padding(
+                          padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 8, UaiSentinelaSpacing.md, 4),
+                          child: Card(child: ExpansionTile(
+                            title: const Text('Filtros e captura'),
+                            subtitle: Text('${events.length} registro(s)'),
+                            maintainState: true,
+                            childrenPadding: const EdgeInsets.all(UaiSentinelaSpacing.md),
+                            children: [filters()],
+                          )),
+                        )),
+                        if (events.isEmpty)
+                          const SliverToBoxAdapter(child: _EmptyHistory())
+                        else SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 8, UaiSentinelaSpacing.md, 24),
+                          sliver: SliverList(delegate: SliverChildBuilderDelegate((context, index) {
+                            final event = events[index];
+                            return Padding(padding: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm), child: _HistoryCard(
+                              event: event,
+                              onOpen: () => _openEvent(event),
+                              onDelete: () => unawaited(_requestDelete(event)),
+                            ));
+                          }, childCount: events.length)),
+                        ),
+                      ]);
                     },
                   ),
                 ),
@@ -351,49 +353,13 @@ class _EventsScreenState extends State<EventsScreen> {
     _HistoryGroupFilter filter,
   ) {
     final selected = _groupFilter == filter;
-    final scheme = Theme.of(context).colorScheme;
-    final foreground = selected ? scheme.primary : scheme.onSurfaceVariant;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => setState(() => _groupFilter = filter),
-        borderRadius: BorderRadius.circular(18),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          decoration: BoxDecoration(
-            color: selected
-                ? scheme.primary.withValues(alpha: 0.16)
-                : scheme.surfaceContainerHighest.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected
-                  ? scheme.primary.withValues(alpha: 0.58)
-                  : scheme.outline.withValues(alpha: 0.24),
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: foreground),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: foreground,
-                    fontSize: 10.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return FilterChip(
+      avatar: Icon(icon, size: 18),
+      label: Text(label),
+      selected: selected,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
+      onSelected: (_) => setState(() => _groupFilter = filter),
     );
   }
 }

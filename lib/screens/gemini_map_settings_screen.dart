@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../services/gemini_map_service.dart';
@@ -115,9 +119,9 @@ class _GeminiMapSettingsScreenState extends State<GeminiMapSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Gemini no UaiSentinela Maps')),
+      appBar: const UaiSentinelaModuleHeader(title: 'Gemini no UaiSentinela Maps'),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
         children: [
           Card(child: Padding(
             padding: const EdgeInsets.all(16),
@@ -140,8 +144,7 @@ class _GeminiMapSettingsScreenState extends State<GeminiMapSettingsScreen> {
             decoration: InputDecoration(
               labelText: 'Chave da API Gemini',
               hintText: 'Cole sua chave do Google AI Studio',
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
+                suffixIcon: IconButton(
                 tooltip: _obscure ? 'Mostrar chave' : 'Ocultar chave',
                 onPressed: _busy ? null : _reveal,
                 icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
@@ -168,6 +171,7 @@ class _GeminiMapSettingsScreenState extends State<GeminiMapSettingsScreen> {
           ]),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _model,
             decoration: const InputDecoration(labelText: 'Modelo para busca e teste', border: OutlineInputBorder()),
             items: const [
@@ -184,8 +188,7 @@ class _GeminiMapSettingsScreenState extends State<GeminiMapSettingsScreen> {
           ),
           if (_busy) const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator()),
           if (_result != null) Card(child: Padding(padding: const EdgeInsets.all(14), child: Text(_result!))),
-          const SizedBox(height: 12),
-          const SizedBox(height: 16),
+          const SizedBox(height: UaiSentinelaSpacing.md),
           Text('Como conseguir sua chave', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 6),
           const Text('1. Abra o Google AI Studio.\n'

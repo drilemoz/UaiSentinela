@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/uaisentinela_design.dart';
+import '../widgets/uaisentinela_ui.dart';
 
 import '../models/system_health.dart';
 import '../services/diagnostic_report_service.dart';
@@ -31,6 +33,7 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
   DiagnosticReport? _report;
   Timer? _timer;
   bool _loading = true;
+  bool _loadFailed = false;
   bool _refreshing = false;
   bool _exporting = false;
   bool _exportingPerformance = false;
@@ -66,7 +69,9 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
     _refreshing = true;
     try {
       final report = await _reports.capture();
-      if (mounted) setState(() => _report = report);
+      if (mounted) setState(() { _report = report; _loadFailed = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
     } finally {
       _refreshing = false;
     }
@@ -214,8 +219,11 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
   @override
   Widget build(BuildContext context) {
     final report = _report;
+    if (!_loading && report == null && _loadFailed) {
+      return _DiagnosticLoadError(onRetry: _load);
+    }
     if (_loading || report == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(appBar: UaiSentinelaModuleHeader(title: 'Diagnóstico'), body: Center(child: CircularProgressIndicator()));
     }
 
     final all = report.entries;
@@ -225,14 +233,8 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
     final infos = all.where((entry) => entry.level == ErrorLogLevel.info).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Diagnóstico', style: TextStyle(fontWeight: FontWeight.w800)),
-            Text('Estado real e registros técnicos', style: TextStyle(fontSize: 12)),
-          ],
-        ),
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Diagnóstico',
         actions: [
           const HelpButton(
             title: 'Diagnóstico',
@@ -271,8 +273,15 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+            if (_loadFailed) const Padding(
+              padding: EdgeInsets.all(UaiSentinelaSpacing.md),
+              child: Text('Falha ao atualizar. Exibindo o último relatório disponível.'),
+            ),
             _DiagnosticSummary(health: report.health, problems: report.problemCount),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
@@ -301,6 +310,9 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
                 ],
               ),
             ),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md), child: UaiSentinelaSectionHeading(title: 'Estado atual')),
+            _CurrentStateGrid(health: report.health),
+            const Padding(padding: EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 10, UaiSentinelaSpacing.md, 0), child: UaiSentinelaSectionHeading(title: 'Detalhes técnicos')),
             _PerformanceTelemetryCard(
               service: _performance,
               exporting: _exportingPerformance,
@@ -317,12 +329,10 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
               testing: _testingAudio,
               onTest: _testAudio,
             ),
-            _CurrentStateGrid(health: report.health),
-            SizedBox(
-              height: 50,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            const Padding(padding: EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 10, UaiSentinelaSpacing.md, 0), child: UaiSentinelaSectionHeading(title: 'Registros e incidentes')),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 6),
+              child: Wrap(spacing: 4, runSpacing: 4,
                 children: [
                   _FilterChip(
                     label: 'Todos ${all.length}',
@@ -347,22 +357,21 @@ class _ErrorCenterScreenState extends State<ErrorCenterScreen> {
                 ],
               ),
             ),
-            Expanded(
-              child: entries.isEmpty
-                  ? const _NoDiagnostics()
-                  : Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 920),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
-                          itemCount: entries.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
-                          itemBuilder: (context, index) =>
-                              _ErrorEntryCard(entry: entries[index]),
-                        ),
-                      ),
-                    ),
-            ),
+              ],
+            )),
+            if (entries.isEmpty)
+              const SliverToBoxAdapter(child: _NoDiagnostics())
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 8, UaiSentinelaSpacing.md, 24),
+                sliver: SliverList(delegate: SliverChildBuilderDelegate(
+                  (context, index) => Padding(
+                    padding: const EdgeInsets.only(bottom: UaiSentinelaSpacing.sm),
+                    child: _ErrorEntryCard(entry: entries[index]),
+                  ),
+                  childCount: entries.length,
+                )),
+              ),
           ],
         ),
       ),

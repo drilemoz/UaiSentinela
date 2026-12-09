@@ -54,8 +54,6 @@ class _SummaryCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -106,33 +104,18 @@ class _HealthTile extends StatelessWidget {
       _TileState.warning => const Color(0xFFFFB74D),
       _TileState.neutral => Theme.of(context).colorScheme.onSurfaceVariant,
     };
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 78),
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          leading: SizedBox(width: 28, child: Icon(icon)),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: subtitle == null
-              ? null
-              : Text(
-                  subtitle!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-          trailing: SizedBox(
-            width: 118,
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w900, color: color),
-            ),
-          ),
-        ),
-      ),
-    );
+    return Card(child: Padding(
+      padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, size: 24),
+        const SizedBox(width: UaiSentinelaSpacing.sm),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(value, style: TextStyle(fontWeight: FontWeight.w900, color: color)),
+          if (subtitle != null) Text(subtitle!),
+        ])),
+      ]),
+    ));
   }
 }

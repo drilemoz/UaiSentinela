@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../core/uaisentinela_design.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -212,7 +214,7 @@ class _OfflineMapManagerSheetState extends State<_OfflineMapManagerSheet> {
           final candidate = controller.text.trim();
           final scheme = Theme.of(dialogContext).colorScheme;
           return AlertDialog(
-            insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+            insetPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 20),
             titlePadding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
             contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -241,7 +243,7 @@ class _OfflineMapManagerSheetState extends State<_OfflineMapManagerSheet> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: scheme.primaryContainer.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
                       ),
                       child: Row(children: [
                         Icon(configured ? Icons.verified_rounded : Icons.key_off_outlined,
@@ -303,9 +305,7 @@ class _OfflineMapManagerSheetState extends State<_OfflineMapManagerSheet> {
                       enableSuggestions: false,
                       onChanged: (_) => setDialogState(() => testResult = null),
                       decoration: InputDecoration(
-                        isDense: true,
                         labelText: 'API key',
-                        border: const OutlineInputBorder(),
                         prefixIcon: const Icon(Icons.key_rounded),
                         suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
                           IconButton(

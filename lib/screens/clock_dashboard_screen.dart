@@ -270,7 +270,7 @@ class _ClockDashboardScreenState extends State<ClockDashboardScreen>
           if (_sync?['pending'] == true) const Text('Envio pendente'),
           const Text('Estado local; não confirma uma conexão ativa ao servidor.'),
         ], onTap: _openSync),
-      ])),
+      ]),
     );
   }
 }

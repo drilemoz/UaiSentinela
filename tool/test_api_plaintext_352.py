@@ -12,9 +12,11 @@ class Plaintext352Tests(unittest.TestCase):
         self.assertIn('version: ' + current_release(ROOT),src('pubspec.yaml'))
         self.assertTrue((ROOT/'RELEASE-1.0.353.md').exists())
         self.assertTrue((ROOT/'RELEASE-1.0.352.md').exists())
-    def test_google_action_row(self):
+    def test_google_responsive_actions(self):
         a=src('lib/screens/google_maps_key_screen.dart')
-        self.assertIn('Row(children: [',a)
+        self.assertIn('Wrap(spacing: 8, runSpacing: 8, children: [',a)
+        for callback in ('_paste()', '_copy()', '_check()'):
+            self.assertIn('unawaited('+callback+')',a)
         for t in ['Colar','Copiar','Verificar configuração', 'Icons.fact_check_outlined']:
             self.assertIn(t,a)
         self.assertIn('userConfigured',a)

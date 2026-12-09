@@ -7,6 +7,7 @@ python3 tool/check_version_sync.py
 python3 tool/check_ci_contract.py
 python3 tool/check_startup_news_420.py
 python3 -m unittest -q tool.test_startup_news_420
+python3 -m unittest -q tool.test_visual_modules_593
 # Native launcher regression contracts.
 python3 -m unittest discover -s tool -p "test_launcher_*.py" -q
 # Logical sources for legacy grep checks; actual files stay modular.
@@ -1211,7 +1212,7 @@ grep -q "label: 'Objetos'" lib/screens/monitor_screen.dart lib/screens/monitor_s
   || fail 'Acao direta de Objetos nao encontrada no monitor.'
 grep -q '_buildLandscape' lib/screens/monitor_screen.dart lib/screens/monitor_screen_fullscreen.dart \
   || fail 'Layout paisagem do monitor nao encontrado.'
-grep -q "Text('Diagnóstico'" lib/screens/error_center_screen.dart \
+grep -q "title: 'Diagnóstico'" lib/screens/error_center_screen.dart \
   || fail 'Tela visual de Diagnostico nao encontrada.'
 [[ -f lib/screens/error_center_screen_components.dart ]] || fail 'Componentes extraidos do Diagnostico nao encontrados.'
 grep -q '_HistoryCard' lib/screens/events_screen.dart lib/screens/events_screen_components.dart \
@@ -2704,8 +2705,8 @@ grep -q "label: const Text('Alterar modo')" lib/screens/home_screen.dart lib/scr
   || fail 'Atalho Alterar modo nao aparece em todos os modos principais.'
 grep -q "Text('Alterar modo')" lib/screens/camera_mode_screen.dart lib/screens/monitor_screen_fullscreen.dart \
   || fail 'Troca de modo ausente em Transmissao ou Monitor ativo.'
-grep -q 'crossAxisCount: singleRow ? 4 : 2' lib/screens/events_screen.dart \
-  || fail 'Historico nao adapta os filtros para uma linha.'
+grep -Fq 'Wrap(spacing: 8, runSpacing: 8, children: [' lib/screens/events_screen.dart \
+  || fail 'Historico nao adapta os filtros para a largura disponivel.'
 
 # Distribuicao direta de APKs por ABI - 1.0.82
 grep -q '^## 1.0.82+82' CHANGELOG.md || fail 'CHANGELOG nao documenta 1.0.82.'

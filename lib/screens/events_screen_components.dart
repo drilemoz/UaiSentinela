@@ -16,7 +16,7 @@ class _HistoryCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.surface,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
@@ -25,7 +25,7 @@ class _HistoryCard extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: 92,
+                width: MediaQuery.textScalerOf(context).scale(14) > 18 ? 56 : 72,
                 height: 72,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),

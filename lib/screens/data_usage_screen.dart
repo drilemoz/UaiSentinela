@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
+
 import '../services/data_usage_service.dart';
 
 class DataUsageCompactCard extends StatelessWidget {
@@ -201,8 +205,8 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
   Widget build(BuildContext context) {
     final snapshot = _service.snapshot;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Uso de dados'),
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Uso de dados',
         actions: [
           IconButton(
             tooltip: 'Atualizar agora',
@@ -214,7 +218,7 @@ class _DataUsageScreenState extends State<DataUsageScreen> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 28),
+          padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
           children: [
             _UsageHero(snapshot: snapshot),
             const SizedBox(height: 12),
@@ -348,20 +352,13 @@ class _PeriodGrid extends StatelessWidget {
       ('Últimos 7 dias', snapshot.last7Days),
       ('Mês atual', snapshot.month),
     ];
-    return LayoutBuilder(
-      builder: (context, constraints) => GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: items.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: constraints.maxWidth >= 650 ? 4 : 2,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-          mainAxisExtent: 116,
-        ),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return Card(
+    return LayoutBuilder(builder: (context, constraints) {
+      final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
+      final columns = constraints.maxWidth >= 650 && !largeText ? 4 : constraints.maxWidth >= 300 && !largeText ? 2 : 1;
+      const gap = UaiSentinelaSpacing.sm;
+      final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+      return Wrap(spacing: gap, runSpacing: 0, children: items.map((item) {
+          return SizedBox(width: width, child: Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -379,10 +376,9 @@ class _PeriodGrid extends StatelessWidget {
                 ],
               ),
             ),
-          );
-        },
-      ),
-    );
+          ));
+      }).toList());
+    });
   }
 }
 

@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:vlc_player/vlc_player.dart';
 
@@ -424,12 +428,14 @@ class _RemoteGalleryScreenState extends State<RemoteGalleryScreen> {
     return AdaptiveMainScaffold(
       currentIndex: 4,
       onDestinationSelected: (index) => navigateToMainDestination(context, index, currentIndex: 4),
-      appBar: AppBar(title: const Text('Galeria remota')),
+      appBar: const UaiSentinelaModuleHeader(title: 'Galeria remota'),
       body: SafeArea(child: Center(child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 850),
         child: Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: _header(context)),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          Expanded(child: CustomScrollView(slivers: [
+            SliverToBoxAdapter(child: Column(children: [
+          Padding(padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 10, UaiSentinelaSpacing.md, 0), child: _header(context)),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 6),
             child: Row(children: [
               Expanded(child: SegmentedButton<bool>(
                 showSelectedIcon: false,
@@ -441,15 +447,14 @@ class _RemoteGalleryScreenState extends State<RemoteGalleryScreen> {
                 onSelectionChanged: (values) => setState(() => _remoteTab = values.first),
               )),
             ])),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md),
+            child: Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               for (final item in const [('all', 'Tudo'), ('images', 'Fotos'), ('videos', 'Vídeos')])
                 Padding(padding: const EdgeInsets.only(right: 7), child: ChoiceChip(
                   label: Text(item.$2),
                   selected: _filter == item.$1,
                   onSelected: (_) => setState(() => _filter = item.$1),
                 )),
-              const Spacer(),
               if (_remoteTab) Text('${items.length} mídia(s)', style: Theme.of(context).textTheme.labelSmall),
             ])),
           if (_loading) const LinearProgressIndicator(),
@@ -464,10 +469,10 @@ class _RemoteGalleryScreenState extends State<RemoteGalleryScreen> {
             ])),
           if (_error != null) Padding(padding: const EdgeInsets.all(10),
             child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
-          Expanded(child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
-            itemCount: _remoteTab ? items.isEmpty ? 1 : items.length : files.isEmpty ? 1 : files.length,
-            itemBuilder: (context, index) {
+            ])),
+            SliverPadding(
+            padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
+            sliver: SliverList(delegate: SliverChildBuilderDelegate( (context, index) {
               if (_remoteTab) {
                 if (items.isEmpty) {
                   return const Padding(padding: EdgeInsets.all(24),
@@ -481,7 +486,9 @@ class _RemoteGalleryScreenState extends State<RemoteGalleryScreen> {
               }
               return _localRow(files[index]);
             },
-          )),
+            childCount: _remoteTab ? items.isEmpty ? 1 : items.length : files.isEmpty ? 1 : files.length,
+          ))),
+          ])),
           if (_remoteTab && _selected.isNotEmpty) SafeArea(top: false, child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 10), child: Row(children: [
               Expanded(child: FilledButton.icon(

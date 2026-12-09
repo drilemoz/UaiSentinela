@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
+
 import '../services/event_history_service.dart';
 import '../services/statistics_service.dart';
 
@@ -44,10 +48,10 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_loading) return const Scaffold(appBar: UaiSentinelaModuleHeader(title: 'Estatísticas'), body: Center(child: CircularProgressIndicator()));
     if (_loadFailed) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Estatísticas')),
+        appBar: const UaiSentinelaModuleHeader(title: 'Estatísticas'),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -67,23 +71,29 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     }
     final stats = _statistics.calculate(_history.events, period: _period);
     return Scaffold(
-      appBar: AppBar(title: const Text('Estatísticas')),
+      appBar: const UaiSentinelaModuleHeader(title: 'Estatísticas'),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+        padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
         children: [
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: '1', label: Text('24h')),
-              ButtonSegment(value: '7', label: Text('7 dias')),
-              ButtonSegment(value: '30', label: Text('30 dias')),
-              ButtonSegment(value: 'all', label: Text('Tudo')),
-            ],
-            selected: {_period == null ? 'all' : _period!.inDays == 1 ? '1' : _period!.inDays == 30 ? '30' : '7'},
-            onSelectionChanged: (value) => setState(() => _period = switch (value.first) {'1' => const Duration(days: 1), '30' => const Duration(days: 30), 'all' => null, _ => const Duration(days: 7)}),
-          ),
-          const SizedBox(height: 14),
-          Row(children: [Expanded(child: _Metric(title: 'Eventos', value: '${stats.total}', icon: Icons.notifications_none_rounded)), const SizedBox(width: 8), Expanded(child: _Metric(title: 'Hoje', value: '${stats.today}', icon: Icons.today_outlined))]),
-          const SizedBox(height: 8),
+          const UaiSentinelaSectionHeading(title: 'Período'),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final item in const [('1', '24h'), ('7', '7 dias'), ('30', '30 dias'), ('all', 'Tudo')])
+              ChoiceChip(
+                label: Text(item.$2),
+                selected: item.$1 == (_period == null ? 'all' : _period!.inDays.toString()),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: (_) => setState(() => _period = switch (item.$1) {'1' => const Duration(days: 1), '30' => const Duration(days: 30), 'all' => null, _ => const Duration(days: 7)}),
+              ),
+          ]),
+          const SizedBox(height: UaiSentinelaSpacing.sm),
+          LayoutBuilder(builder: (context, constraints) {
+            final stacked = constraints.maxWidth < 320 || MediaQuery.textScalerOf(context).scale(14) > 18;
+            final metrics = [
+              _Metric(title: 'Eventos', value: '${stats.total}', icon: Icons.notifications_none_rounded),
+              _Metric(title: 'Hoje', value: '${stats.today}', icon: Icons.today_outlined),
+            ];
+            return stacked ? Column(children: metrics) : Row(children: [Expanded(child: metrics.first), const SizedBox(width: 8), Expanded(child: metrics.last)]);
+          }),
           _Metric(title: 'Horário de maior movimento', value: stats.busiestHour == null ? 'Sem dados' : '${stats.busiestHour.toString().padLeft(2, '0')}:00–${((stats.busiestHour! + 1) % 24).toString().padLeft(2, '0')}:00', icon: Icons.schedule_rounded),
           const SizedBox(height: 18),
           _Ranking(title: 'Por categoria', values: stats.byObject, icon: Icons.category_outlined),
@@ -97,7 +107,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             final maxValue = stats.byHour.values.fold<int>(1, (a, b) => a > b ? a : b);
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(children: [SizedBox(width: 48, child: Text('${hour.toString().padLeft(2, '0')}h')), Expanded(child: LinearProgressIndicator(value: count / maxValue)), const SizedBox(width: 10), SizedBox(width: 32, child: Text('$count', textAlign: TextAlign.end))]),
+              child: Row(children: [SizedBox(width: 48, child: Text('${hour.toString().padLeft(2, '0')}h')), Expanded(child: LinearProgressIndicator(value: count / maxValue)), const SizedBox(width: 10), Text('$count', textAlign: TextAlign.end)]),
             );
           }),
         ],
@@ -125,7 +135,7 @@ class _Ranking extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Icon(icon), const SizedBox(width: 8), Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))]), const SizedBox(height: 10), if (values.isEmpty) const Text('Sem dados no período.') else ...values.entries.take(8).map((entry) => Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [Expanded(child: Text(entry.key)), Text('${entry.value}', style: const TextStyle(fontWeight: FontWeight.w900))])))]),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Icon(icon), const SizedBox(width: 8), Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)))]), const SizedBox(height: 10), if (values.isEmpty) const Text('Sem dados no período.') else ...values.entries.take(8).map((entry) => Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [Expanded(child: Text(entry.key)), Text('${entry.value}', style: const TextStyle(fontWeight: FontWeight.w900))])))]),
         ),
       );
 }

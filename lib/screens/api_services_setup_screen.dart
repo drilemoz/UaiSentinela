@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
+
 import '../services/gemini_map_service.dart';
 import '../services/api_credentials_backup_service.dart';
 import '../services/google_maps_key_service.dart';
@@ -265,29 +269,26 @@ class _ApiServicesSetupScreenState extends State<ApiServicesSetupScreen> {
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: !widget.initialSetup,
-        title: Text(widget.initialSetup ? 'Serviços e APIs · Configuração inicial' : 'Serviços e APIs'),
+      appBar: UaiSentinelaModuleHeader(
+        allowImplicitBack: !widget.initialSetup,
+        title: 'Serviços e APIs',
+        onHelp: () => showApiServiceGuide(context),
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
           children: [
             if (widget.initialSetup) ...[
               Text('Etapa 2 de 3', style: TextStyle(color: color.primary, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
             ],
-            Text('Central de Serviços e APIs',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            const Text('Configure serviços opcionais. O UaiSentinela Maps continua funcionando com OpenStreetMap e dados offline sem chaves. Geoapify auxilia pesquisas, endereços no mapa e pontos; OpenRouteService calcula rotas de bicicleta, carro e caminhada quando suas chaves estão disponíveis. Sem elas, o mapa usa serviços OSM.'),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => showApiServiceGuide(context),
-              icon: const Icon(Icons.menu_book_rounded),
-              label: const Text('Como conseguir todas as APIs?'),
-            ),
-            const SizedBox(height: 10),
+            const Text('Serviços opcionais. O mapa continua funcionando com OpenStreetMap e dados offline sem chaves.'),
+            const SizedBox(height: UaiSentinelaSpacing.sm),
+            Card(child: Padding(
+              padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const UaiSentinelaSectionHeading(title: 'Chaves e backups'),
+            const SizedBox(height: UaiSentinelaSpacing.sm),
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton.icon(
                 onPressed: _transferring ? null : () => _transferPlaintextKeys(exporting: true),
@@ -316,7 +317,10 @@ class _ApiServicesSetupScreenState extends State<ApiServicesSetupScreen> {
               icon: const Icon(Icons.history_rounded),
               label: const Text('Importar backup criptografado (.uaisentinelaapis)'),
             )),
-            const SizedBox(height: 14),
+              ]),
+            )),
+            const SizedBox(height: UaiSentinelaSpacing.sm),
+            const UaiSentinelaSectionHeading(title: 'Provedores'),
             if (_loading || _transferring) const LinearProgressIndicator(),
             _ApiServiceCard(
               icon: Icons.auto_awesome_rounded,
@@ -328,7 +332,6 @@ class _ApiServicesSetupScreenState extends State<ApiServicesSetupScreen> {
               onHelp: () => showApiServiceHelp(context, ApiHelpProvider.gemini),
               helpLabel: 'Obter chave no AI Studio',
             ),
-            const SizedBox(height: 10),
             _ApiServiceCard(
               icon: Icons.map_outlined,
               title: 'Google Maps Platform',
@@ -343,7 +346,6 @@ class _ApiServicesSetupScreenState extends State<ApiServicesSetupScreen> {
               onHelp: () => showApiServiceHelp(context, ApiHelpProvider.googleMaps),
               helpLabel: 'Obter chave no Google Cloud',
             ),
-            const SizedBox(height: 10),
             _ApiServiceCard(
               icon: Icons.layers_outlined,
               title: 'Stadia Maps',
@@ -354,7 +356,6 @@ class _ApiServicesSetupScreenState extends State<ApiServicesSetupScreen> {
               onHelp: () => showApiServiceHelp(context, ApiHelpProvider.stadia),
               helpLabel: 'Obter chave no painel Stadia',
             ),
-            const SizedBox(height: 10),
             _ApiServiceCard(
               icon: Icons.place_outlined,
               title: 'Geoapify',
@@ -365,7 +366,6 @@ class _ApiServicesSetupScreenState extends State<ApiServicesSetupScreen> {
               onHelp: () => showApiServiceHelp(context, ApiHelpProvider.geoapify),
               helpLabel: 'Como conseguir a chave?',
             ),
-            const SizedBox(height: 10),
             _ApiServiceCard(
               icon: Icons.directions_bike_outlined,
               title: 'OpenRouteService · HeiGIT',
@@ -376,7 +376,6 @@ class _ApiServicesSetupScreenState extends State<ApiServicesSetupScreen> {
               onHelp: () => showApiServiceHelp(context, ApiHelpProvider.openrouteservice),
               helpLabel: 'Como conseguir a chave?',
             ),
-            const SizedBox(height: 10),
             _ApiServiceCard(
               icon: Icons.cloud_outlined,
               title: 'Open-Meteo',
@@ -476,7 +475,7 @@ class _ApiServiceCard extends StatelessWidget {
               icon: const Icon(Icons.settings_outlined, size: 18),
               label: Text(!keyRequired ? 'Informações' : configured ? 'Gerenciar' : 'Configurar'),
             )),
-            Tooltip(message: helpLabel, child: TextButton.icon(
+            if (keyRequired) Tooltip(message: helpLabel, child: TextButton.icon(
               style: compactActionStyle,
               onPressed: onHelp,
               icon: const Icon(Icons.help_outline_rounded, size: 18),

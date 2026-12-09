@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
+
 import '../models/alert_preferences.dart';
 import '../models/video_source_config.dart';
 import '../services/app_settings_service.dart';
@@ -210,7 +214,7 @@ class _AlertsClipsScreenState extends State<AlertsClipsScreen> {
   Widget build(BuildContext context) {
     final profile = _profile;
     if (profile == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(appBar: UaiSentinelaModuleHeader(title: 'Alertas e clipes'), body: Center(child: CircularProgressIndicator()));
     }
 
     final outputAndClipWidgets = <Widget>[
@@ -375,8 +379,8 @@ class _AlertsClipsScreenState extends State<AlertsClipsScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Alertas e clipes'),
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Alertas e clipes',
         actions: [
           IconButton(
             onPressed: _save,
@@ -418,7 +422,7 @@ class _AlertsClipsScreenState extends State<AlertsClipsScreen> {
               );
             }
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+              padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
               children: [
                 ...outputAndClipWidgets,
                 const SizedBox(height: 18),

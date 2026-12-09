@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
+import '../core/uaisentinela_design.dart';
 import 'package:flutter/services.dart';
 
 import '../services/native_platform_service.dart';
@@ -75,7 +77,7 @@ Future<void> showApiServiceHelp(BuildContext context, ApiHelpProvider provider) 
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: const EdgeInsets.symmetric(horizontal: UaiSentinelaSpacing.md, vertical: 20),
       titlePadding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
       contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),

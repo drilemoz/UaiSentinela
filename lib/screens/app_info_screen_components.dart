@@ -78,9 +78,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release593 = _ReleaseCard(
+          version: '1.0.593',
+          current: true,
+          changes: [
+            'APIs, uso de dados, armazenamento e backups com cabeçalhos comuns, ações agrupadas e confirmação de limpeza manual.',
+            'Diagnóstico, histórico, galeria e estatísticas com rolagem e filtros adaptáveis, preservando relatórios e dados.',
+            'Corrige o erro de sintaxe do relógio no build 91, sem alterar a lógica de toque prolongado.',
+          ],
+        );
+
 const _release591 = _ReleaseCard(
           version: '1.0.591',
-          current: true,
+          current: false,
           changes: [
             'Toque prolongado da HOME e gaveta usa a posição reconhecida pelo GridView, com validação de identidade e posição do aplicativo.',
             'Rejeita células vazias, pastas e vínculos reciclados sem escolher outro aplicativo; diagnóstico distingue menu direto, alvo perdido e vínculo inválido.',

@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../services/partner_api_key_service.dart';
@@ -123,12 +127,12 @@ class _PartnerApiKeyScreenState extends State<PartnerApiKeyScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text('API $_title'), actions: [
+    appBar: UaiSentinelaModuleHeader(title: 'API $_title', actions: [
       IconButton(tooltip: 'Como obter?', icon: const Icon(Icons.help_outline_rounded),
         onPressed: () => showApiServiceHelp(context, _help)),
     ]),
     body: ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
       children: [
         Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,7 +161,6 @@ class _PartnerApiKeyScreenState extends State<PartnerApiKeyScreen> {
           keyboardType: TextInputType.visiblePassword,
           decoration: InputDecoration(
             labelText: 'Chave de API',
-            border: const OutlineInputBorder(),
             suffixIcon: IconButton(
               tooltip: _obscured ? 'Mostrar' : 'Ocultar',
               onPressed: _busy ? null : _reveal,

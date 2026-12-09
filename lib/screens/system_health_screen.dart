@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/uaisentinela_design.dart';
+
+import '../widgets/uaisentinela_ui.dart';
+
 import '../models/system_health.dart';
 import '../models/video_source_config.dart';
 import '../services/app_settings_service.dart';
@@ -75,13 +79,13 @@ class _SystemHealthScreenState extends State<SystemHealthScreen> {
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
     if (_loading || snapshot == null || _profile == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(appBar: UaiSentinelaModuleHeader(title: 'Saúde do sistema'), body: Center(child: CircularProgressIndicator()));
     }
 
     final summary = _summary(snapshot);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Saúde do sistema'),
+      appBar: UaiSentinelaModuleHeader(
+        title: 'Saúde do sistema',
         actions: [
           const HelpButton(
             title: 'Saúde do sistema',
@@ -96,7 +100,7 @@ class _SystemHealthScreenState extends State<SystemHealthScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+        padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, UaiSentinelaSpacing.sm, UaiSentinelaSpacing.md, 24),
         children: [
           _SummaryCard(
             icon: summary.icon,

@@ -36,12 +36,12 @@ class _DiagnosticSummary extends StatelessWidget {
     };
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+      margin: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 5, UaiSentinelaSpacing.md, 5),
       padding: const EdgeInsets.all(16),
       constraints: const BoxConstraints(minHeight: 104),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(UaiSentinelaRadii.medium),
         border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
       child: Row(
@@ -68,8 +68,6 @@ class _DiagnosticSummary extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -110,7 +108,7 @@ class _CurrentStateGrid extends StatelessWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+      padding: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 5, UaiSentinelaSpacing.md, 5),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -149,7 +147,7 @@ class _AudioDiagnosticCard extends StatelessWidget {
     final output = diagnostics['currentOutput']?.toString() ?? 'Indisponível';
     final focus = diagnostics['audioFocus']?.toString() ?? 'Não solicitado';
     return Card(
-      margin: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+      margin: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 5, UaiSentinelaSpacing.md, 5),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -282,6 +280,8 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(right: 7),
         child: ChoiceChip(
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          visualDensity: VisualDensity.standard,
           label: Text(label),
           selected: selected,
           onSelected: (_) => onTap(),
@@ -433,7 +433,7 @@ class _PerformanceTelemetryCard extends StatelessWidget {
     final active = service.deepTraceActive;
     final deepSamples = service.deepTraceSampleCount;
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+      margin: const EdgeInsets.fromLTRB(UaiSentinelaSpacing.md, 5, UaiSentinelaSpacing.md, 5),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -512,4 +512,21 @@ class _PerformanceTelemetryCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DiagnosticLoadError extends StatelessWidget {
+  const _DiagnosticLoadError({required this.onRetry});
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: const UaiSentinelaModuleHeader(title: 'Diagnóstico'),
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(UaiSentinelaSpacing.md),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Não foi possível carregar o diagnóstico.'),
+        TextButton(onPressed: onRetry, child: const Text('Tentar novamente')),
+      ]),
+    ))),
+  );
 }
