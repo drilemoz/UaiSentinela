@@ -6,16 +6,16 @@ L=R/'tool/android/launcher_home'
 class Launcher434(unittest.TestCase):
     def setUp(self):
         self.s=(L/'LauncherActivity.kt').read_text()
-        self.d=self.s.split('private fun renderDock()')[1].split('private fun chooseDockApp()')[0]
+        self.d=(L/'LauncherDockRenderer.kt').read_text()
     def test_center_independent_of_stored_shortcuts(self):
         self.assertIn('LauncherDockLayout.slots(stored)',self.d)
         self.assertIn('index == LauncherDockLayout.CENTER',self.d)
-        self.assertIn('tag = DOCK_DRAWER_TAG',self.d)
+        self.assertIn('tag = drawerTag',self.d)
         self.assertIn('LinearLayout.LayoutParams(0, -2, 1f)',self.d)
         self.assertNotIn('dockPanel.visibility',self.d)
         self.assertIn('const val MAX_DOCK = 4',(L/'LauncherDock.kt').read_text())
     def test_drawer_access(self):
-        self.assertIn('setOnClickListener { showDrawer(true) }',self.d)
+        self.assertIn('setOnClickListener { openDrawer() }',self.d)
         self.assertIn('installDrawerGesture(this)',self.d)
         self.assertIn('gestureHandle.visibility = if (!drawer && !appearance.showDock) View.VISIBLE else View.GONE',self.s)
     def test_transparency_migration(self):

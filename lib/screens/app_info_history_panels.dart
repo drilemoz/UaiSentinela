@@ -25,6 +25,9 @@ Widget _buildReleaseHistory(List<_ReleaseCard> cards) => Column(
 );
 
 const _allReleaseCards = <_ReleaseCard>[
+  _release557,
+  _release555,
+  _release553,
   _release551,
   _release549,
   _release547,
@@ -534,6 +537,9 @@ const _allReleaseCards = <_ReleaseCard>[
 ];
 
 const _compactReleaseCards = <_ReleaseCard>[
+  _release557,
+  _release555,
+  _release553,
   _release551,
   _release549,
   _release547,

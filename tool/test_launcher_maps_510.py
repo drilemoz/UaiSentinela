@@ -16,7 +16,7 @@ class Maps510(unittest.TestCase):
         self.assertIn("'maps' => const MapWorkspaceShell()", (ROOT / 'lib/app/launcher_module_routes.dart').read_text())
 
     def test_background_cache(self):
-        self.assertIn('if (LauncherMemoryPolicy.clearQueryCache(active, level)) drawerResultCache.clear()', (L / 'LauncherActivity.kt').read_text())
+        self.assertIn('trimLauncherCaches(level, LauncherMemoryPolicy.clearQueryCache(active, level))', (L / 'LauncherActivity.kt').read_text())
 
     def test_expected_sensor_failure(self):
         screen = (ROOT / 'lib/screens/map_monitoring_screen.dart').read_text()

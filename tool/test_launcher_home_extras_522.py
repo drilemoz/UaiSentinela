@@ -4,8 +4,8 @@ R=Path(__file__).resolve().parents[1]
 L=R/'tool/android/launcher_home'
 class HomeExtras522(unittest.TestCase):
     def test_recent_search_preserves_catalog(self):
-        s=(L/'LauncherActivity.kt').read_text()
-        for token in ('homeRecentSearch && searchExpanded && query.isBlank()', 'sortedByDescending { it.firstInstalledAt }','distinctBy { it.component.packageName }.take(8)','if (!searchExpanded) homeRecentSearch = false','com.android.vending'):
+        s=(L/'LauncherActivity.kt').read_text() + (L/'LauncherDrawerController.kt').read_text()
+        for token in ('homeRecentSearch && searchExpanded && query.isBlank()', 'sortedByDescending(installedAt)','distinctBy(packageName).take(8)','if (!searchExpanded) homeRecentSearch = false','com.android.vending'):
             self.assertIn(token,s)
         self.assertIn('firstInstallTime',(L/'LauncherApps.kt').read_text())
     def test_shared_cache_and_lifecycle(self):

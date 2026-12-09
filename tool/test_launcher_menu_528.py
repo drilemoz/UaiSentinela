@@ -5,8 +5,8 @@ L=R/'tool/android/launcher_home'
 class Menu528(unittest.TestCase):
     def setUp(self): self.s=(L/'LauncherActivity.kt').read_text()
     def test_hidden_only_drawer(self):
-        d=self.s.split('private fun filterDrawer()')[1].split('private fun showDrawerIndex()')[0]
-        self.assertEqual(d.count('filterNot { it.component.flattenToString() in hidden }'),2)
+        d=(L/'LauncherDrawerController.kt').read_text()
+        self.assertEqual(d.count('filterNot { key(it) in hidden }'),2)
         home=self.s.split('private fun filterApps()')[1].split('private fun renderDesktopClock()')[0]
         self.assertNotIn('hiddenApps()',home)
         for x in ('showHiddenApps()', 'putStringSet("hidden_apps"', 'setNeutralButton("Mostrar todos")', '31 -> showHiddenApps()'):

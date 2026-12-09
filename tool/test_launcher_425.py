@@ -15,7 +15,8 @@ class Drawer425(unittest.TestCase):
         self.assertIn('else { filterDrawer(); renderPages(); grid.setSelection(0) }',s)
         self.assertIn('drawerGeometryDirty = true',s)
         part=s.split('private fun filterDrawer()')[1].split('private fun showDrawerIndex()')[0]
-        self.assertIn('LauncherDrawerPolicy.filter(drawerEntries, query)',part)
+        self.assertIn('drawerController.results(',part)
+        self.assertIn('LauncherDrawerPolicy.filter(drawerEntries, query)',(L/'LauncherDrawerController.kt').read_text())
         for marker in ('renderDock()', 'renderFolders()', 'renderPages()', 'loadApps('):
             self.assertNotIn(marker,part)
     def test_index_uses_current_results(self):

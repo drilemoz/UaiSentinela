@@ -30,7 +30,7 @@ class Launcher422(unittest.TestCase):
             self.assertIn(marker,s)
         self.assertNotIn('else super.onBackPressed()',s)
     def test_clean_default_and_legacy_option(self):
-        s=(L/'LauncherActivity.kt').read_text(); a=(L/'LauncherAppearance.kt').read_text(); d=(L/'LauncherAppearanceDialog.kt').read_text()
+        s=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherDockRenderer.kt').read_text(); a=(L/'LauncherAppearance.kt').read_text(); d=(L/'LauncherAppearanceDialog.kt').read_text()
         for marker in ('val desktop: Boolean = true','getBoolean("desktop", true)','putBoolean("desktop", desktop)'):self.assertIn(marker,a)
         self.assertIn('desktop.isChecked',d)
         for marker in ('hero.visibility = if (appearance.desktop) View.GONE','appearance.showBattery && !appearance.desktop','actions.visibility = if (appearance.desktop) View.GONE','heading.visibility = if (appearance.desktop || drawer) View.GONE','sectionRow.visibility = if (appearance.desktop && !drawer && !organizing) View.GONE','(!appearance.desktop || organizing) && stored.size','13 -> { showDrawer(false); setOrganizing(true) }','!appearance.desktop && resources.configuration.orientation','homePanel.addView(externalWidget.view','LauncherSettingsMenu.show(this, design'):

@@ -1,3 +1,24 @@
+## 1.0.557+557 — Refatoração do dock e memória (etapas 556–557)
+
+- Dock com renderização separada e limpeza de caches centralizada, preservando os gestos existentes.
+- Configurações com Voltar legível, lupa, ajuda e X no cabeçalho; recuperação limitada de carregamentos de ícones descartados ou malsucedidos.
+
+[Notas](RELEASE-1.0.557.md) · [Validação](VALIDATION-1.0.557.md)
+
+## 1.0.555+555 — Refatoração da HOME e gaveta (etapas 554–555)
+
+- Indicador de páginas da HOME separado da atividade principal, preservando a navegação e a aparência.
+- Catálogo, pesquisa, cache e paginação da gaveta organizados em controlador independente, sem novos recursos.
+
+[Notas](RELEASE-1.0.555.md) · [Validação](VALIDATION-1.0.555.md)
+
+## 1.0.553+553 — Refatoração de arraste e toques (etapas 552–553)
+
+- Sessão de arraste e identificação dos destinos da HOME separadas em controlador próprio, sem alterar as regras de movimentação.
+- Observação de toques, limpeza de eventos e reconhecimento de deslizes extraídos da atividade principal, sem novos recursos.
+
+[Notas](RELEASE-1.0.553.md) · [Validação](VALIDATION-1.0.553.md)
+
 ## 1.0.551+551 — Refatoração da grade (etapas 550–551)
 
 - Adaptador da grade da HOME e da gaveta separado da atividade principal, preservando a aparência e os gestos existentes.

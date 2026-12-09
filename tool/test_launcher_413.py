@@ -6,15 +6,15 @@ NATIVE = ROOT / 'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Launcher413(unittest.TestCase):
     def test_explicit_mode_and_accessible_menu(self):
         s = (NATIVE/'LauncherActivity.kt').read_text()
-        for marker in ('button("Organizar")', '"Concluir"', 'if (organizing) showAppActions(app, this)', 'if (organizing && !drawer && !appearance.desktop) beginOrganizationDrag', 'else showAppActions(it, tile)', 'if (open && organizing) setOrganizing(false)'):
+        for marker in ('button("Organizar")', '"Concluir"', 'if (organizing) showAppActions(app, tile)', 'if (organizing && !drawer && !appearance.desktop) beginOrganizationDrag', 'else showAppActions(it, tile)', 'if (open && organizing) setOrganizing(false)'):
             self.assertIn(marker,s)
     def test_local_and_validated(self):
-        s = (NATIVE/'LauncherActivity.kt').read_text()
+        s = (NATIVE/'LauncherActivity.kt').read_text() + (NATIVE/'LauncherDragController.kt').read_text()
         for marker in ('drag, 0)', 'event.localState as? LocalDrag ?: return false', 'drag !== localDrag', 'drag.component !in appsByComponent', 'drag.component !in origin', 'ACTION_DRAG_ENDED', 'cancelDragAndDrop()', 'handler.post { if (active && !isDestroyed) filterApps() }'):
             self.assertIn(marker,s)
         self.assertNotIn('DRAG_FLAG_GLOBAL',s)
     def test_two_drop_targets(self):
-        s = (NATIVE/'LauncherActivity.kt').read_text()
+        s = (NATIVE/'LauncherActivity.kt').read_text() + '\n' + (NATIVE/'LauncherDockRenderer.kt').read_text()
         for marker in ('grid.setOnDragListener', 'dockRow.setOnDragListener', 'grid.pointToPosition', 'tag = app.component', 'favorites.place(drag.component, anchor)', 'dock.place(drag.component, anchor)', 'area == Area.DOCK && !appearance.showDock'):
             self.assertIn(marker,s)
     def test_independent_persistence_and_bounds(self):

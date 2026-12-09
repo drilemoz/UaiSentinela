@@ -1,5 +1,7 @@
 package alsistemas.uaisentinela.launcher
 
+import alsistemas.uaisentinela.launcher.LauncherDragController.Area
+import alsistemas.uaisentinela.launcher.LauncherDragController.LocalDrag
 import alsistemas.uaisentinela.launcher.LauncherInteractionHistory.Event as TraceEvent
 import alsistemas.uaisentinela.launcher.LauncherInteractionHistory.Surface as TraceSurface
 
@@ -140,9 +142,9 @@ class LauncherActivity : Activity() {
     private lateinit var drawerSearchButton: android.widget.ImageButton
     private var searchExpanded = false
     private lateinit var drawerIndex: Button
-    private var drawerEntries = emptyList<LauncherDrawerPolicy.Entry<LauncherApp>>()
-    private val drawerResultCache = LauncherDrawerPolicy.ResultCache<LauncherApp>()
-    private var recentInstalled = emptyList<LauncherApp>()
+    private val drawerController = LauncherDrawerController<LauncherApp>(
+        { it.label }, LauncherModuleTiles::searchTerms, { it.component.flattenToString() },
+        { it.component.packageName }, { it.firstInstalledAt })
     private var warmPressured = false
     private val drawerWarm = Runnable {
         if (LauncherMemoryPolicy.shouldPrewarm(active, drawer, searchExpanded, loaded, warmPressured)) {
@@ -205,16 +207,17 @@ class LauncherActivity : Activity() {
     private var energyDialog: LauncherEnergyDialog? = null
     private lateinit var organizeButton: Button
     private var organizing = false
-    private enum class Area { FAVORITES, DOCK, DRAWER }
-    private data class LocalDrag(val component: ComponentName, val area: Area, val source: View,
-        val directPage: Int? = null, var changed: Boolean = false)
-    private var localDrag: LocalDrag? = null
-    private val workspaceFolderHover = LauncherWorkspaceFolderHover()
+    private val dragController = LauncherDragController()
+    private var localDrag: LocalDrag?
+        get() = dragController.current
+        set(value) { dragController.current = value }
+    private val workspaceFolderHover get() = dragController.folderHover
     private data class PendingAppPress(val app: LauncherApp, val tile: View, val drawer: Boolean, val page: Int, val x: Float, val y: Float, val area: Area = if (drawer) Area.DRAWER else Area.FAVORITES)
     private var gridPressPoint: Pair<Float, Float>? = null
     private var gridPressMoved = false
     private var gridScrollState = android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE
-    private var traceTouchSurface: TraceSurface? = null
+    private val touchController = LauncherTouchController()
+    private val traceTouchSurface get() = touchController.surface
     private var pendingAppPress: PendingAppPress? = null
     private var appActionsPopup: android.widget.PopupWindow? = null
     private var heldAppMenu: android.widget.PopupWindow? = null
@@ -240,10 +243,14 @@ class LauncherActivity : Activity() {
         } else clearAppPress()
     }
     private var workspaceRefreshPending = false
-    private var gestureStart: Pair<Float, Float>? = null
+    private var gestureStart: Pair<Float, Float>?
+        get() = touchController.swipe.start
+        set(value) { touchController.swipe.start = value }
     private var verticalLoopEdge = 0
     private var gestureConsumed = false
-    private var gestureStartedAt = 0L
+    private var gestureStartedAt: Long
+        get() = touchController.swipe.startedAt
+        set(value) { touchController.swipe.startedAt = value }
     private var drawer = false
     private var drawerPage = 0
     private val drawerPosition by lazy { getSharedPreferences("launcher_drawer_position", Context.MODE_PRIVATE) }
@@ -456,7 +463,7 @@ class LauncherActivity : Activity() {
         AppDiagnostics.launcherStage("stop")
         externalWidget.onStop()
         icons.suspend()
-        drawerResultCache.clear()
+        drawerController.clearCache()
         AppDiagnostics.launcherStage("iconCacheSuspended")
         super.onStop()
     }
@@ -608,7 +615,7 @@ class LauncherActivity : Activity() {
         if (packagesRegistered) unregisterReceiver(packageChanges)
         appLoad?.cancel(true)
         icons.destroy()
-        drawerResultCache.clear()
+        drawerController.clearCache()
         stopHomeWeather()
         weatherWorker.shutdownNow()
         worker.shutdownNow()
@@ -1196,13 +1203,7 @@ class LauncherActivity : Activity() {
         super.onTrimMemory(level)
         if (level >= LauncherMemoryPolicy.RUNNING_LOW) {
             AppDiagnostics.launcherStage("trimMemory:$level")
-            warmPressured = true
-            if (::icons.isInitialized) {
-                scheduleDrawerWarm()
-                icons.trim(level)
-            }
-            if (::externalWidget.isInitialized) externalWidget.trimPreviews(level)
-            if (LauncherMemoryPolicy.clearQueryCache(active, level)) drawerResultCache.clear()
+            trimLauncherCaches(level, LauncherMemoryPolicy.clearQueryCache(active, level))
             // Displayed bitmaps stay valid; in-flight loads respect the reduced budget.
         }
     }
@@ -1210,13 +1211,17 @@ class LauncherActivity : Activity() {
     override fun onLowMemory() {
         super.onLowMemory()
         AppDiagnostics.launcherStage("launcherLowMemory")
+        trimLauncherCaches(LauncherMemoryPolicy.RUNNING_CRITICAL, clearQuery = true)
+    }
+
+    private fun trimLauncherCaches(level: Int, clearQuery: Boolean) {
         warmPressured = true
         if (::icons.isInitialized) {
             scheduleDrawerWarm()
-            icons.trim(LauncherMemoryPolicy.RUNNING_CRITICAL)
+            icons.trim(level)
         }
-        if (::externalWidget.isInitialized) externalWidget.trimPreviews(LauncherMemoryPolicy.RUNNING_CRITICAL)
-        drawerResultCache.clear()
+        if (::externalWidget.isInitialized) externalWidget.trimPreviews(level)
+        if (clearQuery) drawerController.clearCache()
     }
 
     private fun showDrawer(open: Boolean) {
@@ -1411,16 +1416,14 @@ class LauncherActivity : Activity() {
     private fun filterDrawer() {
         clearAppPress()
         val query = if (searchExpanded) search.text.toString().trim() else ""
-        val complete = drawerResultCache.get(drawerEntries, query) { LauncherDrawerPolicy.filter(drawerEntries, query) }
-        val hidden = hiddenApps()
-        val recent = homeRecentSearch && searchExpanded && query.isBlank()
-        val recentApps = if (recent) recentInstalled.filterNot { it.component.flattenToString() in hidden } else emptyList()
-        val filtered = if (recent && recentApps.isNotEmpty()) recentApps else complete.filterNot { it.component.flattenToString() in hidden }
-        drawerPage = drawerPage.coerceIn(0, LauncherGridPolicy.pageCount(filtered.size, drawerPageSize) - 1)
-        adapter.submitDrawer(filtered, if (horizontalDrawer()) LauncherDrawerPolicy.page(filtered, drawerPage, drawerPageSize) else filtered)
+        val results = drawerController.results(query, hiddenApps(), homeRecentSearch && searchExpanded && query.isBlank(),
+            horizontalDrawer(), drawerPage, drawerPageSize)
+        drawerPage = results.pageIndex
+        val filtered = results.filtered
+        adapter.submitDrawer(filtered, results.page)
         clearSearch.isEnabled = true // Closing an empty search must also be possible.
         drawerIndex.isEnabled = adapter.items.isNotEmpty()
-        sectionTitle.text = if (!loaded) "Aplicativos" else if (recent && recentApps.isNotEmpty()) "Últimos instalados" else "${filtered.size} ${if (filtered.size == 1) "item" else "itens"}"
+        sectionTitle.text = if (!loaded) "Aplicativos" else if (results.showingRecent) "Últimos instalados" else "${filtered.size} ${if (filtered.size == 1) "item" else "itens"}"
         empty.visibility = if (adapter.items.isEmpty()) View.VISIBLE else View.GONE
         empty.text = when {
             !loaded -> "Carregando aplicativos…"
@@ -1793,52 +1796,8 @@ class LauncherActivity : Activity() {
 
     private fun renderPages() {
         externalWidget.setPage(favorites.page(), favorites.pageCount())
-        if (drawer) {
-            pageBar.visibility = View.GONE
-            return
-        }
-        val policy = LauncherPageIndicatorPolicy
-        val parent = pageBar.parent as? LinearLayout
-        if (parent != null) {
-            val above = policy.aboveGrid(appearance.pageIndicatorPosition, drawer)
-            val barIndex = parent.indexOfChild(pageBar)
-            val gridIndex = parent.indexOfChild(clockSurface)
-            if (gridIndex >= 0 && barIndex >= 0 && (barIndex < gridIndex) != above) {
-                val params = pageBar.layoutParams
-                parent.removeView(pageBar)
-                val destination = parent.indexOfChild(clockSurface) + (if (above) 0 else 1)
-                parent.addView(pageBar, destination, params)
-            }
-        }
-        pageBar.gravity = Gravity.CENTER_VERTICAL or (if (drawer) {
-            if (appearance.desktop) Gravity.CENTER_HORIZONTAL else Gravity.START
-        } else when (appearance.pageIndicatorAlignment) {
-            "start" -> Gravity.START
-            "end" -> Gravity.END
-            else -> Gravity.CENTER_HORIZONTAL
-        })
-        // A weighted panel indicator would fill the row and defeat custom alignment.
-        val centerParams = pageIndicator.layoutParams as LinearLayout.LayoutParams
-        val weighted = !appearance.desktop && (drawer || appearance.pageIndicatorAlignment == "center")
-        val width = if (weighted) 0 else -2
-        val weight = if (weighted) 1f else 0f
-        val height = if (drawer) dp(48) else -2
-        if (centerParams.width != width || centerParams.weight != weight || centerParams.height != height) {
-            centerParams.width = width; centerParams.weight = weight; centerParams.height = height
-            pageIndicator.layoutParams = centerParams
-        }
-        val size = if (drawer) 14f else appearance.pageIndicatorSize.toFloat()
-        if (pageIndicator.textSize != android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)) {
-            pageIndicator.textSize = size
-        }
-        val count = favorites.pageCount()
-        val current = favorites.page()
-        pageBar.visibility = if (!drawer && policy.visible(appearance.pageIndicatorVisibility, appearance.desktop, count, organizing)) View.VISIBLE else View.GONE
-        val loop = favorites.loopPages() && count > 1
-        previousPage.isEnabled = (current > 0 || loop) && localDrag == null
-        nextPage.isEnabled = (current < count - 1 || loop) && localDrag == null
-        pageIndicator.text = policy.text(appearance.pageIndicatorStyle, appearance.desktop, current, count)
-        pageIndicator.contentDescription = "Página ${current + 1} de $count; gerenciar páginas; deslize lateralmente"
+        LauncherHomePages.render(pageBar, pageIndicator, previousPage, nextPage, clockSurface,
+            appearance, drawer, organizing, favorites.pageCount(), favorites.page(), favorites.loopPages(), localDrag != null)
     }
 
     private fun selectPage(index: Int) {
@@ -2075,39 +2034,22 @@ class LauncherActivity : Activity() {
     private fun trace(event: TraceEvent, surface: TraceSurface = traceTouchSurface ?: TraceSurface.NONE) =
         LauncherInteractionTrace.record(event, surface)
 
-    private fun finishTraceTouch(event: TraceEvent) {
-        traceTouchSurface?.let { trace(event, it) }
-        traceTouchSurface = null
-    }
+    private fun finishTraceTouch(event: TraceEvent) = touchController.finishTraceTouch(event)
 
-    /** Observation only: does not intercept, consume, reschedule or synthesize touch events. */
-    private fun observeInteraction(event: MotionEvent) {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                finishTraceTouch(TraceEvent.INTERRUPTED)
-                val x = event.rawX.toInt(); val y = event.rawY.toInt()
-                val point = LauncherDropGeometry.fromScreen(event.rawX, event.rawY)
-                if (::dockRow.isInitialized && point.hits(dockRow)) {
-                    traceTouchSurface = TraceSurface.DOCK
-                    trace(if (dockIconAt(x, y) != null) TraceEvent.DOWN_APP else TraceEvent.DOWN_OTHER)
-                } else if (::grid.isInitialized && point.hits(grid)) {
-                    traceTouchSurface = gridTraceSurface()
-                    trace(if (gridIconAt(x, y) != null) TraceEvent.DOWN_APP else TraceEvent.DOWN_OTHER)
-                }
-            }
-            MotionEvent.ACTION_UP -> traceTouchSurface?.let { trace(TraceEvent.UP, it) }
-            MotionEvent.ACTION_CANCEL -> traceTouchSurface?.let { trace(TraceEvent.CANCEL, it) }
-        }
-    }
+    private fun observeInteraction(event: MotionEvent) = touchController.observeInteraction(event,
+        surfaceAt = { point ->
+            if (::dockRow.isInitialized && point.hits(dockRow)) TraceSurface.DOCK
+            else if (::grid.isInitialized && point.hits(grid)) gridTraceSurface()
+            else null
+        },
+        hasApp = { surface, x, y ->
+            if (surface == TraceSurface.DOCK) dockIconAt(x, y) != null else gridIconAt(x, y) != null
+        })
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN && localDrag == null) resetDrawerMotion()
         observeInteraction(event)
-        return try { routeTouchEvent(event) } finally {
-            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-                iconGesture.clear(); traceTouchSurface = null
-            }
-        }
+        return touchController.dispatch(event, ::routeTouchEvent, iconGesture::clear)
     }
 
     private fun routeTouchEvent(event: MotionEvent): Boolean {
@@ -2262,67 +2204,60 @@ class LauncherActivity : Activity() {
         }
         if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL ||
             (drawer && !horizontalDrawer() && verticalLoopEdge == 0) || organizing || localDrag != null) gestureStart = null
-        val start = gestureStart
-        if ((event.actionMasked == MotionEvent.ACTION_MOVE || event.actionMasked == MotionEvent.ACTION_UP) && start != null) {
-            val elapsed = event.eventTime - gestureStartedAt
-            if (event.actionMasked == MotionEvent.ACTION_UP) gestureStart = null
-            if (elapsed < 0 || elapsed >= ViewConfiguration.getLongPressTimeout()) gestureStart = null
-            else {
-                val threshold = LauncherGesturePolicy.swipeThreshold(dp(48), dp(32),
-                    ViewConfiguration.get(this).scaledTouchSlop, elapsed)
-                val direction = LauncherGesturePolicy.direction(event.rawX - start.first, event.rawY - start.second, threshold)
-                if (direction != null) {
-                    gestureStart = null
-                    if (drawer && !horizontalDrawer()) {
-                        val delta = when (direction) {
-                            HomeDirection.UP -> 1
-                            HomeDirection.DOWN -> -1
-                            else -> 0
-                        }
-                        val target = LauncherGridPolicy.verticalLoopTarget(verticalLoopEdge, delta, adapter.count,
-                            grid.canScrollVertically(-1), grid.canScrollVertically(1))
-                        verticalLoopEdge = 0
-                        if (target != null) {
-                            trace(TraceEvent.SWIPE)
-                            val cancel = MotionEvent.obtain(event)
-                            cancel.action = MotionEvent.ACTION_CANCEL
-                            super.dispatchTouchEvent(cancel); cancel.recycle()
-                            grid.setSelection(target)
-                            if (event.actionMasked != MotionEvent.ACTION_UP) gestureConsumed = true
-                            return true
-                        }
-                        return super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_MOVE || event.actionMasked == MotionEvent.ACTION_UP) {
+            val direction = touchController.swipe.directionFor(event.rawX, event.rawY, event.eventTime,
+                event.actionMasked == MotionEvent.ACTION_UP, ViewConfiguration.getLongPressTimeout().toLong(),
+                dp(48), dp(32), ViewConfiguration.get(this).scaledTouchSlop)
+            if (direction != null) {
+                if (drawer && !horizontalDrawer()) {
+                    val delta = when (direction) {
+                        HomeDirection.UP -> 1
+                        HomeDirection.DOWN -> -1
+                        else -> 0
                     }
-                    val action = if (horizontalDrawer()) when (direction) {
-                        HomeDirection.LEFT -> HomeAction.NEXT
-                        HomeDirection.RIGHT -> HomeAction.PREVIOUS
-                        else -> HomeAction.NONE
-                    } else LauncherGestureSettings.action(this, direction)
-                    val scroll = when (direction) {
-                        HomeDirection.UP -> grid.canScrollVertically(1)
-                        HomeDirection.DOWN -> grid.canScrollVertically(-1)
-                        else -> false
-                    }
-                    if (!scroll && action != HomeAction.NONE) {
+                    val target = LauncherGridPolicy.verticalLoopTarget(verticalLoopEdge, delta, adapter.count,
+                        grid.canScrollVertically(-1), grid.canScrollVertically(1))
+                    verticalLoopEdge = 0
+                    if (target != null) {
                         trace(TraceEvent.SWIPE)
-                        if (!drawer) clearAppPress()
                         val cancel = MotionEvent.obtain(event)
                         cancel.action = MotionEvent.ACTION_CANCEL
-                        super.dispatchTouchEvent(cancel)
-                        cancel.recycle()
+                        super.dispatchTouchEvent(cancel); cancel.recycle()
+                        grid.setSelection(target)
                         if (event.actionMasked != MotionEvent.ACTION_UP) gestureConsumed = true
-                        AppDiagnostics.launcherStage("gesture")
-                        when (action) {
-                            HomeAction.DRAWER -> showDrawer(true)
-                            HomeAction.NEXT -> stepPage(1)
-                            HomeAction.PREVIOUS -> stepPage(-1)
-                            HomeAction.SETTINGS -> showLauncherSettings()
-                            HomeAction.MODULES -> showModules()
-                            HomeAction.ENERGY -> showEnergy()
-                            HomeAction.NONE -> Unit
-                        }
                         return true
                     }
+                    return super.dispatchTouchEvent(event)
+                }
+                val action = if (horizontalDrawer()) when (direction) {
+                    HomeDirection.LEFT -> HomeAction.NEXT
+                    HomeDirection.RIGHT -> HomeAction.PREVIOUS
+                    else -> HomeAction.NONE
+                } else LauncherGestureSettings.action(this, direction)
+                val scroll = when (direction) {
+                    HomeDirection.UP -> grid.canScrollVertically(1)
+                    HomeDirection.DOWN -> grid.canScrollVertically(-1)
+                    else -> false
+                }
+                if (!scroll && action != HomeAction.NONE) {
+                    trace(TraceEvent.SWIPE)
+                    if (!drawer) clearAppPress()
+                    val cancel = MotionEvent.obtain(event)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    if (event.actionMasked != MotionEvent.ACTION_UP) gestureConsumed = true
+                    AppDiagnostics.launcherStage("gesture")
+                    when (action) {
+                        HomeAction.DRAWER -> showDrawer(true)
+                        HomeAction.NEXT -> stepPage(1)
+                        HomeAction.PREVIOUS -> stepPage(-1)
+                        HomeAction.SETTINGS -> showLauncherSettings()
+                        HomeAction.MODULES -> showModules()
+                        HomeAction.ENERGY -> showEnergy()
+                        HomeAction.NONE -> Unit
+                    }
+                    return true
                 }
             }
         }
@@ -2384,88 +2319,15 @@ class LauncherActivity : Activity() {
 
     private fun renderDock() {
         if (!::dockRow.isInitialized || drawer || !appearance.showDock) return
-        dockRow.removeAllViews()
-        val stored = dock.components()
-        // Keep five equally weighted slots, even when shortcuts are missing or removed.
-        val slots = LauncherDockLayout.slots(stored)
-        val iconHeight = dp(LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize))
-        val dockPadding = dp(LauncherGridPolicy.spacing(appearance.dockGap, 4)) / 2
-        val canAdd = (!appearance.desktop || organizing) && stored.size < LauncherDock.MAX_DOCK
-        var addShown = false
-        slots.forEachIndexed { index, key ->
-            val app = key?.let { appsByComponent[key] }
-            val tile = vertical().apply {
-                gravity = Gravity.CENTER
-                minimumHeight = dp(56)
-                setPadding(dockPadding, dp(3), dockPadding, dp(3))
-                if (index == LauncherDockLayout.CENTER) {
-                    tag = DOCK_DRAWER_TAG
-                    background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 14, outlined = false)
-                    contentDescription = "Abrir aplicativos; deslize para cima"
-                    isFocusable = true
-                    addView(label("▦", (LauncherGridPolicy.dockSize(appearance.dockIconSize, appearance.iconSize) * 0.7f), design.text).apply {
-                        gravity = Gravity.CENTER
-                        wallpaperLabel(this, design.text)
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }, LinearLayout.LayoutParams(-1, iconHeight))
-                    if (appearance.dockLabels) addView(dockCaption("Aplicativos"), LinearLayout.LayoutParams(-1, -2))
-                    setOnClickListener { showDrawer(true) }
-                    installDrawerGesture(this)
-                } else if (app != null) {
-                    background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 14, outlined = false)
-                    isFocusable = true
-                    contentDescription = app.label
-                    addView(ImageView(this@LauncherActivity).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        // Width is determined by the weighted dock slot. Rasterize only after layout.
-                        addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-                            val side = minOf(view.width - view.paddingLeft - view.paddingRight,
-                                view.height - view.paddingTop - view.paddingBottom)
-                            if (side > 0) icons.bind(view as ImageView, app.component, side)
-                        }
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    }, LinearLayout.LayoutParams(-1, iconHeight))
-                    if (appearance.dockLabels) addView(dockCaption(app.label), LinearLayout.LayoutParams(-1, -2))
-                    tag = app.component
-                    setOnClickListener {
-                        if (!iconGesture.ownsStream) {
-                            trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
-                            if (organizing) showAppActions(app, this) else launchApp(app)
-                        }
-                    }
-                    setOnLongClickListener {
-                        if (!iconGesture.ownsStream) {
-                            if (organizing) beginOrganizationDrag(this, app, Area.DOCK) else showAppActions(app, this)
-                        }
-                        true
-                    }
-                } else if (key == null && canAdd && !addShown) {
-                    addShown = true
-                    isFocusable = true
-                    background = design.interactive(this@LauncherActivity, Color.TRANSPARENT, radius = 14, outlined = false)
-                    contentDescription = "Adicionar aplicativo ao dock"
-                    addView(label("+", 26f, design.text).apply {
-                        gravity = Gravity.CENTER; wallpaperLabel(this, design.text)
-                    }, LinearLayout.LayoutParams(-1, iconHeight))
-                    if (appearance.dockLabels) addView(dockCaption("Adicionar"), LinearLayout.LayoutParams(-1, -2))
-                    setOnClickListener { chooseDockApp() }
-                } else {
-                    // Empty visual slot; do not delete unavailable stored shortcuts.
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    addView(View(this@LauncherActivity), LinearLayout.LayoutParams(-1, iconHeight))
-                    if (appearance.dockLabels) addView(dockCaption(""), LinearLayout.LayoutParams(-1, -2))
-                }
-            }
-            dockRow.addView(tile, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-    }
-
-    private fun dockCaption(text: String) = label(text, appearance.dockLabelSize.toFloat()).apply {
-        wallpaperLabel(this, design.text)
-        gravity = Gravity.CENTER
-        maxLines = 1
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        LauncherDockRenderer.render(this, dockRow, dock.components(), appsByComponent, appearance,
+            design, organizing, icons, DOCK_DRAWER_TAG, ::wallpaperLabel, { iconGesture.ownsStream },
+            { showDrawer(true) }, ::installDrawerGesture,
+            { app, tile ->
+                trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)
+                if (organizing) showAppActions(app, tile) else launchApp(app)
+            }, { app, tile ->
+                if (organizing) beginOrganizationDrag(tile, app, Area.DOCK) else showAppActions(app, tile)
+            }, ::chooseDockApp)
     }
 
     private fun chooseDockApp() {
@@ -2499,7 +2361,7 @@ class LauncherActivity : Activity() {
         localDrag = null
         workspaceFolderHover.clear()
         trace(TraceEvent.DRAG_CANCELLED, TraceSurface.NONE)
-        runCatching { drag.source.cancelDragAndDrop() }.onFailure { AppDiagnostics.launcherFailure("cancelDrag", it) }
+        dragController.cancelTransport(drag) { AppDiagnostics.launcherFailure("cancelDrag", it) }
         grid.alpha = 1f
         dockRow.alpha = 1f
         for (i in 0 until folderRow.childCount) folderRow.getChildAt(i).alpha = 1f
@@ -2513,9 +2375,7 @@ class LauncherActivity : Activity() {
         val drag = LocalDrag(app.component, area, tile)
         localDrag = drag
         // Local-only drag: no global flag or exported component information.
-        val started = runCatching {
-            tile.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
-        }.onFailure { AppDiagnostics.launcherFailure("organizationDrag", it) }.getOrDefault(false)
+        val started = dragController.startTransport(drag, tile) { AppDiagnostics.launcherFailure("organizationDrag", it) }
         if (!started) { localDrag = null; showAppActions(app, tile) }
     }
 
@@ -2528,27 +2388,14 @@ class LauncherActivity : Activity() {
         val drag = LocalDrag(app.component, area, root, directPage = favorites.page())
         localDrag = drag
         gestureStart = null
-        val started = runCatching {
-            root.startDragAndDrop(ClipData.newPlainText("Uai Sentinela", ""), View.DragShadowBuilder(tile), drag, 0)
-        }.onFailure { AppDiagnostics.launcherFailure(if (area == Area.DRAWER) "drawerDrag" else "workspaceDrag", it) }.getOrDefault(false)
+        val started = dragController.startTransport(drag, tile) { AppDiagnostics.launcherFailure(if (area == Area.DRAWER) "drawerDrag" else "workspaceDrag", it) }
         trace(if (started) TraceEvent.DRAG_STARTED else TraceEvent.DRAG_START_FAILED)
         if (!started) { localDrag = null; showAppActions(app, tile) }
         else if (area == Area.DRAWER) showDrawer(false)
     }
 
-    /** Hit visible logical cells, accepting narrow gaps without guessing off-screen slots. */
-    private fun workspaceDropPosition(x: Float, y: Float): Int {
-        if (x < grid.paddingLeft || x >= grid.width - grid.paddingRight ||
-            y < grid.paddingTop || y >= grid.height - grid.paddingBottom) return -1
-        val exact = grid.pointToPosition(x.toInt(), y.toInt())
-        if (exact != android.widget.AdapterView.INVALID_POSITION) return adapter.logicalPosition(exact)
-        val bounds = (0 until grid.childCount).map { index ->
-            val child = grid.getChildAt(index)
-            LauncherCellPolicy.HitCell(grid.firstVisiblePosition + index,
-                child.left, child.top, child.right, child.bottom)
-        }
-        return adapter.logicalPosition(LauncherCellPolicy.nearestCell(bounds, x, y, grid.horizontalSpacing, grid.verticalSpacing))
-    }
+    private fun workspaceDropPosition(x: Float, y: Float): Int =
+        dragController.workspaceDropPosition(grid, adapter, x, y)
 
     private fun finishDirectWorkspaceDrag(drag: LocalDrag, accepted: Boolean) {
         trace(if (accepted) TraceEvent.DRAG_ACCEPTED else TraceEvent.DRAG_REJECTED, TraceSurface.NONE)
@@ -2566,19 +2413,7 @@ class LauncherActivity : Activity() {
     private fun workspaceFolderTarget(drag: LocalDrag, point: LauncherDropGeometry): LauncherWorkspaceFolderHover.Target? {
         if (drag.area != Area.FAVORITES || !appearance.desktop || drawer || organizing ||
             drag.directPage != favorites.page() || workspaceOverlayAt(point) || !point.hits(grid)) return null
-        for (index in 0 until grid.childCount) {
-            val tile = grid.getChildAt(index) as? LauncherGridTile ?: continue
-            val frame = tile.getChildAt(0)
-            if (!point.hits(frame)) continue
-            val position = grid.firstVisiblePosition + index
-            val logical = adapter.logicalPosition(position)
-            val folder = adapter.boundFolder(grid, tile, position)
-            val component = folder?.let { folders.marker(it.id) }
-                ?: LauncherGridHit.boundApp(grid, tile, adapter::getItem)?.component ?: return null
-            if (component == drag.component) return null
-            return LauncherWorkspaceFolderHover.Target(logical, component, folder?.id, tile)
-        }
-        return null
+        return dragController.folderTarget(drag, point, grid, adapter, folders)
     }
 
     /** Stable root receives direct drops even when the drawer hides the dock at drag start. */
@@ -2818,11 +2653,8 @@ class LauncherActivity : Activity() {
         val displayed = (apps + LauncherModuleTiles.entries(this)).map { it.copy(label = names.label(it)) }
             .sortedWith { a, b -> collator.compare(a.label, b.label) }
         appsByComponent = displayed.associateBy { it.component }
-        recentInstalled = displayed.filter { it.firstInstalledAt > 0L }
-            .sortedByDescending { it.firstInstalledAt }.distinctBy { it.component.packageName }.take(8)
         // Both surfaces resolve the same stable keys; the installed-app catalog stays separate.
-        drawerResultCache.clear()
-        drawerEntries = LauncherDrawerPolicy.index(displayed, { app -> app.label }, LauncherModuleTiles::searchTerms)
+        drawerController.replaceCatalog(displayed)
     }
 
     private fun showAppNamesSettings() {

@@ -12,8 +12,9 @@ class Refactor544(unittest.TestCase):
         self.assertNotIn('private fun reorderFolder(',a)
     def test_memory_bound(self):
         a=(L/'LauncherActivity.kt').read_text()
-        self.assertIn('drawerResultCache.clear()',a.split('override fun onStop()')[1].split('override fun onActivityResult')[0])
-        self.assertIn('drawerResultCache.clear()',a.split('override fun onLowMemory()')[1].split('\n    }')[0])
+        self.assertIn('drawerController.clearCache()',a.split('override fun onStop()')[1].split('override fun onActivityResult')[0])
+        self.assertIn('trimLauncherCaches(LauncherMemoryPolicy.RUNNING_CRITICAL, clearQuery = true)',a.split('override fun onLowMemory()')[1].split('\n    }')[0])
+        self.assertIn('if (clearQuery) drawerController.clearCache()',a.split('private fun trimLauncherCaches')[1].split('\n    }')[0])
         self.assertIn('budgetLimit = LauncherMemoryPolicy.PICKER_BUDGET',(L/'LauncherAppNamesDialog.kt').read_text())
         self.assertIn('coerceAtMost(budgetLimit.coerceAtLeast(1))',(L/'LauncherIcons.kt').read_text())
     def test_gesture_diagnostics(self):

@@ -3,7 +3,7 @@ from pathlib import Path
 L=Path(__file__).resolve().parents[1]/'tool/android/launcher_home'
 class Indicator485(unittest.TestCase):
     def test_drawer_independent(self):
-        s=(L/'LauncherActivity.kt').read_text().split('private fun renderPages()')[1].split('private fun selectPage(')[0]
+        s=(L/'LauncherHomePages.kt').read_text()
         for marker in ('policy.aboveGrid(appearance.pageIndicatorPosition, drawer)', 'if (drawer) 14f', 'if (drawer) {\n            pageBar.visibility = View.GONE','policy.visible(appearance.pageIndicatorVisibility, appearance.desktop, count, organizing)', 'policy.text(appearance.pageIndicatorStyle, appearance.desktop, current, count)'):
             self.assertIn(marker,s)
         self.assertNotIn('favorites.selectPage(',s)
@@ -18,7 +18,7 @@ class Indicator485(unittest.TestCase):
         s=(L/'LauncherAppearanceDialog.kt').read_text()
         for marker in ('val indicatorForm = ui.column().apply { visibility = View.GONE }','fun previewIndicator()', 'pagePreview.textSize', 'pagePreview.gravity', 'it.onItemSelectedListener = previewListener','setPositiveButton("Salvar") { _, _ -> onSave(read()) }'):
             self.assertIn(marker,s)
-        a=(L/'LauncherActivity.kt').read_text()
+        a=(L/'LauncherActivity.kt').read_text() + (L/'LauncherHomePages.kt').read_text()
         self.assertIn('parent.addView(pageBar, destination, params)',a)
         self.assertIn('barIndex < gridIndex',a)
         self.assertIn('12 -> managePages()',a)

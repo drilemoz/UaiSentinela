@@ -20,12 +20,14 @@ class Performance523(unittest.TestCase):
         self.assertIn('@Volatile private var warmGeneration',(L/'LauncherIcons.kt').read_text())
     def test_recent_index_only_on_catalog_changes(self):
         a=(L/'LauncherActivity.kt').read_text()
-        f=a.split('private fun filterDrawer()')[1].split('private fun showDrawerIndex()')[0]
+        f=(L/'LauncherDrawerController.kt').read_text().split('fun results(')[1]
         self.assertIn('if (recent) recentInstalled.filterNot',f)
         self.assertNotIn('sortedByDescending',f)
-        self.assertIn('recentInstalled = displayed.filter',a.split('private fun refreshAppNames()')[1])
+        self.assertIn('recentInstalled = displayed.filter',(L/'LauncherDrawerController.kt').read_text().split('fun replaceCatalog(')[1])
+        self.assertIn('drawerController.replaceCatalog(displayed)',a.split('private fun refreshAppNames()')[1])
     def test_memory_pressure_disables_speculation(self):
         a=(L/'LauncherActivity.kt').read_text()
         for method in ('override fun onTrimMemory','override fun onLowMemory'):
-            self.assertIn('warmPressured = true',a.split(method)[1].split('\n    }')[0])
+            self.assertIn('trimLauncherCaches(',a.split(method)[1].split('\n    }')[0])
+        self.assertIn('warmPressured = true',a.split('private fun trimLauncherCaches')[1].split('\n    }')[0])
         self.assertIn('warmPressured = false',a.split('override fun onResume()')[1].split('override fun onPause()')[0])

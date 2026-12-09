@@ -1,0 +1,8 @@
+# Validação 1.0.555+555
+
+- Base confirmada: ZIP local 1.0.553+553; GitHub main 1.0.549+549; pasta consultada do Drive sem ZIP mais recente. Nenhuma alteração remota.
+- Etapas 554–555: extração da renderização do indicador e controles de páginas da HOME para LauncherHomePages; indexação, cache, recentes, filtragem e paginação da gaveta para LauncherDrawerController. A Activity continua coordenando navegação, widgets, posição persistida e atualização visual. Sem recursos novos, mudanças intencionais de aparência, gestos ou armazenamento.
+- LauncherActivity: 3415 → 3366 linhas, 192497 → 189248 bytes (−49 linhas); novos arquivos LauncherHomePages (58 linhas, 3284 bytes), LauncherDrawerController (36 linhas, 1894 bytes). Total 92 componentes Kotlin espelhados. A redução da Activity não significa redução do código total ou RAM.
+- 563 testes estáticos do launcher aprovados (560 anteriores, com contratos relocados, e 3 novos). Teste Kotlin LauncherDrawer555Test: 8640 verificações de equivalência com as regras anteriores (catálogo, recentes, filtros, ocultos, páginas, cache e catálogo vazio). Metadados sincronizados.
+- `tool/verify_project.sh`: limite de 18 s atingido (124), sem falha registrada até interrupção. Flutter e Android SDK indisponíveis; analyze/test/build e instrumentação pendentes.
+- Teste físico: conferir indicador de páginas, navegação HOME, gaveta vertical/horizontal/lista, pesquisa, últimos instalados, ocultos e restauração da posição. Não há comprovação de ganho de RAM ou velocidade. Progresso da fila 550–559: 6/10 etapas trabalhadas (60%), não é percentual de todo o código nem conclusão integral dos componentes.

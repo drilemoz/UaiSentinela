@@ -11,12 +11,14 @@ class Interaction536(unittest.TestCase):
 
     def test_observer_is_separate(self):
         s = (L/'LauncherActivity.kt').read_text()
-        observer = s.split('private fun observeInteraction(')[1].split('override fun dispatchTouchEvent')[0]
+        controller = (L/'LauncherTouchController.kt').read_text()
+        observer = controller.split('fun observeInteraction(')[1].split('fun dispatch(')[0]
         for marker in ('ACTION_DOWN','ACTION_UP','ACTION_CANCEL','DOWN_APP','DOWN_OTHER'):
             self.assertIn(marker, observer)
         for marker in ('super.dispatchTouchEvent','showDrawer(','launchApp(','postDelayed','ACTION_CANCEL,'):
             self.assertNotIn(marker, observer)
-        self.assertIn('return try { routeTouchEvent(event) } finally', s)
+        self.assertIn('return touchController.dispatch(event, ::routeTouchEvent, iconGesture::clear)', s)
+        self.assertIn('try { route(event) } finally', controller)
 
     def test_launch_and_click_distinguished(self):
         s = (L/'LauncherActivity.kt').read_text()

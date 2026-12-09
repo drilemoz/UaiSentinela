@@ -18,7 +18,7 @@ class Launcher412(unittest.TestCase):
         for marker in ('appsDirty', 'LauncherRefreshPolicy.catalogFresh', 'Intent.ACTION_PACKAGE_ADDED', 'Intent.ACTION_PACKAGE_REMOVED', 'Intent.ACTION_PACKAGE_CHANGED', 'Intent.ACTION_PACKAGE_REPLACED', 'ContextCompat.RECEIVER_NOT_EXPORTED', 'unregisterReceiver(packageChanges)', 'appLoad?.cancel(true)', 'icons.destroy()', 'icons.trim(level)', 'ticket != generation'):
             self.assertIn(marker, s)
     def test_visible_bind_and_index(self):
-        s = (N/'LauncherActivity.kt').read_text() + '\n' + (N/'LauncherAppsAdapter.kt').read_text()
+        s = (N/'LauncherActivity.kt').read_text() + '\n' + (N/'LauncherAppsAdapter.kt').read_text() + '\n' + (N/'LauncherDockRenderer.kt').read_text()
         self.assertIn('displayed.associateBy { it.component }', s)
         self.assertEqual(s.count('appsByComponent[key]'), 2)
         self.assertEqual(s.count('icons.bind('), 3)

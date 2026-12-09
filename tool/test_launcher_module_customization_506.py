@@ -18,7 +18,7 @@ class ModuleCustomization506(unittest.TestCase):
         self.assertIn('} else {\n            actions.add("Informações do aplicativo"',menu)
         self.assertIn('LauncherModuleTiles.resolve(packageName, target) != null ||',a)
     def test_all_surfaces_and_fallback(self):
-        a=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherAppsAdapter.kt').read_text(); i=(L/'LauncherIcons.kt').read_text()
+        a=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherAppsAdapter.kt').read_text() + '\n' + (L/'LauncherDockRenderer.kt').read_text(); i=(L/'LauncherIcons.kt').read_text()
         self.assertIn('icons.bind(image, app.component, renderedIcon)',a)
         self.assertIn('icons.bind(view as ImageView, app.component, side)',a)
         self.assertIn('icons.bind(image, component, dp(19))',a)

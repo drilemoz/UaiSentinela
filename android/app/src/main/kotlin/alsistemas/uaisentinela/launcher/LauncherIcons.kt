@@ -49,10 +49,10 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
         override fun sizeOf(key: RasterKey, value: Bitmap) = value.allocationByteCount
     }
     private class Binding(val component: ComponentName, val pixels: Int, val epoch: Int) { @Volatile var cancelled = false; var ready = false; @Volatile var pending = false }
-    private class IconTask(val target: WeakReference<ImageView>, val token: Binding, private val action: () -> Unit) : Runnable {
+    private class IconTask(val target: WeakReference<ImageView>, val token: Binding, private val onDropped: () -> Unit, private val action: () -> Unit) : Runnable {
         // Only called on main; never inspect View properties from the worker.
         fun obsolete(): Boolean = token.cancelled || target.get()?.tag !== token
-        fun dropped() { token.pending = false; token.cancelled = true }
+        fun dropped() { token.pending = false; token.cancelled = true; onDropped() }
         override fun run() { try { if (!token.cancelled) action() } finally { token.pending = false } }
     }
     private val executor = ThreadPoolExecutor(1, 1, LauncherMemoryPolicy.ICON_IDLE_SECONDS, TimeUnit.SECONDS,
@@ -72,7 +72,7 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
     }
 
     // Called on the main thread. The token protects recycled GridView cells.
-    fun bind(view: ImageView, component: ComponentName, requestedPixels: Int = pixels) {
+    fun bind(view: ImageView, component: ComponentName, requestedPixels: Int = pixels, attempt: Int = 0) {
         val side = LauncherIconRasterPolicy.size(requestedPixels)
         val key = RasterKey(component, side)
         view.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -102,13 +102,24 @@ internal class LauncherIcons(context: Context, private val pixels: Int, private 
         if (module != null) view.setImageResource(LauncherModuleTiles.icon(module)) else view.setImageResource(R.drawable.ic_module_placeholder)
         val target = WeakReference(view)
         token.pending = true
-        executor.execute(IconTask(target, token) task@{
+        fun retry() {
+            if (attempt >= 3 || ticket != epoch.get() || suspended || destroyed) return
+            main.postDelayed({
+                if (ticket == epoch.get() && !suspended && !destroyed) {
+                    target.get()?.takeIf { it.tag === token && it.isAttachedToWindow }?.let {
+                        token.cancelled = true
+                        bind(it, component, side, attempt + 1)
+                    }
+                }
+            }, 250L * (attempt + 1))
+        }
+        executor.execute(IconTask(target, token, ::retry) task@{
             if (ticket != epoch.get() || suspended || destroyed || target.get() == null || token.cancelled) return@task
             val bitmap = synchronized(lock) { cache.get(key) } ?: loadBitmap(component, side)
             if (bitmap == null) {
                 main.post {
                     if (ticket == epoch.get() && !suspended && !destroyed && !token.cancelled)
-                        target.get()?.takeIf { it.tag === token }?.let { it.setImageResource(module?.let(LauncherModuleTiles::icon) ?: R.drawable.ic_module_placeholder); token.ready = true }
+                        target.get()?.takeIf { it.tag === token }?.let { retry() }
                 }
                 return@task
             }

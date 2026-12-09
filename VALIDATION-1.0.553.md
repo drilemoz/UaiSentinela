@@ -1,0 +1,9 @@
+# Validação 1.0.553+553
+
+- Base confirmada: ZIP local 1.0.551+551; GitHub main 1.0.549+549; pasta consultada no Drive sem ZIP mais recente.
+- Etapas 552–553: extração de LauncherDragController (sessão, transporte Android local, alvo de célula e pasta), LauncherTouchController (observação e limpeza do fluxo) e LauncherSwipeTracker (reconhecimento temporal/direcional sem Android). Sem novos recursos, mudanças intencionais em aparência, preferências ou regras de movimentação. A Activity ainda coordena decisões de navegação, roteamento dos gestos e persistência de drops; a extração integral desses fluxos não está concluída.
+- LauncherActivity: 3459 → 3415 linhas (44 a menos); 90 arquivos Kotlin do launcher, todos espelhados. Mantidos os fluxos de cancelamento, hover de pasta, acessibilidade, pesquisa e abertura. A lógica de swipe mantém os mesmos limiares e tempos.
+- 560 testes estáticos do launcher aprovados (555 anteriores, com contratos relocados para os novos proprietários, mais 5 novos). Teste Kotlin LauncherSwipe553Test: 3204 verificações de equivalência entre o algoritmo anterior e o extraído, incluindo limites temporais, direções, NaN, soltura e sequência de movimentos. Metadados e versão validados.
+- `tool/verify_project.sh`: limite de 18 s atingido (124), sem falha reportada até a interrupção. Flutter/Android SDK não disponíveis; analyze/test/build e instrumentação pendentes. Não há medição de melhoria de RAM ou velocidade.
+- Testar no Moto G60: toque e pressão na região do GitHub Manager, abrir gaveta por deslize, arrastar entre HOME e dock, criar pasta por hover, cancelamento de arraste, rolagem nativa e persistência após reiniciar. Movimentação da pasta e retirada por arraste seguem adiadas. Nenhuma alteração remota realizada.
+- Progresso da fila planejada 550–559: 4/10 etapas trabalhadas (40%); não equivale a 40% de todo o código nem comprova conclusão integral dos componentes ou validação física.

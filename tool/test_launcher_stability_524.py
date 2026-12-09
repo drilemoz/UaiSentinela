@@ -8,7 +8,7 @@ class Stability524(unittest.TestCase):
         s=source.split('private fun refreshAppNames()')[1].split('private fun showAppNamesSettings()')[0]
         self.assertIn('loaded && drawer && !searchExpanded && rememberDrawer()',s)
         self.assertLess(s.index('saveDrawerPosition()'),s.index('drawerRestorePending = true'))
-        self.assertLess(s.index('drawerGeometryDirty = true'),s.index('drawerEntries ='))
+        self.assertLess(s.index('drawerGeometryDirty = true'),s.index('drawerController.replaceCatalog(displayed)'))
         self.assertIn('grid.requestLayout()',s)
     def test_recent_search_recreation(self):
         s=(L/'LauncherActivity.kt').read_text()

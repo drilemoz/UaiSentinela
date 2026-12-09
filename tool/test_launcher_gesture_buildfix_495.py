@@ -11,8 +11,11 @@ class GestureBuildfix495(unittest.TestCase):
         self.assertNotIn('private var top =',s)
     def test_swipe_and_release(self):
         s=(L/'LauncherActivity.kt').read_text().split('override fun dispatchTouchEvent')[1].split('private fun installDrawerGesture')[0]
-        for marker in ('LauncherGesturePolicy.swipeThreshold(dp(48), dp(32)', 'event.actionMasked == MotionEvent.ACTION_MOVE || event.actionMasked == MotionEvent.ACTION_UP', 'if (event.actionMasked == MotionEvent.ACTION_UP) gestureStart = null', 'elapsed >= ViewConfiguration.getLongPressTimeout()', 'event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL) gestureConsumed = true'):
+        for marker in ('touchController.swipe.directionFor', 'event.actionMasked == MotionEvent.ACTION_MOVE || event.actionMasked == MotionEvent.ACTION_UP', 'event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL) gestureConsumed = true'):
             self.assertIn(marker,s)
+        swipe=(L/'LauncherSwipeTracker.kt').read_text()
+        for marker in ('LauncherGesturePolicy.swipeThreshold(normalPx, fastPx, slop, elapsed)', 'if (released) start = null', 'elapsed >= timeout'):
+            self.assertIn(marker,swipe)
     def test_dock_and_drag(self):
         s=(L/'LauncherActivity.kt').read_text()
         d=s.split('private fun installDrawerGesture')[1].split('private fun renderDock')[0]

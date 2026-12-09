@@ -11,7 +11,7 @@ class Launcher424(unittest.TestCase):
         for marker in ('WallpaperManager.getDrawable','getWallpaperFile','BitmapFactory.decode'):
             self.assertNotIn(marker,s)
     def test_readability_and_dock(self):
-        s=(L/'LauncherActivity.kt').read_text()
+        s=(L/'LauncherActivity.kt').read_text() + '\n' + (L/'LauncherDockRenderer.kt').read_text()
         for marker in ('if (wallpaperVisible) Color.WHITE else normalColor','view.setShadowLayer','else view.setShadowLayer(0f','!visible && !design.dark','wallpaperLabel(this, design.text)','LauncherWallpaperPolicy.dockColor()','if (!appearance.dockBackground) null'):
             self.assertIn(marker,s)
         self.assertGreaterEqual(s.count('wallpaperLabel(this, design.text)'),3)

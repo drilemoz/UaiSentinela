@@ -18,7 +18,7 @@ class DrawerSettings472(unittest.TestCase):
         self.assertNotIn('.save(',s)
     def test_existing_search_still_connected(self):
         s=(L/'LauncherActivity.kt').read_text()
-        for token in ('LauncherDrawerPolicy.filter(drawerEntries, query)', 'showDrawerIndex()', 'drawerIndex.isEnabled = adapter.items.isNotEmpty()'):
+        for token in ('drawerController.results(', 'showDrawerIndex()', 'drawerIndex.isEnabled = adapter.items.isNotEmpty()'):
             self.assertIn(token,s)
         self.assertIn('Como pesquisar aplicativos',(L/'LauncherAppearanceDialog.kt').read_text())
     def test_no_new_permissions_or_prefs_in_editor(self):

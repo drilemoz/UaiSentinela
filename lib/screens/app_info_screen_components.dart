@@ -78,9 +78,36 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release557 = _ReleaseCard(
+          version: '1.0.557',
+          current: true,
+          changes: [
+            'Dock com renderização separada e limpeza de caches centralizada, preservando os gestos existentes.',
+            'Configurações com Voltar legível, lupa, ajuda e X no cabeçalho; recuperação limitada de carregamentos de ícones descartados ou malsucedidos.',
+          ],
+        );
+
+const _release555 = _ReleaseCard(
+          version: '1.0.555',
+          current: false,
+          changes: [
+            'Indicador de páginas da HOME separado da atividade principal, preservando a navegação e a aparência.',
+            'Catálogo, pesquisa, cache e paginação da gaveta organizados em controlador independente, sem novos recursos.',
+          ],
+        );
+
+const _release553 = _ReleaseCard(
+          version: '1.0.553',
+          current: false,
+          changes: [
+            'Sessão de arraste e identificação dos destinos da HOME separadas em controlador próprio, sem alterar as regras de movimentação.',
+            'Observação de toques, limpeza de eventos e reconhecimento de deslizes extraídos da atividade principal, sem novos recursos.',
+          ],
+        );
+
 const _release551 = _ReleaseCard(
           version: '1.0.551',
-          current: true,
+          current: false,
           changes: [
             'Adaptador da grade da HOME e da gaveta separado da atividade principal, preservando a aparência e os gestos existentes.',
             'Atualização dos dados de células e pesquisa centralizada no adaptador, sem modificar as preferências ou adicionar recursos.',

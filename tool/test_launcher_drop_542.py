@@ -14,9 +14,9 @@ class Drop542(unittest.TestCase):
     def test_dock_owned_tap_and_hold(self):
         for t in ('dockIconAt(x, y) ?: gridIconAt(x, y)','press.tile.parent === dockRow','resolved.area == Area.DOCK','beginDirectWorkspaceDrag(tile, it, Area.DOCK)','trace(TraceEvent.DOCK_CLICK, TraceSurface.DOCK)'):
             self.assertIn(t,self.s)
-        dock=self.s.split('private fun renderDock()')[1].split('private fun dockCaption')[0]
-        self.assertEqual(dock.count('if (!iconGesture.ownsStream)'),2)
-        self.assertIn('tag = DOCK_DRAWER_TAG',dock)
+        dock=(L/'LauncherDockRenderer.kt').read_text()
+        self.assertEqual(dock.count('if (!ownsStream())'),2)
+        self.assertIn('tag = drawerTag',dock)
     def test_drag_diagnostics(self):
         history=(L/'LauncherInteractionTrace.kt').read_text()
         for t in ('DRAG_STARTED','DRAG_START_FAILED','DRAG_ACCEPTED','DRAG_REJECTED','DRAG_CANCELLED'):

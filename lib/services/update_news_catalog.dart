@@ -7,14 +7,14 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.551', build: 551);
+      AppBuildVersion(version: '1.0.557', build: 557);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.551', build: 551),
+      version: AppBuildVersion(version: '1.0.557', build: 557),
       changes: <String>[
-        'Adaptador da grade da HOME e da gaveta separado da atividade principal, preservando a aparência e os gestos existentes.',
-        'Atualização dos dados de células e pesquisa centralizada no adaptador, sem modificar as preferências ou adicionar recursos.',
+        'Dock com renderização separada e limpeza de caches centralizada, preservando os gestos existentes.',
+        'Configurações com Voltar legível, lupa, ajuda e X no cabeçalho; recuperação limitada de carregamentos de ícones descartados ou malsucedidos.',
       ],
     ),
   ]);

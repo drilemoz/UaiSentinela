@@ -7,7 +7,7 @@ class Launcher435(unittest.TestCase):
     def setUp(self):
         self.s=(L/'LauncherActivity.kt').read_text()
     def test_direct_long_press(self):
-        for marker in ['beginDirectWorkspaceDrag(tile, it)', 'directPage = favorites.page()', 'gestureStart = null', 'root.startDragAndDrop', 'View.DragShadowBuilder(tile), drag, 0', 'isTouchExplorationEnabled != true']:
+        for marker in ['beginDirectWorkspaceDrag(tile, it)', 'directPage = favorites.page()', 'gestureStart = null', 'dragController.startTransport(drag, tile)', 'isTouchExplorationEnabled != true']:
             self.assertIn(marker,self.s)
     def test_scope_and_cancel(self):
         for marker in ['drawer || organizing || drag.directPage != favorites.page()', 'localDrag?.directPage != null -> cancelOrganizationDrag()', 'if (open && localDrag?.directPage != null) cancelOrganizationDrag()']:
@@ -17,7 +17,7 @@ class Launcher435(unittest.TestCase):
             self.assertIn(marker,self.s)
     def test_gap_hit(self):
         for marker in ['grid.firstVisiblePosition + index','LauncherCellPolicy.nearestCell(bounds, x, y, grid.horizontalSpacing, grid.verticalSpacing)', 'x < grid.paddingLeft']:
-            self.assertIn(marker,self.s)
+            self.assertIn(marker,(L/'LauncherDragController.kt').read_text())
     def test_spacing_and_existing_slots(self):
         self.assertIn('grid.verticalSpacing = gridGap(true)',self.s)
         self.assertIn('tile.setPadding(dp(4), verticalPad, dp(4), verticalPad)',(L/'LauncherAppsAdapter.kt').read_text())

@@ -5,7 +5,7 @@ R = Path(__file__).resolve().parents[1]
 L = R/'android/app/src/main/kotlin/alsistemas/uaisentinela/launcher'
 class Launcher423(unittest.TestCase):
     def test_workspace_overlay(self):
-        s=(L/'LauncherActivity.kt').read_text()
+        s=(L/'LauncherActivity.kt').read_text() + (L/'LauncherHomePages.kt').read_text()
         for marker in ('appSurface.addView(grid, android.widget.FrameLayout.LayoutParams(-1, -1))','appSurface.addView(desktopEmpty','appearance.desktop && !drawer && !organizing && adapter.items.isEmpty()', 'Deslize para cima para abrir aplicativos', 'renderDesktopEmpty()'):
             self.assertIn(marker,s)
     def test_flat_navigation(self):

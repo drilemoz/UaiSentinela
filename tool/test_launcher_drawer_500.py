@@ -3,7 +3,7 @@ from pathlib import Path
 L=Path(__file__).resolve().parent/'android/launcher_home'
 class Drawer500(unittest.TestCase):
     def test_search_is_scrollable(self):
-        a=(L/'LauncherActivity.kt').read_text()
+        a=((L/'LauncherActivity.kt').read_text() + (L/'LauncherHomePages.kt').read_text())
         for marker in ('drawer && !searchExpanded && appearance.drawerMode == "horizontal"', 'if (searchExpanded) LauncherGridPolicy.searchRows(', 'grid.isFastScrollEnabled = !horizontalDrawer()', 'grid.isVerticalScrollBarEnabled = !horizontalDrawer()'):
             self.assertIn(marker,a)
         self.assertIn('if (drawer) {\n            pageBar.visibility = View.GONE\n            return',a)

@@ -3,10 +3,10 @@ from pathlib import Path
 R=Path(__file__).resolve().parents[1]; L=R/'tool/android/launcher_home'
 class Performance480(unittest.TestCase):
     def test_search_memoization(self):
-        s=(L/'LauncherActivity.kt').read_text()
+        s=(L/'LauncherDrawerController.kt').read_text()
         self.assertIn('drawerResultCache.get(drawerEntries, query)',s)
         self.assertIn('drawerResultCache.clear()\n        drawerEntries =',s)
-        self.assertIn('LauncherDrawerPolicy.page(filtered, drawerPage, drawerPageSize)',s)
+        self.assertIn('LauncherDrawerPolicy.page(filtered, pageIndex, drawerPageSize)',s)
     def test_stop_budget_and_invalidation(self):
         s=(L/'LauncherIcons.kt').read_text(); a=(L/'LauncherActivity.kt').read_text()
         self.assertIn('clear(retain = true)',s)

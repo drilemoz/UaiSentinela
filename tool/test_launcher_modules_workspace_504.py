@@ -6,7 +6,8 @@ class ModuleWorkspace504(unittest.TestCase):
     def test_shared_catalog_and_pickers(self):
         a = (L/'LauncherActivity.kt').read_text()
         self.assertIn('appsByComponent = displayed.associateBy', a)
-        self.assertIn('LauncherDrawerPolicy.index(displayed,', a)
+        self.assertIn('drawerController.replaceCatalog(displayed)', a)
+        self.assertIn('LauncherDrawerPolicy.index(displayed,', (L/'LauncherDrawerController.kt').read_text())
         self.assertEqual((a + (L/'LauncherFolderDialogs.kt').read_text()).count('val candidates = appsByComponent.values.filter'), 5)
         self.assertIn('icons.prewarm(apps.map { it.component })', a)
     def test_same_drag_path(self):
