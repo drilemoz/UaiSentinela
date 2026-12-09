@@ -78,9 +78,18 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release535 = _ReleaseCard(
+          version: '1.0.535',
+          current: true,
+          changes: [
+            'Toque prolongado com prévia não interativa do menu; movimento continua disponível até soltar.',
+            'Arrastar da gaveta e na HOME sem precisar ativar o modo de organização; proteção contra rolagem e gestos concorrentes.',
+          ],
+        );
+
 const _release534 = _ReleaseCard(
           version: '1.0.534',
-          current: true,
+          current: false,
           changes: [
             'Correção da incompatibilidade entre o nome da etapa de assinatura e o verificador preventivo do Android APK #72.',
             'Verificação antecipada do contrato de CI e testes de regressão da leitura do manifesto real dos APKs.',

@@ -1,3 +1,10 @@
+## 1.0.535+535 — Menu e arraste direto na HOME
+
+- Toque prolongado com prévia não interativa do menu; movimento continua disponível até soltar.
+- Arrastar da gaveta e na HOME sem precisar ativar o modo de organização; proteção contra rolagem e gestos concorrentes.
+
+[Notas](RELEASE-1.0.535.md) · [Validação](VALIDATION-1.0.535.md)
+
 ## 1.0.534+534 — Correção preventiva do Android APK #72
 
 - Correção da incompatibilidade entre o nome da etapa de assinatura e o verificador preventivo do Android APK #72.

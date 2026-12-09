@@ -1,0 +1,41 @@
+import unittest
+from pathlib import Path
+R = Path(__file__).resolve().parents[1]
+L = R / "tool/android/launcher_home"
+
+class Press535(unittest.TestCase):
+    def setUp(self):
+        self.s = (L / "LauncherActivity.kt").read_text()
+
+    def test_preview_keeps_gesture_and_never_takes_focus(self):
+        timer = self.s.split("private val appPressMenu = Runnable {")[1].split("private var workspaceRefreshPending")[0]
+        self.assertIn("preview = true", timer)
+        self.assertNotIn("gestureConsumed = true", timer)
+        self.assertNotIn("clearAppPress()\n            gestureStart", timer)
+        self.assertIn("popup.isFocusable = !preview; popup.isTouchable = !preview", self.s)
+        self.assertIn("if (preview) return // Never open a focus-stealing dialog", self.s)
+
+    def test_release_or_drag_closes_preview_first(self):
+        clear = self.s.split("private fun clearAppPress()")[1].split("private fun queueAppPress")[0]
+        self.assertIn("preview?.dismiss()", clear)
+        route = self.s.split("pendingAppPress?.let { press ->")[1].split("// Preserve ACTION_DOWN coordinates")[0]
+        self.assertLess(route.index("clearAppPress()"), route.index("beginDrawerDrag(tile, it)"))
+        self.assertIn("beginDirectWorkspaceDrag(tile, it)", route)
+        self.assertIn("showAppActions(press.app, press.tile)", route)
+
+    def test_no_grid_rebinding_during_touch_or_menu(self):
+        pre = self.s.split("private val drawerGeometryPreDraw")[1].split("private var drawerPageSize")[0]
+        self.assertIn("gridPressPoint != null || pendingAppPress != null || localDrag != null || appActionsPopup != null", pre)
+        self.assertIn("grid.indexOfChild(press.tile) >= 0", self.s)
+        self.assertIn("(drawer || fallbackPress == null) && !organizing", self.s)
+
+    def test_menu_stays_in_window(self):
+        self.assertIn("grid.indexOfChild(anchor) < 0", self.s)
+        self.assertIn("popup.showAtLocation(root, Gravity.CENTER, 0, 0)", self.s)
+        self.assertIn("if (preview) heldAppMenu = popup", self.s)
+        self.assertIn("if (heldAppMenu === popup) heldAppMenu = null", self.s)
+
+    def test_source_mirror(self):
+        a = L / "LauncherActivity.kt"
+        b = R / "android/app/src/main/kotlin/alsistemas/uaisentinela/launcher/LauncherActivity.kt"
+        self.assertEqual(a.read_bytes(), b.read_bytes())

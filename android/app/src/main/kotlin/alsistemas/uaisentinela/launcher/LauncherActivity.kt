@@ -207,6 +207,7 @@ class LauncherActivity : Activity() {
     private var gridPressMoved = false
     private var pendingAppPress: PendingAppPress? = null
     private var appActionsPopup: android.widget.PopupWindow? = null
+    private var heldAppMenu: android.widget.PopupWindow? = null
     private var fallbackPress: PendingAppPress? = null
     private val fallbackHold = Runnable {
         val press = fallbackPress
@@ -219,11 +220,11 @@ class LauncherActivity : Activity() {
     private val appPressMenu = Runnable {
         val press = pendingAppPress
         if (press != null && validAppPress(press)) {
-            clearAppPress()
+            // Keep the original pointer stream alive in the Activity. The preview is
+            // non-touchable, so a later move can still become a local drag.
             gestureStart = null
-            gestureConsumed = true
             cancelGridTouch()
-            showAppActions(press.app, press.tile)
+            showAppActions(press.app, press.tile, preview = true)
         } else clearAppPress()
     }
     private var workspaceRefreshPending = false
@@ -265,7 +266,8 @@ class LauncherActivity : Activity() {
     // Rebind only after the parent has applied the new visibility and insets.
     private var drawerGeometryDirty = true
     private val drawerGeometryPreDraw = android.view.ViewTreeObserver.OnPreDrawListener {
-        if (!drawer || !drawerGeometryDirty || grid.width <= 0 || grid.height <= 0) {
+        if (!drawer || !drawerGeometryDirty || grid.width <= 0 || grid.height <= 0 ||
+            gridPressPoint != null || pendingAppPress != null || localDrag != null || appActionsPopup != null) {
             true
         } else {
             drawerGeometryDirty = false
@@ -930,7 +932,7 @@ class LauncherActivity : Activity() {
             setOnItemClickListener { _, _, position, _ ->
                 val app = this@LauncherActivity.adapter.getItem(position)
                 if (app != null) {
-                    if (organizing) showAppActions(app) else {
+                    if (organizing) showAppActions(app, grid.getChildAt(position - grid.firstVisiblePosition)) else {
                         if (drawer) showDrawer(false)
                         launchApp(app)
                     }
@@ -1945,6 +1947,9 @@ class LauncherActivity : Activity() {
         gridPressPoint = null
         gridPressMoved = false
         pendingAppPress = null
+        val preview = heldAppMenu
+        heldAppMenu = null
+        preview?.dismiss()
     }
 
     private fun queueAppPress(tile: View, app: LauncherApp) {
@@ -1963,7 +1968,8 @@ class LauncherActivity : Activity() {
     private fun validAppPress(press: PendingAppPress): Boolean =
         active && !isDestroyed && press.drawer == drawer && press.page == favorites.page() &&
             press.tile.isAttachedToWindow && press.app.component in appsByComponent && localDrag == null &&
-            adapter.getItem(grid.getPositionForView(press.tile))?.component == press.app.component
+            grid.indexOfChild(press.tile) >= 0 &&
+            adapter.getItem(grid.firstVisiblePosition + grid.indexOfChild(press.tile))?.component == press.app.component
 
     private fun cancelGridTouch() {
         val now = SystemClock.uptimeMillis()
@@ -2006,9 +2012,11 @@ class LauncherActivity : Activity() {
                         getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
                         val location = IntArray(2).also { grid.getLocationOnScreen(it) }
                         val position = grid.pointToPosition(x - location[0], y - location[1])
-                        val tile = grid.getChildAt(position - grid.firstVisiblePosition)
+                        val childIndex = position - grid.firstVisiblePosition
+                        val tile = if (childIndex in 0 until grid.childCount) grid.getChildAt(childIndex) else null
                         val app = adapter.getItem(position)
-                        if (tile != null && app != null) {
+                        val coveredByClock = !drawer && desktopClock.isShown && desktopClock.getGlobalVisibleRect(bounds) && bounds.contains(x, y)
+                        if (tile != null && app != null && !coveredByClock) {
                             fallbackPress = PendingAppPress(app, tile, drawer, favorites.page(), event.rawX, event.rawY)
                             handler.postDelayed(fallbackHold, ViewConfiguration.getLongPressTimeout().toLong())
                         }
@@ -2020,7 +2028,8 @@ class LauncherActivity : Activity() {
             verticalLoopEdge = if (::grid.isInitialized && drawer && !horizontalDrawer())
                 LauncherGridPolicy.verticalLoopEdge(appearance.drawerLoop && loaded,
                     grid.canScrollVertically(-1), grid.canScrollVertically(1)) else 0
-            if (::grid.isInitialized && (horizontalDrawer() || (appearance.desktop && !drawer) || verticalLoopEdge != 0) && !organizing && localDrag == null &&
+            if (::grid.isInitialized && (horizontalDrawer() || (appearance.desktop && !drawer) || verticalLoopEdge != 0) &&
+                (drawer || fallbackPress == null) && !organizing && localDrag == null &&
                 getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled != true) {
                 val bounds = android.graphics.Rect()
                 if (grid.getGlobalVisibleRect(bounds) && bounds.contains(event.rawX.toInt(), event.rawY.toInt())) {
@@ -2056,7 +2065,9 @@ class LauncherActivity : Activity() {
                 cancel.action = MotionEvent.ACTION_CANCEL
                 try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
                 clearGridPressedState()
-                if (decision == LauncherWorkspaceInteraction.Press.MENU) showAppActions(press.app, press.tile)
+                if (decision == LauncherWorkspaceInteraction.Press.MENU) {
+                    showAppActions(press.app, press.tile)
+                }
                 if (event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL) gestureConsumed = true
             }
             return true
@@ -2830,7 +2841,7 @@ class LauncherActivity : Activity() {
             .setNegativeButton("Fechar", null).show().also(ui::style)
     }
 
-    private fun showAppActions(app: LauncherApp, anchor: View? = null) {
+    private fun showAppActions(app: LauncherApp, anchor: View? = null, preview: Boolean = false) {
         clearGridPressedState()
         anchor?.let { it.isPressed = false; it.jumpDrawablesToCurrentState() }
         val pinned = favorites.contains(app.component)
@@ -2966,20 +2977,26 @@ class LauncherActivity : Activity() {
         }
         val popup = android.widget.PopupWindow(this)
         val panel = buildPanel { popup.dismiss() }
-        popup.contentView = panel; popup.width = width; popup.height = -2; popup.isFocusable = true
+        popup.contentView = panel; popup.width = width; popup.height = -2
+        popup.isFocusable = !preview; popup.isTouchable = !preview
         popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        popup.isOutsideTouchable = true; popup.elevation = dp(12).toFloat()
+        popup.isOutsideTouchable = !preview; popup.elevation = dp(12).toFloat()
         popup.inputMethodMode = android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED
         appActionsPopup = popup
+        if (preview) heldAppMenu = popup
         popup.setOnDismissListener {
+            if (heldAppMenu === popup) heldAppMenu = null
             if (appActionsPopup === popup) { appActionsPopup = null; releasePopup() }
         }
         if (runCatching {
-                if (anchor != null && anchor.isAttachedToWindow) popup.showAsDropDown(anchor, 0, -dp(4))
+                if (!preview && anchor != null && anchor.isAttachedToWindow && grid.indexOfChild(anchor) < 0)
+                    popup.showAsDropDown(anchor, 0, -dp(4))
                 else popup.showAtLocation(root, Gravity.CENTER, 0, 0)
             }.onFailure { AppDiagnostics.launcherFailure("appActionsPopup", it) }.isSuccess) return
+        if (heldAppMenu === popup) heldAppMenu = null
         appActionsPopup = null
         releasePopup()
+        if (preview) return // Never open a focus-stealing dialog while a finger is down.
         // Same design, including quick actions and actual installed version, even if popup attachment fails.
         val dialog = AlertDialog.Builder(ui.context).create()
         dialog.setView(buildPanel { dialog.dismiss() })
