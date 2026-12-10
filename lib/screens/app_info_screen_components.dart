@@ -78,9 +78,17 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release600 = _ReleaseCard(
+          version: '1.0.600',
+          current: true,
+          changes: [
+            'Corrige a abertura do diálogo de código privado após selecionar a forma de conexão, preservando a Central de Energia.',
+          ],
+        );
+
 const _release599 = _ReleaseCard(
           version: '1.0.599',
-          current: true,
+          current: false,
           changes: [
             'Redesenha a Central de Energia com indicador circular, grade 2 × 2, atalhos e painéis próprios.',
             'Laboratório com cartões de modalidades, Power Bank, durações ampliadas e gráficos de corrente medida.',

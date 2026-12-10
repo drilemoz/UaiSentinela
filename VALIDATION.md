@@ -1,8 +1,9 @@
-# Validação Uai Sentinela 1.0.599+599
+# Validação Uai Sentinela 1.0.600+600
 
-- Base: ZIP 1.0.598 fornecido, confirmada também no pubspec da branch main do GitHub.
-- Todos os 2479 arquivos da base preservados.
-- 41 testes de contratos Python do módulo de energia passaram.
-- Verificador integral: não concluído no momento do empacotamento; não considerar aprovado.
-- Flutter e Android SDK não disponíveis neste ambiente: analyze, testes Flutter, build APK e comparação visual no Moto G60 pendentes.
-- Monitoramento contínuo e teste nativo ainda são mutuamente exclusivos. Duração livre nativa limitada a 24h.
+- Base 599 confirmada no ZIP e no GitHub.
+- Build 96: verificações preventivas concluídas; análise Flutter bloqueada por um único lint `use_build_context_synchronously` em `remote_battery_screen.dart:327:44`.
+- Ramo QR termina após await, impossibilitando alcançar o diálogo de código após essa espera. Verificação mounted existente após modal mantida. Colagem verifica também a State.
+- Flutter/Android SDK indisponíveis localmente; analyze, flutter test e APK pendentes.
+- Nenhuma alteração visual ou de gestos.
+- Verificadores de versão, baseline, consistência e contrato CI aprovados; 4 testes do redesenho e 637 testes Python do launcher aprovados. Verificador integral interrompido pelo limite de execução local (124), não concluído.
+- Sem upload Drive ou commit remoto.

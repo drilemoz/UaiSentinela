@@ -321,11 +321,19 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
       ListTile(leading: const Icon(Icons.key), title: const Text('Inserir código privado'), onTap: () => Navigator.pop(context, 'code')),
     ])));
     if (!mounted) return;
-    if (method == 'qr') { await _scan(); }
+    if (method == 'qr') {
+      await _scan();
+      return;
+    }
     if (method == 'code') {
+      if (!mounted) return;
       _code.clear();
       final raw = await showDialog<String>(context: context, builder: (context) => AlertDialog(scrollable: true, title: const Text('Código privado de bateria'), content: TextField(controller: _code, obscureText: true, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Código privado')), actions: [
-        TextButton(onPressed: () async { final data = await Clipboard.getData(Clipboard.kTextPlain); if (context.mounted) _code.text = data?.text ?? ''; }, child: const Text('Colar código')),
+        TextButton(onPressed: () async {
+          final data = await Clipboard.getData(Clipboard.kTextPlain);
+          if (!mounted || !context.mounted) return;
+          _code.text = data?.text ?? '';
+        }, child: const Text('Colar código')),
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
         FilledButton(onPressed: () => Navigator.pop(context, _code.text), child: const Text('Conectar')),
       ]));

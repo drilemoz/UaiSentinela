@@ -7,15 +7,13 @@ class UpdateNewsCatalog {
 
   /// Apenas a versão instalada aparece no pop-up Novidades.
   static const currentVersion =
-      AppBuildVersion(version: '1.0.599', build: 599);
+      AppBuildVersion(version: '1.0.600', build: 600);
 
   static const current = UpdateNewsCatalog(<UpdateRelease>[
     UpdateRelease(
-      version: AppBuildVersion(version: '1.0.599', build: 599),
+      version: AppBuildVersion(version: '1.0.600', build: 600),
       changes: <String>[
-        'Redesenha a Central de Energia com indicador circular, grade 2 × 2, atalhos e painéis próprios.',
-        'Laboratório com cartões de modalidades, Power Bank, durações ampliadas e gráficos de corrente medida.',
-        'Histórico local separado, filtros, datas brasileiras e dispositivos com adição por QR ou código em diálogo.',
+        'Corrige a abertura do diálogo de código privado após selecionar a forma de conexão, preservando a Central de Energia.',
       ],
     ),
   ]);
