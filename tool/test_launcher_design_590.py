@@ -20,8 +20,10 @@ class Design590(unittest.TestCase):
             self.assertIn('.setNegativeButton("Cancelar"',s)
     def test_metrics_responsive(self):
         s=(R/'lib/modules/meu_celular/meu_celular_screen.dart').read_text()
-        self.assertIn('MediaQuery.textScalerOf(context).scale(14)',s)
-        self.assertIn('return Wrap(spacing: gap, runSpacing: gap',s)
+        ui=(R/'lib/modules/meu_celular/energy_ui.dart').read_text()
+        self.assertIn('EnergyGrid(children:',s)
+        self.assertIn('MediaQuery.textScalerOf(context).scale(14)',ui)
+        self.assertIn('return Wrap(spacing: 8, runSpacing: 8',ui)
         self.assertNotIn('mainAxisExtent: 110',s)
         n=(L/'LauncherEnergyDialog.kt').read_text()
         self.assertIn('if (stacked) orientation = LinearLayout.VERTICAL',n)

@@ -11,6 +11,7 @@ class UaiSentinelaModuleHeader extends StatelessWidget implements PreferredSizeW
     this.titleContent,
     this.onBack,
     this.allowImplicitBack = true,
+    this.backOnLeft = false,
     this.onSearch,
     this.onHelp,
     this.onClose,
@@ -21,6 +22,7 @@ class UaiSentinelaModuleHeader extends StatelessWidget implements PreferredSizeW
   final Widget? titleContent;
   final VoidCallback? onBack;
   final bool allowImplicitBack;
+  final bool backOnLeft;
   final VoidCallback? onSearch;
   final VoidCallback? onHelp;
   final VoidCallback? onClose;
@@ -34,12 +36,14 @@ class UaiSentinelaModuleHeader extends StatelessWidget implements PreferredSizeW
     final canPop = Navigator.canPop(context);
     return AppBar(
       automaticallyImplyLeading: false,
+      leading: backOnLeft && (onBack != null || (allowImplicitBack && canPop))
+          ? BackButton(onPressed: onBack ?? () { Navigator.maybePop(context); }) : null,
       title: titleContent != null && MediaQuery.textScalerOf(context).scale(16) <= 19
           ? titleContent
           : Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       actions: [
         ...actions,
-        if (onBack != null || (allowImplicitBack && canPop))
+        if (!backOnLeft && (onBack != null || (allowImplicitBack && canPop)))
           IconButton(tooltip: 'Voltar', icon: const Icon(Icons.arrow_back_rounded),
             onPressed: onBack ?? () { Navigator.maybePop(context); }),
         if (onSearch != null)

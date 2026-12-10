@@ -35,7 +35,7 @@ class EnergyRun {
       (_first.number('elapsedMs') ?? 0).toInt());
   double? get meanMa => validCurrentMs == 0 ? null : _weightedMaMs / validCurrentMs;
   double? get meanTemperatureC => _tempCount == 0 ? null : _tempSum / _tempCount;
-  bool get complete => elapsedMs >= targetMinutes * 60000;
+  bool get complete => targetMinutes > 0 && elapsedMs >= targetMinutes * 60000;
   int? get finalPercent => _last.percent;
   int? get deltaPercent => initialPercent == null || finalPercent == null
       ? null : finalPercent! - initialPercent!;

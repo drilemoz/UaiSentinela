@@ -1,3 +1,14 @@
+## 1.0.599+599 — Central de Energia
+
+- Redesenha a Central de Energia com indicador circular, grade 2 × 2, atalhos e painéis próprios.
+- Laboratório com cartões de modalidades, Power Bank, durações ampliadas e gráficos de corrente medida.
+- Histórico local separado, filtros, datas brasileiras e dispositivos com adição por QR ou código em diálogo.
+
+- Preserva a base 598 e o tema global.
+- Serviço de monitoramento contínuo e teste nativo ainda mutuamente exclusivos. Histórico de testes locais e nativos consolidado; registros contínuos permanecem acessíveis separadamente.
+
+[Notas](RELEASE-1.0.599.md) · [Validação](VALIDATION-1.0.599.md)
+
 ## 1.0.598+598 — Estabilidade dos toques na grade
 
 - Corrige a perda do aplicativo selecionado durante toques curtos e prolongados na tela inicial e na gaveta.

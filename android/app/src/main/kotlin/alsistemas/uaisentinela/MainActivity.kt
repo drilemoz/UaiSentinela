@@ -947,10 +947,10 @@ class MainActivity : FlutterActivity() {
                     val kind = call.argument<String>("kind")
                     val minutes = call.argument<Int>("minutes") ?: 0
                     val notifications = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                    if (BatteryWatchService.active || BatteryWatchService.requested(this) || kind !in listOf("Solar", "Elétrico", "Descarga", "Livre") ||
-                        minutes !in listOf(5,6,8,10,15,20,25,30) || !notifications.areNotificationsEnabled()) result.success(false)
+                    if (BatteryWatchService.active || BatteryWatchService.requested(this) || kind !in listOf("Solar", "Elétrico", "Descarga", "Livre", "Power Bank") ||
+                        minutes !in listOf(0,5,6,8,10,15,20,25,30,60,120) || !notifications.areNotificationsEnabled()) result.success(false)
                     else {
-                        startForegroundService(Intent(this, BatteryWatchService::class.java).putExtra("testKind", kind).putExtra("testMinutes", minutes))
+                        startForegroundService(Intent(this, BatteryWatchService::class.java).putExtra("testKind", kind).putExtra("testMinutes", minutes).putExtra("testEquipment", call.argument<String>("equipment")?.take(80)))
                         result.success(true)
                     }
                 } catch (_: Exception) { result.success(false) }

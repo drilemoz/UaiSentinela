@@ -31,6 +31,7 @@ python3 -m unittest -q tool/test_refactor_402.py || { echo "Refatoração 402 di
 python3 -m unittest -q tool/test_refactor_400.py || { echo 'Refatoração 400 divergente.' >&2; exit 1; }
 python3 -m unittest -q tool/test_refactor_399.py || { echo "Refatoração e APK 8 divergentes." >&2; exit 1; }
 python3 -m unittest -q tool/test_refactor_398.py || { echo "Refatoração 398 divergente." >&2; exit 1; }
+python3 -m unittest -q tool/test_energy_redesign_599.py || { echo "Central de Energia 599 divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_meu_celular_390.py tool/test_meu_celular_391.py tool/test_meu_celular_392.py tool/test_meu_celular_393.py tool/test_meu_celular_394.py tool/test_meu_celular_395.py tool/test_meu_celular_396.py tool/test_meu_celular_397.py || { echo "Módulo Meu celular divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_signing_modes_388.py tool/test_apk_distribution_389.py || { echo "Distribuição ou assinatura release divergente." >&2; exit 1; }
 python3 -m unittest -q tool/test_build1_map_attribution_387.py || { echo "Build Android 1: atribuições de mapa obsoletas." >&2; exit 1; }

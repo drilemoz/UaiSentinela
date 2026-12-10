@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'energy_alert_settings.dart';
+import 'energy_ui.dart';
 
 /// Native Android foreground service; this widget only controls it.
 class BatteryWatchTile extends StatefulWidget {
@@ -108,20 +108,15 @@ class _BatteryWatchTileState extends State<BatteryWatchTile> with WidgetsBinding
   }
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    SwitchListTile(contentPadding: EdgeInsets.zero,
-      secondary: const Icon(Icons.notifications_active_outlined),
-      title: const Text('Monitoramento em segundo plano'),
-      subtitle: Text(_active == null ? 'Consultando serviço Android…' : _testActive ? 'Laboratório em execução' : _active! ? 'Ativo · notificação permanente' : _requested ? 'Interrompido · retome manualmente se necessário' : 'Desativado · somente neste aparelho'),
-      value: (_active ?? false) || _requested,
-      onChanged: _busy || _active == null || _testActive ? null : (value) => unawaited(_toggle(value))),
-    if (_requested && _active == false && !_testActive)
-      TextButton.icon(onPressed: _busy ? null : () => unawaited(_toggle(true)), icon: const Icon(Icons.play_arrow), label: const Text('Retomar monitoramento')),
-    if (!_notifications && _active != null) const Text('Notificações bloqueadas. Confira as permissões e o canal Monitor de bateria local.'),
-    if (_restricted) const Text('O Android restringe a execução em segundo plano. Confira as configurações de bateria do aplicativo.'),
-    const Text('Alertas configuráveis de bateria, temperatura e fonte desconectada. Registra histórico local. Para testes com a tela apagada, use o laboratório em segundo plano. O compartilhamento remoto é controlado em Outros aparelhos.'),
-    TextButton.icon(onPressed: () => EnergyAlertSettings.edit(context), icon: const Icon(Icons.settings_outlined), label: const Text('Limites dos alertas')),
+  Widget build(BuildContext context) => EnergyPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Row(children: [Icon(Icons.monitor_heart_outlined, color: _active == true || _testActive ? energyAccent : Theme.of(context).colorScheme.onSurfaceVariant, size: 25), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Monitoramento', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      Text(_active == null ? 'Consultando serviço…' : _testActive ? 'Laboratório em execução' : _active! ? 'Serviço ativo' : _requested ? 'Serviço interrompido' : 'Desativado', style: Theme.of(context).textTheme.bodySmall),
+    ])), Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(borderRadius: BorderRadius.circular(30), color: (_active == true || _testActive ? energyAccent : _requested ? const Color(0xffbf5c2a) : Theme.of(context).colorScheme.onSurfaceVariant).withValues(alpha: .12)), child: Text(_testActive || _active == true ? 'Ativo' : _active == null ? '—' : 'Inativo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _active == true || _testActive ? energyAccent : _requested ? const Color(0xffa64c20) : Theme.of(context).colorScheme.onSurfaceVariant)))]),
+    if (!_testActive && _active != null) ...[const Divider(height: 22), TextButton(onPressed: _busy ? null : () => unawaited(_toggle(_active != true)), child: Text(_active == true ? 'Parar monitoramento' : _requested ? 'Retomar monitoramento' : 'Ativar monitoramento'))],
+    if (!_notifications && _active != null) const Text('Notificações bloqueadas.', style: TextStyle(fontSize: 12)),
+    if (_restricted) const Text('Execução em segundo plano restrita pelo Android.', style: TextStyle(fontSize: 12)),
     if (_busy) const LinearProgressIndicator(),
     if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-  ]);
+  ]));
 }

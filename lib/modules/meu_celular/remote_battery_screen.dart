@@ -13,6 +13,8 @@ import 'energy_alert_settings.dart';
 
 import '../../screens/phone_pairing_scanner_screen.dart';
 import 'battery_snapshot.dart';
+import 'battery_snapshot_reader.dart';
+import 'energy_ui.dart';
 import 'lan_telemetry.dart';
 
 class RemoteBatteryScreen extends StatefulWidget {
@@ -32,6 +34,7 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
   TelemetryPair? _host;
   TelemetryPair? _peer;
   BatterySnapshot? _sample;
+  BatterySnapshot? _localSample;
   DateTime? _received;
   Timer? _timer;
   bool _starting = false;
@@ -85,9 +88,10 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
     _checking = true;
     try {
       final host = await _nativePair();
+      final local = await const BatterySnapshotReader().read();
       if (!mounted || _starting || !_resumed) return;
       if (host != null && _peer != null) _stop();
-      setState(() { _host = host; _statusReady = true; });
+      setState(() { _host = host; _localSample = local; _statusReady = true; });
     } catch (_) {
       if (mounted && !_starting) setState(() { _host = null; _statusReady = false; });
     } finally { _checking = false; }
@@ -310,16 +314,36 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
     return '${signed && value > 0 ? '+' : ''}${value.toStringAsFixed(digits).replaceAll('.', ',')} $unit';
   }
 
+  Future<void> _addDevice() async {
+    final method = await showModalBottomSheet<String>(context: context, showDragHandle: true, builder: (context) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const ListTile(title: Text('Adicionar aparelho', style: TextStyle(fontWeight: FontWeight.w700))),
+      ListTile(leading: const Icon(Icons.qr_code_scanner), title: const Text('Escanear QR Code'), onTap: () => Navigator.pop(context, 'qr')),
+      ListTile(leading: const Icon(Icons.key), title: const Text('Inserir código privado'), onTap: () => Navigator.pop(context, 'code')),
+    ])));
+    if (!mounted) return;
+    if (method == 'qr') { await _scan(); }
+    if (method == 'code') {
+      _code.clear();
+      final raw = await showDialog<String>(context: context, builder: (context) => AlertDialog(scrollable: true, title: const Text('Código privado de bateria'), content: TextField(controller: _code, obscureText: true, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Código privado')), actions: [
+        TextButton(onPressed: () async { final data = await Clipboard.getData(Clipboard.kTextPlain); if (context.mounted) _code.text = data?.text ?? ''; }, child: const Text('Colar código')),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(context, _code.text), child: const Text('Conectar')),
+      ]));
+      if (mounted && raw != null) await _connect(raw);
+      if (mounted) _code.clear();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final host = _host;
     final peer = _peer;
     final sample = _sample;
     final received = _received;
-    return Scaffold(
-      appBar: UaiSentinelaModuleHeader(title: 'Outros aparelhos', actions: [IconButton(tooltip: 'Histórico remoto', icon: const Icon(Icons.history), onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const RemoteEnergyHistoryScreen())))]),
+    return EnergyTheme(child: Scaffold(
+      appBar: UaiSentinelaModuleHeader(title: 'Dispositivos', backOnLeft: true, actions: [IconButton(tooltip: 'Histórico remoto', icon: const Icon(Icons.history), onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const RemoteEnergyHistoryScreen())))]),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Use o Sentinela nos dois aparelhos, na mesma rede privada. O aparelho que compartilha pode apagar a tela. A consulta remota funciona com esta tela aberta. Sem acesso pela internet.'),
+        EnergyPanel(child: Row(children: [const Icon(Icons.wifi, color: energyAccent, size: 30), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Rede local', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)), Text('Conexão privada entre aparelhos', style: Theme.of(context).textTheme.bodySmall)]))])),
         const SizedBox(height: 16),
         if (!_statusReady) const Text('Consultando serviço Android…'),
         if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -360,20 +384,18 @@ class _RemoteBatteryScreenState extends State<RemoteBatteryScreen> with WidgetsB
           OutlinedButton.icon(onPressed: () => unawaited(_poll(manual: true)), icon: const Icon(Icons.refresh), label: const Text('Atualizar leitura')),
           FilledButton(onPressed: _stop, child: const Text('Desconectar')),
         ] else ...[
-          FilledButton.icon(onPressed: _starting || !_statusReady ? null : () => unawaited(_share()), icon: const Icon(Icons.wifi_tethering), label: const Text('Compartilhar bateria deste aparelho')),
+          const Text('Meu aparelho', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)), const SizedBox(height: 10),
+          EnergyPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [const Icon(Icons.smartphone, size: 30), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_localSample?.label('device') ?? 'Este aparelho', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)), const Text('Compartilhamento desativado', style: TextStyle(fontSize: 12))])), Text(_localSample?.percent == null ? '—' : '${_localSample!.percent}%', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700))]),
+            const Divider(height: 28), FilledButton.icon(onPressed: _starting || !_statusReady ? null : () => unawaited(_share()), icon: const Icon(Icons.wifi_tethering), label: const Text('Compartilhar bateria')),
+          ])),
           if (_starting) const LinearProgressIndicator(),
-          const Divider(height: 32),
-          OutlinedButton.icon(onPressed: _starting || !_statusReady ? null : () => unawaited(_scan()), icon: const Icon(Icons.qr_code_scanner), label: const Text('Escanear QR do outro aparelho')),
-          TextField(controller: _code, enabled: !_starting && _statusReady, obscureText: true, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Código privado de bateria')),
-          Row(children: [
-            Expanded(child: TextButton(onPressed: _starting || !_statusReady ? null : () async {
-              final data = await Clipboard.getData(Clipboard.kTextPlain);
-              if (mounted && !_starting && _host == null && _peer == null) _code.text = data?.text ?? '';
-            }, child: const Text('Colar código'))),
-            Expanded(child: FilledButton(onPressed: _starting || !_statusReady ? null : () => unawaited(_connect(_code.text)), child: const Text('Conectar'))),
-          ]),
+          const SizedBox(height: 18), const Text('Aparelhos conectados', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)), const SizedBox(height: 10),
+          EnergyPanel(padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16), child: Column(children: [Icon(Icons.smartphone, size: 38, color: Theme.of(context).colorScheme.onSurfaceVariant), const SizedBox(height: 12), const Text('Nenhum aparelho conectado', style: TextStyle(fontWeight: FontWeight.w700), textAlign: TextAlign.center), const SizedBox(height: 8), const Text('Adicione outro celular para acompanhar sua bateria remotamente.', textAlign: TextAlign.center)])),
+          const SizedBox(height: 10), OutlinedButton.icon(onPressed: _starting || !_statusReady ? null : () => unawaited(_addDevice()), icon: const Icon(Icons.add), label: const Text('Adicionar aparelho')),
         ],
+        const SizedBox(height: 16), const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.lock_outline, size: 15), SizedBox(width: 6), Flexible(child: Text('Sem acesso externo pela internet', style: TextStyle(fontSize: 12)))]),
       ])),
-    );
+    ));
   }
 }

@@ -93,7 +93,7 @@ class BatteryWatchService : Service() {
                 if (testId != null && testFirst) {
                     testFirst = false
                     val invalid = percent == null || when (testKind) {
-                        "Solar", "Elétrico" -> plugged != true
+                        "Solar", "Elétrico", "Power Bank" -> plugged != true
                         "Descarga" -> plugged != false
                         else -> false
                     }
@@ -166,9 +166,9 @@ class BatteryWatchService : Service() {
                 val testIntent = requireNotNull(intent)
                 val kind = requireNotNull(testIntent.getStringExtra("testKind"))
                 val minutes = testIntent.getIntExtra("testMinutes", 0)
-                activeTestId = BatteryArchive.begin(this, kind, minutes)
+                activeTestId = BatteryArchive.begin(this, kind, minutes, testIntent.getStringExtra("testEquipment"))
                 testKind = kind
-                testDeadline = SystemClock.elapsedRealtime() + minutes * 60_000L
+                testDeadline = SystemClock.elapsedRealtime() + (if (minutes == 0) 1440 else minutes) * 60_000L
             }
             active = true
             AppDiagnostics.event("battery-watch", if (intent == null) "system-recreated" else if (continuous) "monitor-start" else "test-start")

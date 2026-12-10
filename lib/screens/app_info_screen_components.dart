@@ -78,9 +78,19 @@ class _AboutPanel extends StatelessWidget {
   }
 }
 
+const _release599 = _ReleaseCard(
+          version: '1.0.599',
+          current: true,
+          changes: [
+            'Redesenha a Central de Energia com indicador circular, grade 2 × 2, atalhos e painéis próprios.',
+            'Laboratório com cartões de modalidades, Power Bank, durações ampliadas e gráficos de corrente medida.',
+            'Histórico local separado, filtros, datas brasileiras e dispositivos com adição por QR ou código em diálogo.',
+          ],
+        );
+
 const _release598 = _ReleaseCard(
           version: '1.0.598',
-          current: true,
+          current: false,
           changes: [
             'Corrige a perda do aplicativo selecionado durante toques curtos e prolongados na tela inicial e na gaveta.',
             'Preserva a identidade e a célula selecionadas no início do toque; não abre outro aplicativo se o vínculo mudar.',

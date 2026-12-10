@@ -9,9 +9,14 @@ import 'package:flutter/services.dart';
 import 'battery_snapshot.dart';
 import 'energy_export.dart';
 import 'energy_run.dart';
+import 'energy_ui.dart';
 
 class BackgroundEnergyScreen extends StatefulWidget {
-  const BackgroundEnergyScreen({super.key});
+  const BackgroundEnergyScreen({super.key, this.initialKind = 'Solar', this.initialMinutes = 30, this.laboratory = false, this.equipment = ''});
+  final String initialKind;
+  final int initialMinutes;
+  final bool laboratory;
+  final String equipment;
   @override
   State<BackgroundEnergyScreen> createState() => _BackgroundEnergyScreenState();
 }
@@ -20,10 +25,13 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
   static const _channel = MethodChannel('uaisentinela/native');
   List<Map<String, dynamic>> _log = [], _tests = [];
   bool _active = false, _watchRequested = false, _busy = false, _loaded = false;
-  String? _activeTest, _error;
+  String? _activeTest, _error, _finishedTest;
   Timer? _timer;
-  String _kind = 'Solar';
-  int _minutes = 15;
+  late final String _kind = widget.initialKind;
+  late final int _minutes = widget.initialMinutes;
+  EnergyRun? _liveRun;
+  List<({int ms, double? ma})> _points = [];
+  bool _autoPrompted = false;
 
   @override
   void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); _resume(); }
@@ -42,30 +50,52 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
       final active = await _channel.invokeMethod<bool>('myPhoneWatchStatus') ?? false;
       final watch = await _channel.invokeMapMethod<String, dynamic>('myPhoneWatchDetails');
       final test = await _channel.invokeMethod<String>('myPhoneTestStatus');
-      final log = _rows(await _channel.invokeMethod<String>('myPhoneEnergyLog'));
+      final log = widget.laboratory ? <Map<String, dynamic>>[] : _rows(await _channel.invokeMethod<String>('myPhoneEnergyLog'));
       final tests = _rows(await _channel.invokeMethod<String>('myPhoneTestList'));
-      if (mounted) setState(() { _active = active; _watchRequested = watch?['requested'] == true; _activeTest = test; _log = log; _tests = tests; _error = null; _loaded = true; });
+      EnergyRun? live;
+      final points = <({int ms, double? ma})>[];
+      if (test != null) {
+        final meta = tests.where((row) => row['id'] == test).firstOrNull;
+        if (meta != null) {
+          final rows = _rows(await _channel.invokeMethod<String>('myPhoneTestDetails', {'id': test}));
+          for (final row in rows) {
+            if (row['sample'] is! Map) continue;
+            final sample = BatterySnapshot.fromMap(Map<Object?, Object?>.from(row['sample'] as Map));
+            if (sample.sampledAt == null || sample.number('elapsedMs') == null) continue;
+            if (live == null) { live = EnergyRun(meta['kind'] as String, (meta['targetMinutes'] as num).toInt(), sample, maxGapMs: 30000); }
+            else if (!live.add(sample)) { continue; }
+            points.add((ms: live.elapsedMs, ma: sample.currentMa));
+          }
+        }
+      }
+      if (mounted) setState(() { if (_activeTest != null && test == null) _finishedTest = _activeTest; if (test != null) _finishedTest = null; _active = active; _watchRequested = watch?['requested'] == true; _activeTest = test; _log = log; _tests = tests; _liveRun = live; _points = points; _error = null; _loaded = true; });
     } catch (_) { if (mounted) setState(() => _error = 'Não foi possível ler o histórico.'); }
     finally { if (mounted) setState(() => _busy = false); }
+    if (mounted && widget.laboratory && _loaded && !_autoPrompted) {
+      _autoPrompted = true;
+      if (!_active && !_watchRequested && _activeTest == null) unawaited(_start());
+    }
   }
   Future<void> _start() async {
     if (_busy || !_loaded || _active || _watchRequested) return;
     final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(scrollable: true, title: const Text('Iniciar teste em segundo plano?'),
-      content: Text('$_kind · $_minutes minutos. O Android mostrará uma notificação para parar. As leituras ficam neste aparelho; intervalos podem variar com a suspensão.'),
+      content: Text('${energyKindLabel(_kind)} · ${_minutes == 0 ? 'Livre (limite de 24 horas)' : '$_minutes minutos'}. O Android mostrará uma notificação para parar. As leituras ficam neste aparelho; intervalos podem variar com a suspensão.'),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Iniciar'))]));
     if (!mounted || ok != true) return;
-    setState(() => _busy = true);
+    setState(() { _busy = true; _finishedTest = null; });
     try {
       if (await _channel.invokeMethod<bool>('requestNotificationPermission') != true || !mounted) return;
-      if (await _channel.invokeMethod<bool>('myPhoneTestStart', {'kind': _kind, 'minutes': _minutes}) != true) throw StateError('Serviço ocupado');
+      if (await _channel.invokeMethod<bool>('myPhoneTestStart', {'kind': _kind, 'minutes': _minutes, 'equipment': widget.equipment}) != true) throw StateError('Serviço ocupado');
       await Future<void>.delayed(const Duration(milliseconds: 500));
     } catch (_) { if (mounted) setState(() => _error = 'Não foi possível iniciar. Pare o monitoramento local antes de testar.'); }
     finally { if (mounted) { setState(() => _busy = false); unawaited(_load()); } }
   }
   Future<void> _stop() async {
-    try { await _channel.invokeMethod<bool>('myPhoneWatchStop'); await Future<void>.delayed(const Duration(milliseconds: 350)); }
+    if (_busy) return;
+    setState(() => _busy = true);
+    try { if (await _channel.invokeMethod<bool>('myPhoneWatchStop') != true) throw StateError('Parada não confirmada'); await Future<void>.delayed(const Duration(milliseconds: 350)); }
     catch (_) { if (mounted) setState(() => _error = 'Parada não confirmada. Use a notificação.'); }
-    if (mounted) unawaited(_load());
+    if (mounted) { setState(() => _busy = false); unawaited(_load()); }
   }
   Future<void> _clearLog() async {
     final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(scrollable: true, title: const Text('Apagar histórico contínuo?'),
@@ -89,7 +119,7 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
       }
       final reason = rows.isEmpty ? 'Indisponível' : rows.last['reason']?.toString() ?? (_activeTest == test['id'] ? 'Em andamento' : 'Interrompido sem encerramento registrado');
       final measured = run;
-      final report = measured?.report(reason);
+      final report = measured == null ? null : {...measured.report(reason), if (test['equipment'] != null) 'equipment': test['equipment']};
       if (!mounted) return;
       String metric(String key, String unit) => report?[key] is num ? '${(report![key] as num).toStringAsFixed(1)} $unit' : '—';
       await showDialog<void>(context: context, builder: (context) => AlertDialog(title: Text('${test['kind']} · $reason'), content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -102,25 +132,54 @@ class _BackgroundEnergyScreenState extends State<BackgroundEnergyScreen> with Wi
       ])), actions: [if (report != null) TextButton(onPressed: () => _export([Map<String, dynamic>.from(report)], 'csv', reports: true), child: const Text('CSV')), if (report != null) TextButton(onPressed: () => _export([Map<String, dynamic>.from(report)], 'json', reports: true), child: const Text('JSON')), TextButton(onPressed: () => Navigator.pop(context), child: const Text('Fechar'))]));
     } catch (_) { if (mounted) setState(() => _error = 'Não foi possível abrir este teste.'); }
   }
-  String _date(Object? value) => value is num ? DateTime.fromMillisecondsSinceEpoch(value.toInt()).toLocal().toString().split('.').first : '—';
+  String _date(Object? value) => energyDate(value is num ? DateTime.fromMillisecondsSinceEpoch(value.toInt()).toLocal() : null);
+  Widget _running(EnergyRun run) {
+    final duration = Duration(milliseconds: run.elapsedMs);
+    String metric(double? value, String unit) => value == null ? '—' : '${value.toStringAsFixed(1).replaceAll('.', ',')} $unit';
+    Widget item(String label, String value) => EnergyPanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: Theme.of(context).textTheme.bodySmall), const SizedBox(height: 6), Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))]));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Center(child: Text('Em execução', style: TextStyle(color: energyAccent, fontWeight: FontWeight.w700))),
+      const SizedBox(height: 12), const Center(child: Text('Tempo observado')),
+      Center(child: Text('${duration.inMinutes.toString().padLeft(2,'0')}:${(duration.inSeconds % 60).toString().padLeft(2,'0')}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700))),
+      Center(child: Text(run.targetMinutes == 0 ? 'Livre · limite de 24 horas' : 'Meta: ${run.targetMinutes} minutos')),
+      const SizedBox(height: 12), if (run.targetMinutes > 0) LinearProgressIndicator(value: (run.elapsedMs / (run.targetMinutes * 60000)).clamp(0.0, 1.0).toDouble()),
+      const SizedBox(height: 14), EnergyGrid(children: [item('Bateria inicial', '${run.initialPercent ?? '—'}%'), item('Bateria atual', '${run.finalPercent ?? '—'}%'), item('Corrente média', metric(run.meanMa, 'mA')), item('Temperatura máxima', metric(run.maxTemperatureC, '°C'))]),
+      const SizedBox(height: 10), Text('Variação: ${run.deltaPercent ?? '—'} p.p.'), const SizedBox(height: 14), const Text('Corrente durante o teste', style: TextStyle(fontWeight: FontWeight.w700)),
+      EnergyCurrentChart(points: _points), Wrap(spacing: 16, children: [Text('Mínima: ${metric(run.minimumMa, 'mA')}'), Text('Máxima: ${metric(run.maximumMa, 'mA')}')]),
+      const Divider(height: 28), const Text('Monitoramento em segundo plano ativo'), const SizedBox(height: 8),
+      OutlinedButton.icon(onPressed: _busy ? null : () => unawaited(_stop()), style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error), icon: const Icon(Icons.stop), label: const Text('Finalizar e gerar relatório')),
+    ]);
+  }
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: UaiSentinelaModuleHeader(title: 'Energia em segundo plano', actions: [IconButton(onPressed: _busy ? null : () => unawaited(_load()), icon: const Icon(Icons.refresh))]),
+  Widget build(BuildContext context) => EnergyTheme(child: Scaffold(appBar: UaiSentinelaModuleHeader(title: _activeTest != null ? 'Teste de ${energyKindLabel(_liveRun?.kind ?? _kind)}' : widget.laboratory ? (_finishedTest != null ? 'Relatório do teste' : 'Laboratório de energia') : 'Histórico contínuo', backOnLeft: true, actions: [IconButton(onPressed: _busy ? null : () => unawaited(_load()), icon: const Icon(Icons.refresh))]),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Somente dados locais. O monitor registra enquanto o serviço estiver ativo; não há garantia de intervalos durante a suspensão do Android.'),
-      if (_busy) const LinearProgressIndicator(),
+      if (_busy && !_loaded) const LinearProgressIndicator(),
       if (_error != null) Text(_error!),
-      Text(_activeTest != null ? 'Teste em andamento' : _active ? 'Monitoramento contínuo ativo' : _watchRequested ? 'Monitoramento interrompido · desative antes de testar' : 'Serviço parado'),
-      if (_active || _watchRequested) OutlinedButton.icon(onPressed: _busy ? null : () => unawaited(_stop()), icon: const Icon(Icons.stop), label: const Text('Parar serviço')),
-      if (!_active && !_watchRequested) Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        DropdownButton<String>(value: _kind, items: ['Solar','Elétrico','Descarga','Livre'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (x) { if (x != null) setState(() => _kind = x); }),
-        DropdownButton<int>(value: _minutes, items: [5,6,8,10,15,20,25,30].map((x) => DropdownMenuItem(value: x, child: Text('$x min'))).toList(), onChanged: (x) { if (x != null) setState(() => _minutes = x); }),
-        FilledButton(onPressed: !_loaded || _busy ? null : () => unawaited(_start()), child: const Text('Iniciar teste')),
-      ]),
-      const Divider(), Text('Testes em segundo plano (${_tests.length})', style: Theme.of(context).textTheme.titleLarge),
-      for (final test in _tests) ListTile(title: Text('${test['kind']} · ${test['targetMinutes']} min'), subtitle: Text('${_date(test['startedMs'])} · ${test['id'] == _activeTest ? 'Em andamento' : test['reason']}'), onTap: () => unawaited(_details(test))),
-      const Divider(), Text('Histórico contínuo (${_log.length} leituras)', style: Theme.of(context).textTheme.titleLarge),
-      Wrap(spacing: 8, children: [TextButton(onPressed: _busy || _log.isEmpty ? null : () => _export(_log, 'csv'), child: const Text('CSV')), TextButton(onPressed: _busy || _log.isEmpty ? null : () => _export(_log, 'json'), child: const Text('JSON')), TextButton(onPressed: _busy || _log.isEmpty ? null : () => unawaited(_clearLog()), child: const Text('Apagar'))]),
-      const Text('Últimas 30 leituras exibidas. Armazenamento rotativo limitado a cerca de 256 KiB.'),
-      for (final row in _log.reversed.take(30)) ListTile(dense: true, title: Text('${row['levelPercent'] ?? '—'}% · ${row['currentMa'] ?? '—'} mA · ${row['temperatureC'] ?? '—'} °C'), subtitle: Text(_date(row['updatedMs']))),
-    ])));
+      if (_activeTest != null) ...[
+        if (_liveRun != null) _running(_liveRun!) else ...[const Text('Aguardando a primeira leitura do teste…'), OutlinedButton(onPressed: _busy ? null : () => unawaited(_stop()), child: const Text('Finalizar teste'))],
+      ] else if (widget.laboratory) ...[
+        if (_finishedTest != null) ...[
+          const EnergyPanel(child: Column(children: [Icon(Icons.assignment_turned_in_outlined, size: 36, color: energyAccent), SizedBox(height: 10), Text('Teste encerrado', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 19)), SizedBox(height: 5), Text('Consulte as leituras e o motivo de encerramento no relatório.', textAlign: TextAlign.center)])),
+          const SizedBox(height: 12),
+          if (_tests.any((test) => test['id'] == _finishedTest)) FilledButton.icon(onPressed: () => unawaited(_details(_tests.firstWhere((test) => test['id'] == _finishedTest))), icon: const Icon(Icons.bar_chart), label: const Text('Ver relatório')),
+          OutlinedButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back), label: const Text('Voltar ao laboratório')),
+        ] else ...[
+          EnergyPanel(child: Row(children: [Icon(energyKindIcon(_kind), color: energyKindColor(_kind), size: 32), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(energyKindLabel(_kind), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)), Text(_minutes == 0 ? 'Livre · limite de 24 horas' : '$_minutes minutos'), if (widget.equipment.isNotEmpty) Text(widget.equipment)]))])),
+          if (_active || _watchRequested) ...[const SizedBox(height: 12), const EnergyPanel(child: Text('O monitoramento contínuo está ativo ou solicitado. Nesta versão, pare o serviço antes de iniciar o teste.')), OutlinedButton.icon(onPressed: _busy ? null : () => unawaited(_stop()), icon: const Icon(Icons.stop), label: const Text('Parar monitoramento'))],
+          const SizedBox(height: 12), const Text('Pode apagar a tela. Intervalos de leitura dependem do Android.'),
+          const SizedBox(height: 12), FilledButton.icon(onPressed: !_loaded || _busy || _active || _watchRequested ? null : () => unawaited(_start()), icon: const Icon(Icons.play_circle_outline), label: const Text('Iniciar teste')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Alterar configuração')),
+        ],
+      ],
+      if (_activeTest == null && !widget.laboratory) ...[
+        const SizedBox(height: 14), Text('Testes em segundo plano (${_tests.length})', style: Theme.of(context).textTheme.titleLarge),
+        for (final test in _tests) ...[const SizedBox(height: 8), EnergyPanel(onTap: () => unawaited(_details(test)), child: Row(children: [Icon(energyKindIcon(test['kind']?.toString() ?? 'Livre'), color: energyKindColor(test['kind']?.toString() ?? 'Livre')), const SizedBox(width: 10), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(energyKindLabel(test['kind']?.toString() ?? 'Livre'), style: const TextStyle(fontWeight: FontWeight.w700)), Text('${_date(test['startedMs'])} · ${test['reason']}'), if (test['equipment'] != null) Text(test['equipment'].toString())])), const Icon(Icons.chevron_right)]))],
+        if (!widget.laboratory) ...[
+          const SizedBox(height: 16), Text('Histórico contínuo (${_log.length} leituras)', style: Theme.of(context).textTheme.titleLarge),
+          Wrap(spacing: 8, children: [TextButton(onPressed: _busy || _log.isEmpty ? null : () => _export(_log, 'csv'), child: const Text('CSV')), TextButton(onPressed: _busy || _log.isEmpty ? null : () => _export(_log, 'json'), child: const Text('JSON')), TextButton(onPressed: _busy || _log.isEmpty ? null : () => unawaited(_clearLog()), child: const Text('Apagar'))]),
+          const Text('Últimas 30 leituras. Armazenamento rotativo de cerca de 256 KiB.'),
+          for (final row in _log.reversed.take(30)) ListTile(dense: true, title: Text('${row['levelPercent'] ?? '—'}% · ${row['currentMa'] ?? '—'} mA · ${row['temperatureC'] ?? '—'} °C'), subtitle: Text(_date(row['updatedMs']))),
+        ],
+      ],
+    ]))));
 }

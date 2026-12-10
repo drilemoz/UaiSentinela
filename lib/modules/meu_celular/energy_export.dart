@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 class EnergyExport {
   static const _channel = MethodChannel('uaisentinela/native');
   static const sampleFields = ['alias','receivedAt','updatedMs','elapsedMs','levelPercent','currentMa','currentSource','temperatureC','voltageMv','batteryNetPowerW','statusCode','pluggedCode','powerSource'];
-  static const reportFields = ['kind','targetMinutes','startedAt','endedAt','durationMs','observedMs','validCurrentMs','samples','initialPercent','finalPercent','deltaPercent','minimumMa','maximumMa','meanMa','meanTemperatureC','maxTemperatureC','forecastMinutes','reason'];
+  static const reportFields = ['kind','equipment','source','targetMinutes','startedAt','endedAt','durationMs','observedMs','validCurrentMs','samples','initialPercent','finalPercent','deltaPercent','minimumMa','maximumMa','meanMa','meanTemperatureC','maxTemperatureC','forecastMinutes','reason'];
   static String _csv(Object? value) {
     var text = value?.toString() ?? '';
     // Neutralize spreadsheet formulas in user-entered labels, not numbers.

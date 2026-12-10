@@ -40,6 +40,12 @@ void main() {
     run.add(sample(603000, -100, status: 3, plugged: 0));
     expect(run.forecastMinutes, isNull);
   });
+  test('Power Bank free duration only ends manually', () {
+    final run = EnergyRun('Power Bank', 0, sample(0, 100));
+    run.add(sample(3000, 100));
+    expect(run.complete, false);
+    expect(run.report('Finalizado manualmente')['kind'], 'Power Bank');
+  });
   test('clock changes exclude interval', () {
     final run = EnergyRun('Livre', 5, sample(0, 10));
     run.add(sample(3000, 10, wall: 90000));

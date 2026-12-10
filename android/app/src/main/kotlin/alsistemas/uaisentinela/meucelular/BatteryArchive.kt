@@ -36,11 +36,11 @@ internal object BatteryArchive {
     private fun tests(context: Context): List<File> = directory(context).listFiles().orEmpty()
         .filter { it.isFile && it.name.matches(Regex("test-[0-9a-f-]{36}\\.jsonl")) }
         .sortedByDescending { it.lastModified() }
-    @Synchronized fun begin(context: Context, kind: String, minutes: Int): String {
-        require(kind in listOf("Solar", "Elétrico", "Descarga", "Livre") && minutes in listOf(5,6,8,10,15,20,25,30))
+    @Synchronized fun begin(context: Context, kind: String, minutes: Int, equipment: String? = null): String {
+        require(kind in listOf("Solar", "Elétrico", "Descarga", "Livre", "Power Bank") && minutes in listOf(0,5,6,8,10,15,20,25,30,60,120))
         val id = UUID.randomUUID().toString()
         append(testFile(context, id), JSONObject().put("id", id).put("kind", kind).put("targetMinutes", minutes)
-            .put("startedMs", System.currentTimeMillis()))
+            .put("startedMs", System.currentTimeMillis()).apply { equipment?.trim()?.take(80)?.takeIf { it.isNotEmpty() }?.let { put("equipment", it) } })
         tests(context).drop(MAX_TESTS).forEach { it.delete() }
         return id
     }
